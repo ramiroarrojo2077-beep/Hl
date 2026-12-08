@@ -30,6 +30,8 @@ object Nucleo {
     @JvmField @Volatile var chatVisible: String? = null
     /** Pantallas (MainActivity) vivas. Sin pantallas ni respuestas pendientes se suelta el modelo. */
     @JvmField @Volatile var pantallas: Int = 0
+    /** La pantalla se entera cuando termina una carga hecha sin ella (respuesta retomada). */
+    @JvmField @Volatile var alTerminarCarga: Runnable? = null
 
     @JvmField
     val trabajador: ExecutorService = Executors.newSingleThreadExecutor { r ->
@@ -101,6 +103,8 @@ object Nucleo {
         val f = File(ruta)
         if (!f.isFile) return "no encuentro el modelo (${f.name})"
         if (!ar.rama.ai.motor.Llama.disponible) return ar.rama.ai.motor.Llama.motivoNoDisponible ?: "falta el motor"
+        // Si en el intento anterior Android cerró la app en plena carga, no se insiste solo.
+        CargaModelo.interrumpida()?.let { return "la última vez que lo abrí, Android cerró la app en plena carga (falta de memoria)" }
         cargandoModelo = true
         try {
             val info = ar.rama.ai.motor.Gguf.leer(f)
@@ -109,7 +113,8 @@ object Nucleo {
             val ramGb = Math.ceil(mi.totalMem / 1.0E9).toInt()
             val plan = MotorRama.planear(f, info, ramGb, mi.availMem, preferencias().getBoolean("ahorro-ram", true))
             if (!plan.alcanza) return "no hay memoria libre suficiente para abrir el modelo"
-            val m = try { MotorRama.abrir(f, plan, info, configMotor()) } catch (t: Throwable) { null } ?: return "no pude abrir el modelo"
+            val r = CargaModelo.abrir(f, plan, info, configMotor())
+            val m = r.motor ?: return "no pude abrir el modelo" + (r.error?.let { ": $it" } ?: "")
             try { ar.rama.ai.aprendizaje.Adaptacion.reaplicar(m) } catch (t: Throwable) { }
             a.motor = m
             motor = m
@@ -117,6 +122,7 @@ object Nucleo {
             return null
         } finally {
             cargandoModelo = false
+            alTerminarCarga?.let { android.os.Handler(android.os.Looper.getMainLooper()).post(it) }
         }
     }
 

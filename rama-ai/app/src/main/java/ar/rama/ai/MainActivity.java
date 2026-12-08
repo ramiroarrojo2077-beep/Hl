@@ -163,6 +163,14 @@ public final class MainActivity extends Activity {
         super.onCreate(estadoGuardado);
         Nucleo.iniciar(this);
         Nucleo.pantallas++;
+        final Runnable alTerminarCarga = () -> {
+            if (!isFinishing() && this.subtitulo != null) {
+                pintarEstadoModelo();
+                seguirConPendiente();
+            }
+        };
+        Nucleo.alTerminarCarga = alTerminarCarga;
+        this.alTerminarCargaPropio = alTerminarCarga;
         instalarReporteDeErrores();
         MainActivity mainActivity = this;
         Fuentes.INSTANCE.cargar(mainActivity);
@@ -381,6 +389,9 @@ public final class MainActivity extends Activity {
         // La respuesta en curso NO se cancela: sigue en segundo plano y se guarda sola.
         desengancharVista();
         Nucleo.pantallas--;
+        if (Nucleo.alTerminarCarga == this.alTerminarCargaPropio) {
+            Nucleo.alTerminarCarga = null;
+        }
         if (Nucleo.pantallas <= 0) {
             Nucleo.chatVisible = null;
             Nucleo.soltarModelo();
@@ -646,6 +657,11 @@ public final class MainActivity extends Activity {
             mainActivity.restaurarModelo();
         } else {
             mainActivity.pintarEstadoModelo();
+            if (Nucleo.cargandoModelo) {
+                // Lo está cargando una respuesta retomada: se muestra el avance.
+                String ruta = mainActivity.preferencias().getString("modelo", "");
+                mainActivity.vigilarCarga(new File(ruta));
+            }
         }
         mainActivity.atenderArchivoCompartido(mainActivity.getIntent());
         mainActivity.atenderAccesoDirecto(mainActivity.getIntent());
@@ -1177,7 +1193,11 @@ public final class MainActivity extends Activity {
         String nombre;
         MotorRama motorRama = Nucleo.motor;
         if (Nucleo.cargandoModelo) {
-            pair = TuplesKt.to("cargando el modelo…", Integer.valueOf(Colores.ACENTO_CLARO));
+            float progreso = ar.rama.ai.nucleo.CargaModelo.progreso();
+            String texto = ar.rama.ai.nucleo.CargaModelo.empezo == 0L ? "cargando el modelo… (esperando al motor)"
+                    : progreso >= 1f ? "cargando el modelo… preparando la memoria"
+                    : progreso >= 0f ? "cargando el modelo… " + Math.round(progreso * 100) + " %" : "cargando el modelo…";
+            pair = TuplesKt.to(texto, Integer.valueOf(Colores.ACENTO_CLARO));
         } else if (motorRama != null && motorRama.getPlan().getEnAhorro()) {
             pair = TuplesKt.to(motorRama.getNombre() + " · ahorro de RAM (" + motorRama.getPlan().getEnUsoLegible() + ')', Integer.valueOf(Colores.AVISO));
         } else if (motorRama != null) {
@@ -2184,6 +2204,14 @@ public final class MainActivity extends Activity {
         Object obj = null;
         String string = preferencias().getString("modelo", null);
         File file = string != null ? new File(string) : null;
+        String interrumpida = ar.rama.ai.nucleo.CargaModelo.interrumpida();
+        if (interrumpida != null) {
+            File f = new File(interrumpida);
+            burbujaRama("La última vez que abrí «" + f.getName() + "», Android cerró la app en plena carga (casi siempre es falta de memoria libre). "
+                    + "No lo vuelvo a abrir solo para no trabarme: cerrá otras apps y tocá **Modelo** para probar de nuevo, o elegí una variante más liviana.");
+            pintarEstadoModelo();
+            return;
+        }
         if (file != null && file.exists()) {
             cargarModelo(file, true);
             return;
@@ -2236,8 +2264,33 @@ public final class MainActivity extends Activity {
         mainActivity.cargarModelo(file, z);
     }
 
+    private Runnable alTerminarCargaPropio;
+
+    /** Modelo elegido mientras otro se cargaba: se abre al terminar (o cancelar) la carga actual. */
+    private volatile File cargaPendiente;
+    /** Por qué no abrió el último modelo (lo arma CargaModelo con el error de llama.cpp). */
+    private volatile String errorCarga;
+    private volatile boolean cargaCancelada;
+    private volatile boolean cargaCortadaPorTraba;
+    private volatile File cargandoArchivo;
+
     final void cargarModelo(File archivo, boolean silencioso) {
         if (Nucleo.cargandoModelo) {
+            if (silencioso) {
+                return;
+            }
+            File enCurso = this.cargandoArchivo;
+            if (enCurso != null && enCurso.getAbsolutePath().equals(archivo.getAbsolutePath()) && this.cargaPendiente == null) {
+                float p = ar.rama.ai.nucleo.CargaModelo.progreso();
+                avisar("Ya lo estoy cargando" + (p >= 0f && p < 1f ? " (" + Math.round(p * 100) + " %)" : "") + "…");
+                return;
+            }
+            // Antes se ignoraba en silencio y parecía que el modelo «no cargaba»: ahora se
+            // cancela la carga en curso y se abre el elegido.
+            this.cargaPendiente = archivo;
+            ar.rama.ai.nucleo.CargaModelo.cancelar();
+            avisar("Cancelo la carga anterior y abro " + archivo.getName() + "…");
+            vigilarCarga(archivo);
             return;
         }
         if (!Llama.INSTANCE.getDisponible()) {
@@ -2253,8 +2306,73 @@ public final class MainActivity extends Activity {
         Nucleo.cargandoModelo = true;
         MotorRama motorRama = Nucleo.motor;
         Nucleo.motor = null;
+        this.errorCarga = null;
+        this.cargaCancelada = false;
+        this.cargaCortadaPorTraba = false;
+        this.cargandoArchivo = archivo;
         pintarEstadoModelo();
-        Nucleo.trabajador.execute(new MainActivity$$ExternalSyntheticLambda63(archivo, this, motorRama, silencioso));
+        vigilarCarga(archivo);
+        Nucleo.trabajador.execute(() -> {
+            try {
+                cargarModelo$lambda$133(archivo, this, motorRama, silencioso);
+            } catch (Throwable t) {
+                // Nunca dejar «cargando el modelo…» colgado por una excepción.
+                this.errorCarga = t.getClass().getSimpleName() + ": " + t.getMessage();
+                this.principal.post(new MainActivity$$ExternalSyntheticLambda24(this, null, archivo, MotorRama.INSTANCE.planear(archivo, null, ramTotalGb(), memoriaLibre(), this.ahorroRam), silencioso));
+            }
+        });
+    }
+
+    /**
+     * Mientras se carga: muestra el porcentaje y, si no avanza, corta la carga y explica.
+     * También cubre la espera en cola (el hilo del motor ocupado con otra cosa).
+     */
+    private void vigilarCarga(File archivo) {
+        final long inicio = System.currentTimeMillis();
+        final float[] ultimo = {-2f};
+        final long[] ultimoCambio = {inicio};
+        this.principal.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!Nucleo.cargandoModelo || isFinishing()) {
+                    pintarEstadoModelo();
+                    return;
+                }
+                long ahora = System.currentTimeMillis();
+                float p = ar.rama.ai.nucleo.CargaModelo.progreso();
+                if (p != ultimo[0]) {
+                    ultimo[0] = p;
+                    ultimoCambio[0] = ahora;
+                }
+                pintarEstadoModelo();
+                long empezo = ar.rama.ai.nucleo.CargaModelo.empezo;
+                if (empezo == 0L && ahora - inicio > 20000L) {
+                    // El hilo del motor está ocupado: si es una respuesta retomada en segundo
+                    // plano (sin pantalla), el modelo que eligió el usuario tiene prioridad.
+                    for (Respuestas.EnCurso ec : Respuestas.activas()) {
+                        if (ec.getVista() == null) {
+                            Respuestas.cancelar(ec);
+                        }
+                    }
+                }
+                if (empezo != 0L && p >= 0f && p < 1f && ahora - ultimoCambio[0] > 120000L) {
+                    cargaCortadaPorTraba = true;
+                    ar.rama.ai.nucleo.CargaModelo.cancelar();
+                    burbujaRama("La carga de «" + archivo.getName() + "» quedó trabada en " + Math.max(0, Math.round(p * 100)) + " % durante 2 minutos, así que la corté. Probá de nuevo desde **Modelo**; si se repite, elegí una variante más liviana.");
+                    ultimoCambio[0] = ahora;
+                }
+                MainActivity.this.principal.postDelayed(this, 700L);
+            }
+        }, 700L);
+    }
+
+    /** Después de cada carga (bien, mal o cancelada): si eligieron otro modelo mientras tanto, se abre. */
+    private void seguirConPendiente() {
+        File f = this.cargaPendiente;
+        if (f != null && !Nucleo.cargandoModelo) {
+            this.cargaPendiente = null;
+            cargarModelo(f, false);
+        }
     }
 
     /* JADX INFO: Access modifiers changed from: private */
@@ -2274,10 +2392,13 @@ public final class MainActivity extends Activity {
         if (motorRama != null) {
             motorRama.cerrar();
         }
-        try {
-            motorRamaAbrir$default = MotorRama.INSTANCE.abrir(file, planDeMemoriaPlanear, infoGgufLeer, Nucleo.configMotor());
-        } catch (Throwable unused) {
-            motorRamaAbrir$default = null;
+        ar.rama.ai.nucleo.CargaModelo.Resultado resultado = ar.rama.ai.nucleo.CargaModelo.abrir(file, planDeMemoriaPlanear, infoGgufLeer, Nucleo.configMotor());
+        motorRamaAbrir$default = resultado.motor;
+        mainActivity.errorCarga = resultado.error;
+        mainActivity.cargaCancelada = resultado.cancelada;
+        if (resultado.cancelada) {
+            // Cancelada para abrir otro: no se vuelve al anterior.
+            motorRama = null;
         }
         if (motorRamaAbrir$default != null) {
             // Adaptador LoRA elegido en RAMA LEARNING (si no corresponde a este modelo se descarta).
@@ -2292,7 +2413,7 @@ public final class MainActivity extends Activity {
                 InfoGguf infoAnterior = Gguf.INSTANCE.leer(anterior);
                 PlanDeMemoria planAnterior = MotorRama.INSTANCE.planear(anterior, infoAnterior, mainActivity.ramTotalGb(), mainActivity.memoriaLibre(), mainActivity.ahorroRam);
                 if (planAnterior.getAlcanza()) {
-                    previo = MotorRama.INSTANCE.abrir(anterior, planAnterior, infoAnterior, Nucleo.configMotor());
+                    previo = ar.rama.ai.nucleo.CargaModelo.abrir(anterior, planAnterior, infoAnterior, Nucleo.configMotor()).motor;
                 }
             } catch (Throwable unused2) {
                 previo = null;
@@ -2311,6 +2432,7 @@ public final class MainActivity extends Activity {
                     mainActivity.burbujaRama("No pude abrir «" + file.getName() + "», así que sigo con **" + previoFinal.getNombre() + "**, que funcionaba. No borré ni reemplacé nada.");
                     mainActivity.pintarEstadoModelo();
                     mainActivity.precalentar();
+                    mainActivity.seguirConPendiente();
                 });
                 return;
             }
@@ -2328,6 +2450,7 @@ public final class MainActivity extends Activity {
         Nucleo.motor = motorRama;
         mainActivity.burbujaRama(mainActivity.faltaMemoria(file, planDeMemoria));
         mainActivity.pintarEstadoModelo();
+        mainActivity.seguirConPendiente();
     }
 
     /* JADX INFO: Access modifiers changed from: private */
@@ -2337,8 +2460,17 @@ public final class MainActivity extends Activity {
         Nucleo.modeloEnPausa = false;
         if (motorRama == null) {
             // Gestor de modelos: si había una versión anterior de este archivo, vuelve.
-            if (ar.rama.ai.descargas.GestorModelos.revertir(file)) {
-                mainActivity.burbujaRama("La versión nueva de «" + file.getName() + "» no abrió, así que restauré la anterior, que funcionaba. Tocá **Modelo** para cargarla.");
+            String motivo = mainActivity.errorCarga;
+            if (mainActivity.cargaCancelada && mainActivity.cargaPendiente != null) {
+                // Se canceló para abrir el que eligieron después: sin mensaje de error.
+            } else if (mainActivity.cargaCancelada && mainActivity.cargaCortadaPorTraba) {
+                // Ya lo explicó el vigilante.
+            } else if (mainActivity.cargaCancelada) {
+                mainActivity.burbujaRama("Corté la carga de «" + file.getName() + "». Tocá **Modelo** para elegir uno.");
+            } else if (ar.rama.ai.descargas.GestorModelos.revertir(file)) {
+                mainActivity.burbujaRama("La versión nueva de «" + file.getName() + "» no abrió" + (motivo != null ? " (" + motivo + ")" : "") + ", así que restauré la anterior, que funcionaba. Tocá **Modelo** para cargarla.");
+            } else if (motivo != null) {
+                mainActivity.burbujaRama("No pude cargar «" + file.getName() + "»: " + motivo + ".");
             } else {
                 mainActivity.burbujaRama("No pude cargar «" + file.getName() + "». Puede que el archivo esté incompleto, que no sea un GGUF o que al teléfono le falte memoria para esta edición.");
             }
@@ -2368,6 +2500,7 @@ public final class MainActivity extends Activity {
             }
             pantallaModelo2.refrescar();
         }
+        mainActivity.seguirConPendiente();
     }
 
     final String faltaMemoria(File archivo, PlanDeMemoria plan) {
@@ -2530,10 +2663,7 @@ public final class MainActivity extends Activity {
         PlanDeMemoria planDeMemoriaPlanear = MotorRama.INSTANCE.planear(file, infoGgufLeer, mainActivity.ramTotalGb(), mainActivity.memoriaLibre(), mainActivity.ahorroRam);
         MotorRama motorRamaAbrir$default = null;
         if (planDeMemoriaPlanear.getAlcanza()) {
-            try {
-                motorRamaAbrir$default = MotorRama.INSTANCE.abrir(file, planDeMemoriaPlanear, infoGgufLeer, Nucleo.configMotor());
-            } catch (Throwable unused) {
-            }
+            motorRamaAbrir$default = ar.rama.ai.nucleo.CargaModelo.abrir(file, planDeMemoriaPlanear, infoGgufLeer, Nucleo.configMotor()).motor;
         }
         MotorRama motorRama = motorRamaAbrir$default;
         Asistente asistente = Nucleo.asistente;

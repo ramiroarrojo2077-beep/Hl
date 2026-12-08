@@ -77,6 +77,25 @@ std::string g_dir_libs;
 std::string g_variante;
 bool g_iniciado = false;
 
+// Carga del modelo: progreso visible (0..1, -1 = sin carga), cancelable desde Java, y el
+// último error de llama.cpp para explicarle al usuario por qué no abrió.
+std::atomic<float> g_progreso{-1.0f};
+std::atomic<bool> g_cancelar_carga{false};
+std::atomic<bool> g_repack{true};
+std::mutex g_error_mutex;
+std::string g_ultimo_error;
+
+void anotar_error(const char * texto) {
+    std::lock_guard<std::mutex> l(g_error_mutex);
+    if (g_ultimo_error.size() > 1200) g_ultimo_error.erase(0, g_ultimo_error.size() - 600);
+    g_ultimo_error += texto;
+}
+
+bool progreso_carga(float p, void *) {
+    g_progreso.store(p);
+    return !g_cancelar_carga.load();
+}
+
 std::string jstr(JNIEnv * env, jstring s) {
     if (!s) return {};
     // GetStringUTFChars devuelve "UTF-8 modificado"; para el texto usamos UTF-16 → UTF-8 propio.
@@ -177,6 +196,7 @@ void directorio_propio() {
 
 void registrar_log(ggml_log_level nivel, const char * texto, void *) {
     // Sólo advertencias y errores: el log informativo de llama.cpp es enorme y cuesta tiempo.
+    if (nivel == GGML_LOG_LEVEL_ERROR) anotar_error(texto);
     if (nivel == GGML_LOG_LEVEL_WARN || nivel == GGML_LOG_LEVEL_ERROR) {
 #if defined(__ANDROID__)
         __android_log_print(nivel == GGML_LOG_LEVEL_ERROR ? ANDROID_LOG_ERROR : ANDROID_LOG_WARN, "RamaMotor", "%s", texto);
@@ -209,11 +229,23 @@ Motor * abrir(const std::string & ruta, int n_ctx, int hilos, int hilos_batch, i
               const std::string & kv, int flash, bool mlock) {
     iniciar_una_vez();
     auto t0 = reloj::now();
+    { std::lock_guard<std::mutex> l(g_error_mutex); g_ultimo_error.clear(); }
+    g_progreso.store(0.0f);
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
     mp.load_mode = mlock ? LLAMA_LOAD_MODE_MMAP_MLOCK : LLAMA_LOAD_MODE_MMAP;
+    // Reordenar pesos (repack) los copia a RAM: anula el mmap del modo ahorro.
+    mp.use_extra_bufts = g_repack.load();
+    mp.progress_callback = progreso_carga;
+    mp.progress_callback_user_data = nullptr;
     llama_model * modelo = llama_model_load_from_file(ruta.c_str(), mp);
-    if (!modelo) return nullptr;
+    if (!modelo) {
+        if (g_cancelar_carga.load()) anotar_error("carga cancelada\n");
+        g_progreso.store(-1.0f);
+        return nullptr;
+    }
+    if (g_cancelar_carga.load()) { llama_model_free(modelo); anotar_error("carga cancelada\n"); g_progreso.store(-1.0f); return nullptr; }
+    g_progreso.store(1.0f);
 
     auto * m = new Motor();
     m->modelo = modelo;
@@ -248,7 +280,9 @@ Motor * abrir(const std::string & ruta, int n_ctx, int hilos, int hilos_batch, i
         m->flash = cp.flash_attn_type != LLAMA_FLASH_ATTN_TYPE_DISABLED;
         m->ctx = llama_init_from_model(modelo, cp);
     }
+    g_progreso.store(-1.0f);
     if (!m->ctx) {
+        anotar_error("no se pudo crear el contexto (memoria para la caché)\n");
         llama_model_free(modelo);
         delete m;
         return nullptr;
@@ -302,6 +336,25 @@ JNIEXPORT jstring JNICALL Java_ar_rama_ai_motor_Llama_nativeFaltantes(JNIEnv * e
 
 JNIEXPORT void JNICALL Java_ar_rama_ai_motor_Llama_nativeIniciar(JNIEnv *, jobject) {
     iniciar_una_vez();
+}
+
+/** Progreso de la carga en curso (0..1), o -1 si no se está cargando nada. */
+JNIEXPORT jfloat JNICALL Java_ar_rama_ai_motor_Llama_nativeProgresoCarga(JNIEnv *, jobject) {
+    return g_progreso.load();
+}
+
+/** true: cancela la carga en curso y las que empiecen hasta que se llame con false. */
+JNIEXPORT void JNICALL Java_ar_rama_ai_motor_Llama_nativeCancelarCarga(JNIEnv *, jobject, jboolean cancelar) {
+    g_cancelar_carga.store(cancelar == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL Java_ar_rama_ai_motor_Llama_nativeRepack(JNIEnv *, jobject, jboolean si) {
+    g_repack.store(si == JNI_TRUE);
+}
+
+JNIEXPORT jstring JNICALL Java_ar_rama_ai_motor_Llama_nativeUltimoError(JNIEnv * env, jobject) {
+    std::lock_guard<std::mutex> l(g_error_mutex);
+    return a_java(env, g_ultimo_error);
 }
 
 JNIEXPORT jstring JNICALL Java_ar_rama_ai_motor_Llama_nativeSistema(JNIEnv * env, jobject) {

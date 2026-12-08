@@ -18,6 +18,7 @@ la importación de modelos y la identidad visual.
 | RAMA VISIÓN | `cpp/rama_llama.cpp` (libmtmd), `vision/VisionRama.kt`, `AdjuntosRama.kt` | Mira de verdad las fotos: un modelo multimodal (Qwen3.5-2B + proyector de imágenes, 1.84 GB, Apache 2.0) corre en el teléfono sin internet, describe la escena y transcribe el texto visible; lo que ve queda en el chat y se le pasa al modelo con el que estés hablando. También lee PDFs escaneados página por página. Se baja desde Centro RAMA → Modelos o con el botón que aparece al mandar una foto; usa ~2 GB sólo mientras mira y se suelta a los 90 s. |
 | Adjuntar | `AdjuntosRama.kt` | Al tocar el clip: foto de la galería (selector del sistema), sacar una foto con la cámara (se guarda en Imágenes/RAMA) o cualquier archivo. También se pueden compartir a RAMA fotos, PDF, documentos o texto desde otras apps. |
 | Lectura de archivos | `vision/LectorArchivos.kt`, `AnalizadorAdjuntos.java` | Lee el contenido real: texto y código (60+ extensiones), CSV/JSON/HTML, Word, Excel (con celdas y hojas), PowerPoint, OpenDocument y el texto de los PDF (Android 15+). El contenido entra en el contexto del modelo según su tamaño. |
+| Carga de modelos | `nucleo/CargaModelo.kt`, `cpp/rama_llama.cpp`, `MainActivity.java` | Progreso real y cancelable; elegir otro modelo mientras uno carga cancela el anterior (antes se ignoraba y quedaba «cargando el modelo…»); vigilante que corta una carga trabada; el motivo exacto de llama.cpp cuando no abre; si Android cierra la app en plena carga no se reintenta sola en bucle; sin reordenar pesos (repack) en modo ahorro para que el mmap ahorre de verdad. |
 | Chats | `MainActivity.java` | Cada vez que se abre la app empieza un chat nuevo; los anteriores siguen en «Chats guardados». |
 | Descargas | `descargas/GestorDescargas.kt`, `ServicioDescargas.kt`, `Integridad.kt`, `GestorModelos.kt` | Descargas propias con HTTP Range (reanudables), cola, SHA-256, «sólo Wi-Fi», espera de red, servicio dataSync y notificación con Pausar/Cancelar. Las descargas en curso de la 4.1 (DownloadManager) se migran solas. |
 | Gestor de modelos | `descargas/GestorModelos.kt` | Una versión nueva se instala dejando la anterior como `.anterior`; sólo se borra cuando la nueva abre bien. Si no abre, vuelve la anterior. |
@@ -88,6 +89,10 @@ Las pruebas encontraron y corrigieron:
 | Word (.docx), Excel (.xlsx) y .txt: se lee el contenido real (texto, «Hoja 1: Mes \| Unidades / Marzo \| 1240», líneas, tamaño) | Emulador | OK |
 | Foto sin RAMA VISIÓN instalada → datos de la imagen + explicación + botón «Descargar RAMA VISIÓN» | Emulador | OK |
 | Compartir texto desde otra app → queda escrito en la caja | Emulador | OK |
+| Carga del modelo: porcentaje en pantalla, «RAMA LIVIANO · lista» al terminar | Emulador | OK |
+| Carga interrumpida por Android (marca de otro proceso) → no se reintenta sola, explica por qué | Emulador | OK |
+| Modelo dañado → «No pude cargar…: el archivo está dañado o incompleto» (antes quedaba «cargando…») | Emulador | OK |
+| Motor nativo: progreso 0→1, cancelación en plena carga, nueva carga después de cancelar, sin repack, error de archivo dañado | PC (JNI real) | 4/4 |
 | RAMA VISIÓN mirando en el teléfono | Emulador | No viable (TCG, mismo motivo que la generación); verificado en la PC con el mismo código nativo |
 
 ## Compilar

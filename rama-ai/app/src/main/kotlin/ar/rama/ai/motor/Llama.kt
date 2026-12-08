@@ -38,6 +38,11 @@ object Llama {
     external fun nativeGenerarConImagen(handle: Long, prompt: String, rgb: ByteArray, ancho: Int, alto: Int, maxTokens: Int,
                                         temperatura: Float, topP: Float, topK: Int, semilla: Long, receptor: Receptor): Int
     external fun nativeMarcadorImagen(): String
+    /** Carga del modelo: progreso 0..1 (-1 = no se está cargando), cancelar, repack y último error. */
+    external fun nativeProgresoCarga(): Float
+    external fun nativeCancelarCarga(cancelar: Boolean)
+    external fun nativeRepack(si: Boolean)
+    external fun nativeUltimoError(): String
 
     init {
         try {
