@@ -22,6 +22,7 @@ enum class Categoria(val etiqueta: String) {
     DATO("Datos y hechos"),
     CORRECCION("Correcciones"),
     PROYECTO("Proyectos y tareas"),
+    SOLUCION("Respuestas que te sirvieron"),
     OTRO("Otros");
 
     companion object { fun de(s: String?) = entries.firstOrNull { it.name == s } ?: OTRO }
@@ -282,6 +283,10 @@ object RamaLearning {
 
     @JvmStatic
     fun registrarCorreccion(chat: String?, pregunta: String, respuesta: String, correccion: String): Long {
+        // La misma corrección en el mismo chat no se registra dos veces (p. ej. al repasar chats en segundo plano).
+        db().query("correcciones", arrayOf("id"), "IFNULL(chat,'') = ? AND correccion = ?", arrayOf(chat ?: "", correccion.take(1000)), null, null, null, "1").use { c ->
+            if (c.moveToNext()) return c.getLong(0)
+        }
         val cv = ContentValues()
         cv.put("chat", chat); cv.put("pregunta", pregunta.take(1000)); cv.put("respuesta", respuesta.take(4000))
         cv.put("correccion", correccion.take(1000)); cv.put("estado", EstadoCorreccion.PENDIENTE.name)
@@ -507,11 +512,111 @@ object RamaLearning {
         }
         var verificadas = 0
         if (verificarEnWeb() && webPermitida()) {
-            for (c in listarCorrecciones().filter { it.estado == EstadoCorreccion.PENDIENTE || it.estado == EstadoCorreccion.SIN_CONEXION }.take(5)) {
+            val viejo = System.currentTimeMillis() - 10 * 60_000L
+            for (c in listarCorrecciones().filter { it.estado == EstadoCorreccion.PENDIENTE || it.estado == EstadoCorreccion.SIN_CONEXION ||
+                    (it.estado == EstadoCorreccion.VERIFICANDO && it.creada < viejo) }.take(5)) {
                 if (!seguir()) break
                 verificar(c.id); verificadas++
             }
         }
         return "recuerdos fusionados: $fusionados · vectores recalculados: $vectores · correcciones verificadas: $verificadas"
+    }
+
+    // ---- Aprendizaje en segundo plano (TrabajoAprendizaje)
+
+    private val candadoVistos = Any()
+    private fun mapa(clave: String): JSONObject = try { JSONObject(p().getString(clave, null) ?: "{}") } catch (e: Exception) { JSONObject() }
+
+    /** Cuántos mensajes de [chat] ya miró RAMA LEARNING (lo marca la respuesta en vivo). */
+    @JvmStatic
+    fun marcarVistos(chat: String?, n: Int) {
+        if (chat == null) return
+        synchronized(candadoVistos) {
+            val m = mapa("learn-vistos")
+            if (m.optInt(chat, 0) < n) { m.put(chat, n); p().edit().putString("learn-vistos", m.toString()).apply() }
+        }
+    }
+
+    private val TE_SIRVIO = Regex("(?i)^\\W*(?:(?:muchas\\s+)?gracias|funcion[oó]|anduvo|ahora (?:s[ií] )?(?:funciona|anda)|perfecto|excelente|genial|eso era|era eso|me sirvi[oó]|joya|b[aá]rbaro|buen[ií]simo|listo,? (?:anda|funciona))\\b")
+    private val PERO_NO = Regex("(?i)\\b(no (?:funcion|anda|sirv|me sirv|era)|pero|sigue (?:sin|dando|fallando)|error|tampoco|falla)")
+
+    /** ¿El mensaje del usuario dice que la respuesta anterior le sirvió? */
+    @JvmStatic
+    fun leSirvio(texto: String): Boolean {
+        val t = texto.trim()
+        return t.length <= 160 && TE_SIRVIO.containsMatchIn(t) && !PERO_NO.containsMatchIn(t)
+    }
+
+    /**
+     * Una pasada de aprendizaje en segundo plano sobre los chats guardados:
+     * - mira los mensajes que RAMA LEARNING todavía no vio (recordá que…, datos tuyos, correcciones);
+     * - detecta las respuestas que te sirvieron («gracias, funcionó») y las propone como recuerdo,
+     *   para usarlas de contexto cuando vuelvas a preguntar algo parecido;
+     * - aprende en qué lenguaje programás con RAMA CODE (por los archivos que generó).
+     * Lo detectado queda «para revisar» salvo que actives «Guardar sin revisar».
+     * NO cambia los pesos del modelo. Devuelve un resumen legible.
+     */
+    @JvmStatic
+    fun aprenderDeChats(conv: ar.rama.ai.motor.Conversaciones, seguir: () -> Boolean): String {
+        if (!funcionando()) return "RAMA LEARNING está apagado o en pausa: no se aprendió nada"
+        // La primera vez no se repasan los mensajes viejos (ya se miraron al responder).
+        val primera = !p().getBoolean("learn-bg-iniciado", false)
+        val vistos = synchronized(candadoVistos) { mapa("learn-vistos") }
+        val revisadosFb = mapa("learn-fb")
+        val estado = if (sinRevision()) EstadoRecuerdo.ACTIVO else EstadoRecuerdo.PENDIENTE
+        var chats = 0; var mensajes = 0; var sirvieron = 0
+        for (r in conv.listar()) {
+            if (!seguir()) break
+            val lista = conv.cargar(r.id)
+            val n = lista.size
+            val desdeObs = if (primera && !vistos.has(r.id)) n else vistos.optInt(r.id, 0).coerceAtMost(n)
+            val desdeFb = revisadosFb.optInt(r.id, 0).coerceAtMost(n)
+            if (desdeObs >= n && desdeFb >= n) continue
+            chats++
+            for (i in desdeObs until n) {
+                val m = lista[i]
+                if (m.rol == "user") { observar(r.id, m.contenido, lista.subList(0, i)); mensajes++ }
+            }
+            if (capturaAutomatica()) for (i in maxOf(desdeFb, 2) until n) {
+                val m = lista[i]; val resp = lista[i - 1]; val preg = lista[i - 2]
+                if (m.rol != "user" || resp.rol != "assistant" || preg.rol != "user" || !leSirvio(m.contenido)) continue
+                val plano = ar.rama.ai.Avisos.INSTANCE.textoPlano(resp.contenido).replace(Regex("\\s+"), " ").trim()
+                val texto = "Te sirvió esta respuesta sobre «${preg.contenido.replace(Regex("\\s+"), " ").trim().take(110)}»: " +
+                    (if (plano.length > 320) plano.take(319).trimEnd() + "…" else plano)
+                if (agregar(texto, Categoria.SOLUCION, "Aprendido en segundo plano: dijiste que te sirvió", 0.75, estado, r.id, m.contenido.take(200)) != null) sirvieron++
+            }
+            marcarVistos(r.id, n)
+            revisadosFb.put(r.id, n)
+        }
+        if (primera && seguir()) p().edit().putBoolean("learn-bg-iniciado", true).apply()
+        p().edit().putString("learn-fb", revisadosFb.toString()).apply()
+        val lenguaje = if (seguir()) preferenciaDeLenguaje(estado) else null
+        return "chats con novedades: $chats · mensajes nuevos analizados: $mensajes · respuestas que te sirvieron: $sirvieron" +
+            (lenguaje?.let { " · $it" } ?: "")
+    }
+
+    private val NOMBRES_LENGUAJE = mapOf(
+        "python" to "Python", "javascript" to "JavaScript", "typescript" to "TypeScript", "java" to "Java", "kotlin" to "Kotlin",
+        "c" to "C", "cpp" to "C++", "csharp" to "C#", "go" to "Go", "rust" to "Rust", "ruby" to "Ruby", "php" to "PHP",
+        "swift" to "Swift", "dart" to "Dart", "html" to "HTML", "css" to "CSS", "sql" to "SQL", "lua" to "Lua", "r" to "R"
+    )
+
+    /** Si la mayoría del código de RAMA CODE está en un lenguaje, lo propone como preferencia (una sola vez). */
+    private fun preferenciaDeLenguaje(estado: EstadoRecuerdo): String? {
+        val trabajos = try { ar.rama.ai.coder.ArchivosCoder.listar().filter { it.origen != "chat" } } catch (e: Exception) { return null }
+        val conteo = HashMap<String, Int>()
+        for (t in trabajos) {
+            val l = t.archivos.map { it.lenguaje }.firstOrNull { NOMBRES_LENGUAJE.containsKey(it) } ?: continue
+            conteo[l] = (conteo[l] ?: 0) + 1
+        }
+        val total = conteo.values.sum()
+        val (l, n) = conteo.maxByOrNull { it.value }?.toPair() ?: return null
+        if (n < 3 || n * 2 < total) return null
+        val texto = "Cuando programás con RAMA CODE solés usar ${NOMBRES_LENGUAJE[l]}: si no aclarás otro lenguaje, preferí ${NOMBRES_LENGUAJE[l]}."
+        val propuestos = p().getStringSet("learn-propuestos", emptySet()) ?: emptySet()
+        if (texto in propuestos) return null
+        agregar(texto, Categoria.PREFERENCIA, "Aprendido en segundo plano de tus archivos de RAMA CODE", 0.7, estado, null, "$n de $total trabajos en ${NOMBRES_LENGUAJE[l]}")
+        p().edit().putStringSet("learn-propuestos", propuestos + texto).apply()
+        return "preferencia nueva: ${NOMBRES_LENGUAJE[l]}"
     }
 }

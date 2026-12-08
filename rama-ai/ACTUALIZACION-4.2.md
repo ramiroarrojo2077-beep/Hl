@@ -10,7 +10,11 @@ la importación de modelos y la identidad visual.
 |---|---|---|
 | Núcleo de proceso | `nucleo/Nucleo.kt` | Motor, asistente e hilo `rama-motor` viven en el proceso, no en la Activity: el modelo no se recarga al rotar, cambiar de chat o volver a la app. |
 | Gestor de tareas | `nucleo/GestorTareas.kt` + `BaseRama.kt` (SQLite) | Tabla única de tareas: id, tipo, chat, modelo, estado, inicio/fin, progreso, detalle, resultado, error, cancelable. Las que quedan activas cuando muere el proceso pasan a «Interrumpida». |
-| Respuestas en segundo plano | `nucleo/Respuestas.kt`, `ServicioRama.java` | La respuesta sigue al salir de la app o cambiar de chat (servicio en primer plano). Guarda el texto parcial cada 1,5 s y la respuesta final en su chat; avisa con notificación y se cancela desde la app o la notificación. |
+| Respuestas en segundo plano | `nucleo/Respuestas.kt`, `ServicioRama.java`, `nucleo/TrabajoRespuestas.kt`, `nucleo/SegundoPlano.kt` | La respuesta sigue al salir de la app, cambiar de chat o **cerrarla desde Recientes** (servicio en primer plano START_STICKY, `stopWithTask=false`, `onTaskRemoved`). Si Android igual mata el proceso, una guardia de JobScheduler lo vuelve a levantar sin pantalla, abre el modelo y **retoma la respuesta sola** (hasta 3 intentos en 24 h); avisa con notificación al terminar. Pide una vez quitar la restricción de batería. |
+| Archivos de RAMA CODE | `coder/ExtractorCodigo.kt`, `coder/ArchivosCoder.kt` | Cada bloque de código de una respuesta de RAMA CODE se guarda como archivo real (nombre y extensión tomados de la respuesta o deducidos). Sección «Archivos RAMA CODE» del Centro RAMA: ver, descargar a Descargas/RAMA Coder, «Guardar como…», compartir, copiar, .zip por trabajo o de todo, importar código de chats anteriores. |
+| Aprendizaje en segundo plano | `nucleo/TrabajoAprendizaje.kt`, `aprendizaje/RamaLearning.kt` | Cada ~1 h con la app cerrada: repasa chats (lo no visto, «gracias, funcionó» → respuestas que sirvieron, lenguaje preferido en RAMA CODE), fusiona duplicados y verifica correcciones. |
+| Conocimiento sin internet | `aprendizaje/ConocimientoOffline.kt` | «Versión con aprendizaje» por modelo (en Modelos, con su peso extra). Con Wi-Fi busca en la web lo que el modelo no supo, las preguntas de datos/actualidad de los chats y los temas que pidas; guarda los párrafos en SQLite con vectores. Sin internet se le pasan al modelo como contexto, con su fuente. Tope de tamaño configurable. |
+| Chats | `MainActivity.java` | Cada vez que se abre la app empieza un chat nuevo; los anteriores siguen en «Chats guardados». |
 | Descargas | `descargas/GestorDescargas.kt`, `ServicioDescargas.kt`, `Integridad.kt`, `GestorModelos.kt` | Descargas propias con HTTP Range (reanudables), cola, SHA-256, «sólo Wi-Fi», espera de red, servicio dataSync y notificación con Pausar/Cancelar. Las descargas en curso de la 4.1 (DownloadManager) se migran solas. |
 | Gestor de modelos | `descargas/GestorModelos.kt` | Una versión nueva se instala dejando la anterior como `.anterior`; sólo se borra cuando la nueva abre bien. Si no abre, vuelve la anterior. |
 | RAMA LEARNING | `aprendizaje/RamaLearning.kt`, `Vectorizador.kt`, `Adaptacion.kt` | Memoria local con búsqueda semántica, deduplicación y revisión; correcciones verificadas en fuentes; adaptadores LoRA aplicados en tiempo de ejecución. |
@@ -60,10 +64,17 @@ Las pruebas encontraron y corrigieron:
 
 ## Límites de Android
 
-- **Respuestas en segundo plano:** usan un servicio en primer plano con notificación. Si el sistema igual mata la app (poca RAM, ahorro agresivo de algunos fabricantes), al volver se guarda lo que alcanzó a escribir y la tarea queda «Interrumpida» con «Reintentar».
+- **Respuestas en segundo plano:** usan un servicio en primer plano con notificación y siguen al cerrar la app desde Recientes. Si el sistema igual mata la app (poca RAM, ahorro agresivo de algunos fabricantes), JobScheduler la levanta y la respuesta se **vuelve a generar desde el principio** (llama.cpp no puede continuar exactamente un texto cortado de otro proceso). «Forzar detención» cancela también los trabajos programados: eso no se puede sortear.
+- **Conocimiento sin internet:** es texto guardado, no conocimiento dentro de los pesos; puede quedar desactualizado (los temas de actualidad se vuelven a buscar cada 24 h). Los buscadores pueden limitar consultas automáticas.
 - **Descargas:** el servicio dataSync está limitado a unas 6 h por día en Android 15 o superior. Si Android no deja iniciarlo desde segundo plano, la descarga se retoma al abrir la app.
 - **Mantenimiento:** JobScheduler decide cuándo corre (puede demorarse horas). Sólo corre si se cumplen las condiciones.
 - **Fabricantes:** conviene excluir a RAMA de la optimización de batería.
+
+## Agregado después (pedidos del usuario)
+
+| Prueba | Dónde | Resultado |
+|---|---|---|
+| Extracción de archivos de código (nombres por `**x**`, comentario, `title=`, `lenguaje:archivo`, deducción de lenguaje, comandos/salidas descartados, rutas peligrosas) y detección de «me sirvió» | JVM | 65/65 en total |
 
 ## Compilar
 

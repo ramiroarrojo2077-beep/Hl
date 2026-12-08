@@ -46,6 +46,16 @@ public final class ServicioRama extends Service {
             }
             return 2;
         }
+        if (intencion == null) {
+            // Reinicio del sistema (START_STICKY) después de que Android mató el proceso:
+            // al iniciar el núcleo se retoman las respuestas interrumpidas.
+            ar.rama.ai.nucleo.Nucleo.iniciar(this);
+            if (!ar.rama.ai.nucleo.Respuestas.hayActivas()) {
+                stopSelf(idInicio);
+                return 2;
+            }
+            enMarcha = true;
+        }
         Avisos avisos = Avisos.INSTANCE;
         ServicioRama servicioRama = this;
         if (intencion == null || (stringExtra = intencion.getStringExtra(EXTRA_PREGUNTA)) == null) {
@@ -78,10 +88,33 @@ public final class ServicioRama extends Service {
                 }
                 this.despierto = wakeLock;
             }
-            return 2;
+            // START_STICKY: si Android mata el proceso a mitad de una respuesta, vuelve a crear el servicio.
+            return 1;
         } catch (Exception unused2) {
             stopSelf();
             return 2;
+        }
+    }
+
+    /**
+     * La app se cerró desde Recientes. El servicio sigue (stopWithTask=false) y la
+     * respuesta continúa; se vuelve a afirmar el primer plano y la guardia de
+     * JobScheduler por si el fabricante igual mata el proceso.
+     */
+    @Override // android.app.Service
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        if (enMarcha && ar.rama.ai.nucleo.Respuestas.hayActivas()) {
+            try {
+                Notification n = Avisos.INSTANCE.progreso(this, "", "Sigue respondiendo con la app cerrada…");
+                if (Build.VERSION.SDK_INT >= 34) {
+                    startForeground(7, n, 1073741824);
+                } else {
+                    startForeground(7, n);
+                }
+            } catch (Exception unused) {
+            }
+            ar.rama.ai.nucleo.TrabajoRespuestas.programar(this);
         }
     }
 

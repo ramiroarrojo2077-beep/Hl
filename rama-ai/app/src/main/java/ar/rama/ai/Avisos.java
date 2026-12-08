@@ -111,6 +111,33 @@ public final class Avisos {
         }
     }
 
+    /**
+     * Progreso cuando Android no deja iniciar el servicio en primer plano (respuesta
+     * retomada desde un trabajo programado, con la app cerrada): misma notificación.
+     */
+    public final void progresoSinServicio(Context contexto, String pregunta, String etapa) {
+        if (!permitidas(contexto)) {
+            return;
+        }
+        try {
+            NotificationManager g = gestor(contexto);
+            if (g != null) {
+                g.notify(ID_PROGRESO, progreso(contexto, pregunta, etapa));
+            }
+        } catch (Exception unused) {
+        }
+    }
+
+    public final void quitarProgreso(Context contexto) {
+        try {
+            NotificationManager g = gestor(contexto);
+            if (g != null) {
+                g.cancel(ID_PROGRESO);
+            }
+        } catch (Exception unused) {
+        }
+    }
+
     public final void lista(Context contexto, String pregunta, String respuesta) {
         String str;
         String str2;

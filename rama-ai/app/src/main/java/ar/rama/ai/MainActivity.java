@@ -96,6 +96,7 @@ public final class MainActivity extends Activity {
     static final int PEDIDO_AVISOS = 1003;
     static final int PEDIDO_ADAPTADOR = 1004;
     static final int PEDIDO_MODELO = 1002;
+    static final int PEDIDO_GUARDAR = 1005;
     static final int TRIM_BAJO = 10;
     static final int TRIM_CRITICO = 15;
     static final int TRIM_FONDO = 40;
@@ -176,9 +177,13 @@ public final class MainActivity extends Activity {
         this.ahorroRam = sharedPreferencesPreferencias.getBoolean("ahorro-ram", true);
         this.conversaciones = Nucleo.conversaciones();
         this.descargas = new DescargaEnSegundoPlano(mainActivity);
-        String string = sharedPreferencesPreferencias.getString("chat", null);
+        // Cada vez que se abre la app empieza un chat nuevo; los anteriores quedan en
+        // «Chats guardados». Sólo se vuelve al último si Android recrea la pantalla
+        // (estadoGuardado != null: la app se había ido a segundo plano y el sistema la cerró).
+        String string = estadoGuardado != null ? sharedPreferencesPreferencias.getString("chat", null) : null;
         if (string == null) {
             string = Conversaciones.INSTANCE.nuevoId();
+            sharedPreferencesPreferencias.edit().putString("chat", string).apply();
         }
         this.chatActual = string;
         FrameLayout frameLayout4 = new FrameLayout(mainActivity);
@@ -244,6 +249,16 @@ public final class MainActivity extends Activity {
         // Descargas que quedaron a medias (corte de red, Android cerró la app…).
         ar.rama.ai.descargas.GestorDescargas.reanudarPendientes(mainActivity);
         ar.rama.ai.nucleo.TrabajoMantenimiento.programar(mainActivity);
+        ar.rama.ai.nucleo.TrabajoAprendizaje.programar(mainActivity);
+        ar.rama.ai.nucleo.Respuestas.alGuardarArchivos = (cuantos, visible) -> {
+            if (visible && this.enPrimerPlano) {
+                avisar((cuantos == 1 ? "Guardé 1 archivo" : "Guardé " + cuantos + " archivos") + " en Archivos de RAMA CODE (Centro RAMA)");
+            }
+            if (this.centro != null && this.centro.getVisible()) {
+                this.centro.refrescar();
+            }
+            return Unit.INSTANCE;
+        };
         cargarCerebro();
     }
 
@@ -362,6 +377,7 @@ public final class MainActivity extends Activity {
             this.centro.cerrar();
         }
         ServicioRama.INSTANCE.setAlDetener(null);
+        ar.rama.ai.nucleo.Respuestas.alGuardarArchivos = null;
         // La respuesta en curso NO se cancela: sigue en segundo plano y se guarda sola.
         desengancharVista();
         Nucleo.pantallas--;
@@ -601,6 +617,10 @@ public final class MainActivity extends Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void cargarCerebro$lambda$31$lambda$30(Asistente asistente, MainActivity mainActivity) {
+        // Si una respuesta retomada en segundo plano ya armó el asistente (y abrió el modelo), se usa ese.
+        if (Nucleo.asistente != null) {
+            asistente = Nucleo.asistente;
+        }
         if (asistente.getMotor() == null) {
             asistente.setMotor(Nucleo.motor);
         }
@@ -618,6 +638,10 @@ public final class MainActivity extends Activity {
         }
         mainActivity.pintarEstadoModelo();
         mainActivity.mostrarErrorAnterior();
+        if (Respuestas.hayActivas() && Respuestas.deChat(mainActivity.chatActual) == null
+                && mainActivity.getIntent() != null && mainActivity.getIntent().getStringExtra(Avisos.EXTRA_CHAT) == null) {
+            mainActivity.avisar("Sigo respondiendo en el chat anterior: está en Chats guardados y te aviso cuando termine.");
+        }
         if (Nucleo.motor == null && !Nucleo.cargandoModelo) {
             mainActivity.restaurarModelo();
         } else {
@@ -1264,7 +1288,7 @@ public final class MainActivity extends Activity {
         linearLayout.setOrientation(1);
         int i = 0;
         linearLayout.addView(VistasKt.rotulo$default(mainActivity, "Centro RAMA", 0, 2, null));
-        String[][] secciones = {{"modelos", "Modelos"}, {"descargas", "Descargas"}, {"learning", "RAMA LEARNING"}, {"actividad", "Actividad RAMA"}, {"rendimiento", "Rendimiento"}, {"configuracion", "Configuración"}};
+        String[][] secciones = {{"modelos", "Modelos"}, {"descargas", "Descargas"}, {"coder", "Archivos RAMA CODE"}, {"learning", "RAMA LEARNING"}, {"actividad", "Actividad RAMA"}, {"rendimiento", "Rendimiento"}, {"configuracion", "Configuración"}};
         LinearLayout filaCentro = null;
         for (int k = 0; k < secciones.length; k++) {
             if (k % 2 == 0) {
@@ -1821,6 +1845,9 @@ public final class MainActivity extends Activity {
             this.generando = true;
             this.detener = false;
             pintarBotonEnviar();
+            if (Avisos.INSTANCE.permitidas(this)) {
+                ar.rama.ai.nucleo.SegundoPlano.ofrecerUnaVez(this);
+            }
             pedirPermisoDeAvisos();
             this.preguntaEnCurso = string;
             this.etapaEnCurso = "Pensando…";
@@ -2648,6 +2675,12 @@ public final class MainActivity extends Activity {
         } else {
             if (codigo == PEDIDO_ADAPTADOR) {
                 importarAdaptador(data);
+                return;
+            }
+            if (codigo == PEDIDO_GUARDAR) {
+                if (this.centro != null) {
+                    this.centro.alElegirDestino(data);
+                }
                 return;
             }
             if (codigo != PEDIDO_MODELO) {

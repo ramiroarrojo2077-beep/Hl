@@ -48,7 +48,9 @@ object Nucleo {
             app = c
             conversacionesInt = Conversaciones(File(c.filesDir, "chats"))
             GestorTareas.iniciar(c)
-            // Respuestas que quedaron a medias porque Android mató el proceso.
+            ar.rama.ai.coder.ArchivosCoder.iniciar(c)
+            // Respuestas que quedaron a medias porque Android mató el proceso (por ejemplo,
+            // al cerrar la app desde Recientes): se retoman solas en segundo plano.
             try { Respuestas.recuperarInterrumpidas(c, GestorTareas.tomarRecuperadas().filter { it.tipo == TipoTarea.RESPUESTA }) } catch (e: Exception) { }
         }
     }
@@ -72,6 +74,50 @@ object Nucleo {
             m.cerrar()
         }
         return true
+    }
+
+    /**
+     * Deja listo el asistente y el modelo SIN pantalla (respuesta retomada después de
+     * que Android cerró la app). Corre en el hilo del motor. Devuelve null si quedó
+     * listo, o el motivo por el que no se puede.
+     */
+    @JvmStatic
+    fun asegurarListo(): String? {
+        val c = app()
+        var a = asistente
+        if (a == null) {
+            val conocimiento = c.assets.open("conocimiento.json").bufferedReader().use { it.readText() }
+            val datos = try { c.assets.open("datos.json").bufferedReader().use { it.readText() } } catch (e: java.io.IOException) { null }
+            val nuevo = Asistente(ar.rama.ai.motor.Rama(conocimiento,
+                ar.rama.ai.motor.Memoria(ar.rama.ai.motor.AlmacenArchivo(File(c.filesDir, "aprendido.json"))), null, datos))
+            configurarAsistente(nuevo)
+            synchronized(this) { if (asistente == null) asistente = nuevo }
+            a = asistente!!
+        }
+        if (a.motor != null) return null
+        motor?.let { a.motor = it; return null }
+        if (cargandoModelo) return "el modelo se está cargando"
+        val ruta = preferencias().getString("modelo", null) ?: return "no hay un modelo elegido"
+        val f = File(ruta)
+        if (!f.isFile) return "no encuentro el modelo (${f.name})"
+        if (!ar.rama.ai.motor.Llama.disponible) return ar.rama.ai.motor.Llama.motivoNoDisponible ?: "falta el motor"
+        cargandoModelo = true
+        try {
+            val info = ar.rama.ai.motor.Gguf.leer(f)
+            val am = c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val mi = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
+            val ramGb = Math.ceil(mi.totalMem / 1.0E9).toInt()
+            val plan = MotorRama.planear(f, info, ramGb, mi.availMem, preferencias().getBoolean("ahorro-ram", true))
+            if (!plan.alcanza) return "no hay memoria libre suficiente para abrir el modelo"
+            val m = try { MotorRama.abrir(f, plan, info, configMotor()) } catch (t: Throwable) { null } ?: return "no pude abrir el modelo"
+            try { ar.rama.ai.aprendizaje.Adaptacion.reaplicar(m) } catch (t: Throwable) { }
+            a.motor = m
+            motor = m
+            modeloEnPausa = false
+            return null
+        } finally {
+            cargandoModelo = false
+        }
     }
 
     /** Configuración del motor elegida en Rendimiento (por defecto la de la 4.1). */
@@ -111,6 +157,11 @@ object Nucleo {
         a.ventanaEstable = preferencias().getBoolean("ventana-estable", true)
         a.cachePrefijo = if (preferencias().getBoolean("cache-prefijo", true))
             ar.rama.ai.motor.CachePrefijo(File(app().cacheDir, "prefijos")) else null
-        a.memoriaExtra = { pregunta -> ar.rama.ai.aprendizaje.RamaLearning.contextoPara(pregunta) }
+        a.hayRed = { ar.rama.ai.aprendizaje.ConocimientoOffline.redDisponible(app(), false) }
+        // Recuerdos de RAMA LEARNING + conocimiento aprendido de la web (versión con aprendizaje).
+        a.memoriaExtra = { pregunta ->
+            listOfNotNull(ar.rama.ai.aprendizaje.RamaLearning.contextoPara(pregunta),
+                ar.rama.ai.aprendizaje.ConocimientoOffline.contextoPara(pregunta)).joinToString("\n\n").ifEmpty { null }
+        }
     }
 }

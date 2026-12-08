@@ -48,15 +48,34 @@ class BaseRama private constructor(contexto: Context) : SQLiteOpenHelper(context
                 estado TEXT NOT NULL, confianza REAL NOT NULL, verificacion TEXT,
                 recuerdo INTEGER, creada INTEGER NOT NULL, revisada INTEGER)"""
         )
+        crearConocimiento(db)
+    }
+
+    /** Versión 2: conocimiento aprendido de la web para usar sin internet. */
+    private fun crearConocimiento(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS conocimiento(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tema TEXT NOT NULL, titulo TEXT NOT NULL, url TEXT NOT NULL, texto TEXT NOT NULL,
+                vector BLOB, huella TEXT NOT NULL UNIQUE, creado INTEGER NOT NULL, actualizado INTEGER NOT NULL,
+                usos INTEGER NOT NULL DEFAULT 0, ultimo_uso INTEGER)"""
+        )
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS temas(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tema TEXT NOT NULL UNIQUE, origen TEXT NOT NULL, prioridad INTEGER NOT NULL DEFAULT 1,
+                estado TEXT NOT NULL, intentos INTEGER NOT NULL DEFAULT 0, ultimo INTEGER, fragmentos INTEGER NOT NULL DEFAULT 0,
+                actual INTEGER NOT NULL DEFAULT 0, creado INTEGER NOT NULL)"""
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, anterior: Int, nueva: Int) {
-        // Versión 1: no hay migraciones todavía.
+        if (anterior < 2) crearConocimiento(db)
     }
 
     companion object {
         const val NOMBRE = "rama.db"
-        const val VERSION = 1
+        const val VERSION = 2
         @Volatile private var unica: BaseRama? = null
 
         @JvmStatic

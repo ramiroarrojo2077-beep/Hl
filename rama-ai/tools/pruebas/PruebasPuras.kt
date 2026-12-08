@@ -7,6 +7,7 @@ import ar.rama.ai.aprendizaje.Vectorizador
 import ar.rama.ai.descargas.Integridad
 import ar.rama.ai.motor.Catalogo
 import ar.rama.ai.motor.Resultado
+import ar.rama.ai.coder.ExtractorCodigo
 
 var fallas = 0
 var total = 0
@@ -81,6 +82,56 @@ fun main() {
         val esp = Integridad.esperado(url)
         prueba("SHA-256 conocido: ${v.nombre} ${v.cuantizacion} ← ${Integridad.clave(url)}", esp != null && esp.sha256.length == 64)
     }
+
+    println("== Archivos de RAMA CODE (extracción de código)")
+    val r1 = ExtractorCodigo.extraer("""Acá va el servidor:
+
+**app.py**
+```python
+from flask import Flask
+app = Flask(__name__)
+```
+
+Y la página:
+
+```html
+<!-- templates/index.html -->
+<!DOCTYPE html>
+<html><body>Hola</body></html>
+```
+
+Instalalo con:
+```bash
+pip install flask
+```
+
+Salida esperada:
+```
+ * Running on http://127.0.0.1:5000
+```
+""")
+    prueba("2 archivos (comandos y salidas no cuentan): ${r1.map { it.nombre }}", r1.size == 2)
+    prueba("nombre desde **app.py**", r1.getOrNull(0)?.nombre == "app.py")
+    prueba("lenguaje python", r1.getOrNull(0)?.lenguaje == "python")
+    prueba("nombre desde comentario con carpeta", r1.getOrNull(1)?.nombre == "templates/index.html")
+    prueba("contenido completo", r1.getOrNull(0)?.contenido == "from flask import Flask\napp = Flask(__name__)\n")
+    val r2 = ExtractorCodigo.extraer("```js title=\"src/app.js\"\nconsole.log(1)\n```\n```python:util.py\nx = 1\ny = 2\nprint(x + y)\n```\n```kotlin\nfun main() {\n    println(\"hola\")\n}\n```")
+    prueba("title=\"…\" (${r2.getOrNull(0)?.nombre})", r2.getOrNull(0)?.nombre == "src/app.js")
+    prueba("lenguaje:archivo (${r2.getOrNull(1)?.nombre})", r2.getOrNull(1)?.nombre == "util.py")
+    prueba("sin nombre → codigo-N.kt (${r2.getOrNull(2)?.nombre})", r2.getOrNull(2)?.nombre == "codigo-3.kt")
+    val r3 = ExtractorCodigo.extraer("```\n#include <stdio.h>\nint main(){\n  printf(\"hola\");\n}\n```\n```python\nprint(1)\nprint(2)\nprint(3)\n```\n```python\nprint(4)\nprint(5)\nprint(6)\n```")
+    prueba("sin etiqueta: deduce C (${r3.getOrNull(0)?.nombre})", r3.getOrNull(0)?.nombre?.endsWith(".c") == true)
+    prueba("nombres repetidos no se pisan (${r3.map { it.nombre }})", r3.map { it.nombre }.toSet().size == r3.size)
+    prueba("ruta peligrosa rechazada", ExtractorCodigo.archivoValido("../../etc/passwd.txt") == null)
+    prueba("versión no es archivo", ExtractorCodigo.archivoValido("1.5") == null && ExtractorCodigo.archivoValido("v2.0") == null)
+    prueba("Dockerfile reconocido", ExtractorCodigo.archivoValido("Dockerfile") == "Dockerfile")
+    prueba("bloque sin cerrar se guarda igual", ExtractorCodigo.extraer("```python\nimport os\nprint(os.name)\n").size == 1)
+
+    println("== Aprendizaje en segundo plano")
+    prueba("«gracias, funcionó» le sirvió", RamaLearning.leSirvio("Gracias, funcionó perfecto"))
+    prueba("«genial!!» le sirvió", RamaLearning.leSirvio("genial!!"))
+    prueba("«gracias pero sigue dando error» NO", !RamaLearning.leSirvio("gracias pero sigue dando error"))
+    prueba("«no funcionó» NO", !RamaLearning.leSirvio("no funcionó"))
     println("\n$total pruebas, $fallas fallas")
     if (fallas > 0) kotlin.system.exitProcess(1)
 }

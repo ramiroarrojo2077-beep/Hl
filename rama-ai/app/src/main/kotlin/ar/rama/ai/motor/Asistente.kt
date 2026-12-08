@@ -23,6 +23,8 @@ class Asistente @JvmOverloads constructor(
     @Volatile var cachePrefijo: CachePrefijo? = null
     /** Contexto extra que aporta RAMA LEARNING (recuerdos verificados relevantes). */
     @Volatile var memoriaExtra: ((String) -> String?)? = null
+    /** ¿Hay internet? Sin conexión no se intenta buscar (se usa lo guardado en el teléfono). */
+    @Volatile var hayRed: (() -> Boolean)? = null
 
     fun cancelar() {
         cancelado = true
@@ -82,7 +84,11 @@ class Asistente @JvmOverloads constructor(
         val resultados = ArrayList<Resultado>()
         var paginas: Map<String, String> = emptyMap()
         val nivel = ajustes.nivel
-        val motivo = motivoParaBuscar(plano, ajustes, dato != null, local.isNotEmpty(), usaAdjunto)
+        var motivo = motivoParaBuscar(plano, ajustes, dato != null, local.isNotEmpty(), usaAdjunto)
+        if (motivo != null && hayRed?.invoke() == false) {
+            paso(TipoPaso.AVISO, "Sin internet", "no hay conexión: respondo con el modelo y con lo que aprendí y guardé en el teléfono")
+            motivo = null
+        }
         if (motivo != null && sigue()) {
             val consulta = consultaDeBusqueda(pregunta, historial)
             paso(TipoPaso.WEB, "Búsqueda web", "$motivo — busco «$consulta»")
@@ -164,7 +170,8 @@ class Asistente @JvmOverloads constructor(
         if (m.enAhorro) maxRespuesta = minOf(maxRespuesta, MAX_RESPUESTA_AHORRO)
         val sistema = Identidad.INSTANCE.sistema(ajustes.estilo, Identidad.INSTANCE.fechaDeHoy(java.util.Calendar.getInstance()))
         val recuerdos = try { memoriaExtra?.invoke(pregunta) } catch (e: Exception) { null }
-        if (!recuerdos.isNullOrEmpty()) paso(TipoPaso.BASE, "RAMA LEARNING", "uso recuerdos verificados que guardaste")
+        if (!recuerdos.isNullOrEmpty()) paso(TipoPaso.BASE, "RAMA LEARNING",
+            if (recuerdos.contains("CONOCIMIENTO GUARDADO")) "uso lo que aprendí de la web y guardé en el teléfono" else "uso recuerdos verificados que guardaste")
         val contexto = listOfNotNull(recuerdos?.takeIf { it.isNotEmpty() },
             armarContexto(dato, local, if (usaAdjunto) adjunto else null, fuentes, paginas).takeIf { it.isNotEmpty() }).joinToString("\n\n")
         val pedido = (if (m.piensaConThink && nivel.piensa) Identidad.INSTANCE.pedidoDelNivel(nivel) else null) ?: ""

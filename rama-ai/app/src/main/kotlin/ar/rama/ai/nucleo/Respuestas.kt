@@ -35,7 +35,10 @@ object Respuestas {
         fun terminada(respuesta: RespuestaRama?, error: Throwable?)
     }
 
-    class EnCurso(val tareaId: Long, val chatId: String, val pregunta: String) {
+    class EnCurso(val tareaId: Long, val chatId: String, val pregunta: String, val intento: Int = 0) {
+        /** Modelo con el que se respondió (para Archivos de RAMA CODE). */
+        @Volatile var modelo: String? = null
+        @Volatile var esCoder = false
         val texto = StringBuffer()
         val pensamiento = StringBuffer()
         val pasos = CopyOnWriteArrayList<PasoRama>()
@@ -48,6 +51,9 @@ object Respuestas {
     }
 
     private val principal = Handler(Looper.getMainLooper())
+
+    /** La pantalla avisa «N archivos guardados» (cantidad, si el chat está a la vista). */
+    @JvmField @Volatile var alGuardarArchivos: ((Int, Boolean) -> Unit)? = null
     private val pendientes = CopyOnWriteArrayList<EnCurso>()
 
     @JvmStatic fun deChat(chatId: String?): EnCurso? = pendientes.firstOrNull { it.chatId == chatId && !it.terminada }
@@ -63,18 +69,72 @@ object Respuestas {
         contexto: Context, chatId: String, pregunta: String, historial: List<Mensaje>,
         adjunto: Adjunto?, ajustes: AjustesRama, vista: Vista?
     ): EnCurso {
-        val app = contexto.applicationContext
-        val modelo = Nucleo.motor?.getNombre()
-        lateinit var ec: EnCurso
-        val id = GestorTareas.crear(TipoTarea.RESPUESTA, pregunta, chatId, modelo, true, pregunta) { cancelar(ec) }
-        ec = EnCurso(id, chatId, pregunta)
-        ec.vista = vista
-        pendientes.add(ec)
         // Autoguardado inmediato de la pregunta: no se pierde aunque el proceso muera.
         try { Nucleo.conversaciones().guardar(chatId, historial + Mensaje("user", pregunta), null) } catch (e: Exception) { }
+        return encolar(contexto.applicationContext, chatId, pregunta, historial, adjunto, ajustes, vista, 0, false)
+    }
+
+    private fun encolar(
+        app: Context, chatId: String, pregunta: String, historial: List<Mensaje>, adjunto: Adjunto?,
+        ajustes: AjustesRama, vista: Vista?, intento: Int, preparar: Boolean
+    ): EnCurso {
+        val modelo = Nucleo.motor?.getNombre()
+        lateinit var ec: EnCurso
+        val id = GestorTareas.crear(TipoTarea.RESPUESTA, pregunta, chatId, modelo, true, Pedido(pregunta, ajustes, intento).json()) { cancelar(ec) }
+        ec = EnCurso(id, chatId, pregunta, intento)
+        ec.vista = vista
+        pendientes.add(ec)
         ServicioRama.INSTANCE.empezar(app, pregunta)
-        Nucleo.trabajador.execute { ejecutar(app, ec, historial, adjunto, ajustes) }
+        // Guardia: si Android mata el proceso (cerrar desde Recientes, falta de RAM),
+        // JobScheduler vuelve a levantar la app y la respuesta se retoma sola.
+        TrabajoRespuestas.programar(app)
+        Nucleo.trabajador.execute {
+            if (preparar && !ec.cancelada) {
+                ec.etapa = "Abriendo el modelo para retomar…"
+                GestorTareas.empezar(ec.tareaId, ec.etapa)
+                notificar(app, ec)
+                val motivo = try { Nucleo.asegurarListo() } catch (t: Throwable) { t.message ?: t.javaClass.simpleName }
+                if (motivo != null) {
+                    cerrar(app, ec, null, IllegalStateException("no pude retomarla: $motivo"), EstadoTarea.ERROR)
+                    return@execute
+                }
+            }
+            ejecutar(app, ec, historial, adjunto, ajustes)
+        }
         return ec
+    }
+
+    /** Lo que hace falta para volver a pedir una respuesta (se guarda en la tarea). */
+    class Pedido(val pregunta: String, val ajustes: AjustesRama, val intento: Int) {
+        fun json(): String = org.json.JSONObject().put("p", pregunta).put("nivel", ajustes.nivel.id)
+            .put("estilo", ajustes.estilo.getId()).put("web", ajustes.buscarWeb).put("intento", intento).toString()
+
+        companion object {
+            /** Lee [Tarea.datos]; las tareas de antes guardaban sólo la pregunta. */
+            @JvmStatic
+            fun de(t: Tarea): Pedido {
+                val d = t.datos
+                try {
+                    if (d != null && d.startsWith("{")) {
+                        val o = org.json.JSONObject(d)
+                        val aj = AjustesRama(ar.rama.ai.motor.NivelPensar.porId(o.optString("nivel")),
+                            ar.rama.ai.motor.Estilos.INSTANCE.porId(o.optString("estilo")), o.optBoolean("web", true))
+                        return Pedido(o.optString("p", t.titulo), aj, o.optInt("intento", 0))
+                    }
+                } catch (e: Exception) { }
+                val p = Nucleo.preferencias()
+                return Pedido(d ?: t.titulo, AjustesRama(ar.rama.ai.motor.NivelPensar.porId(p.getString("nivel", null)),
+                    ar.rama.ai.motor.Estilos.INSTANCE.porId(p.getString("estilo", null)), p.getBoolean("web", true)), 0)
+            }
+        }
+    }
+
+    /** La pregunta original de una tarea de respuesta (para «Reintentar»). */
+    @JvmStatic fun preguntaDe(t: Tarea): String = Pedido.de(t).pregunta
+
+    private fun notificar(app: Context, ec: EnCurso) {
+        if (ServicioRama.INSTANCE.getEnMarcha()) ServicioRama.INSTANCE.etapa(app, ec.pregunta, ec.etapa)
+        else if (Nucleo.pantallas <= 0) Avisos.INSTANCE.progresoSinServicio(app, ec.pregunta, ec.etapa)
     }
 
     @JvmStatic
@@ -98,12 +158,16 @@ object Respuestas {
             cerrar(app, ec, null, IllegalStateException("el asistente todavía no terminó de cargar"), EstadoTarea.ERROR)
             return
         }
+        val motorActual = Nucleo.motor
+        ec.modelo = motorActual?.getNombre()
+        ec.esCoder = motorActual != null && ar.rama.ai.coder.ArchivosCoder.esModeloCoder(motorActual.edicion?.id, motorActual.getNombre())
         // RAMA LEARNING mira la pregunta (recordá que…, correcciones, preferencias).
         ar.rama.ai.aprendizaje.RamaLearning.observar(ec.chatId, ec.pregunta, historial)
+        ar.rama.ai.aprendizaje.RamaLearning.marcarVistos(ec.chatId, historial.size + 1)
         ec.corriendo = true
         ec.etapa = "Pensando…"
         GestorTareas.empezar(ec.tareaId, ec.etapa)
-        ServicioRama.INSTANCE.etapa(app, ec.pregunta, ec.etapa)
+        notificar(app, ec)
         var ultimaNotif = 0L
         var ultimaParcial = 0L
         val oyente = object : OyenteRama {
@@ -112,7 +176,7 @@ object Respuestas {
                 ec.etapa = paso.titulo
                 GestorTareas.progreso(ec.tareaId, -1.0, ec.etapa)
                 val ahora = System.currentTimeMillis()
-                if (ahora - ultimaNotif > 1000) { ultimaNotif = ahora; ServicioRama.INSTANCE.etapa(app, ec.pregunta, ec.etapa) }
+                if (ahora - ultimaNotif > 1000) { ultimaNotif = ahora; notificar(app, ec) }
                 principal.post { ec.vista?.paso(paso) }
             }
 
@@ -124,7 +188,7 @@ object Respuestas {
             override fun texto(fragmento: String) {
                 if (ec.texto.isEmpty()) {
                     ec.etapa = "Escribiendo la respuesta…"
-                    ServicioRama.INSTANCE.etapa(app, ec.pregunta, ec.etapa)
+                    notificar(app, ec)
                 }
                 ec.texto.append(fragmento)
                 ec.tokens++
@@ -166,6 +230,23 @@ object Respuestas {
                 conv.quitarPreguntaSinRespuesta(ec.chatId, ec.pregunta)
             }
         } catch (e: Exception) { }
+        // Autoaprendizaje para usar sin internet: fuentes ya traídas y temas que no sabía.
+        if (texto != null && respuesta != null && estado == EstadoTarea.COMPLETADA) {
+            try {
+                val off = ar.rama.ai.aprendizaje.ConocimientoOffline
+                off.guardarFuentes(ec.pregunta, respuesta.fuentes)
+                off.registrarPregunta(ec.pregunta, texto, respuesta.fuentes.isNotEmpty(), off.redDisponible(app, false))
+            } catch (e: Exception) { }
+        }
+        // Archivos de RAMA CODE: el código de la respuesta queda como archivos descargables.
+        var archivos = 0
+        if (texto != null && estado == EstadoTarea.COMPLETADA) {
+            try {
+                if (ar.rama.ai.coder.ArchivosCoder.activo(app) && (ec.esCoder || ar.rama.ai.coder.ArchivosCoder.deTodosLosModelos(app))) {
+                    archivos = ar.rama.ai.coder.ArchivosCoder.guardar(ec.pregunta, texto, ec.chatId, ec.modelo ?: "RAMA")?.archivos?.size ?: 0
+                }
+            } catch (e: Exception) { }
+        }
         GestorTareas.terminar(ec.tareaId, estado, texto ?: ec.texto.toString().ifEmpty { null },
             error?.let { (it.javaClass.simpleName + ": " + (it.message ?: "sin detalle")) })
         ec.terminada = true
@@ -174,40 +255,75 @@ object Respuestas {
             val v = ec.vista
             v?.terminada(respuesta, error)
             val visible = Nucleo.chatVisible == ec.chatId
+            if (archivos > 0) alGuardarArchivos?.invoke(archivos, visible)
             if (!visible && texto != null && estado == EstadoTarea.COMPLETADA) {
-                Avisos.INSTANCE.listaDeChat(app, ec.pregunta, texto, ec.chatId)
+                Avisos.INSTANCE.listaDeChat(app, ec.pregunta,
+                    if (archivos > 0) texto + "\n\n(" + (if (archivos == 1) "1 archivo guardado" else "$archivos archivos guardados") + " en Archivos de RAMA CODE)" else texto, ec.chatId)
             }
             if (!hayActivas()) {
+                if (!ServicioRama.INSTANCE.getEnMarcha()) Avisos.INSTANCE.quitarProgreso(app)
                 ServicioRama.INSTANCE.terminar(app)
+                TrabajoRespuestas.terminaron(app)
                 // La pantalla ya no existe: no tiene sentido retener varios GB de RAM.
                 if (Nucleo.pantallas <= 0) Nucleo.soltarModelo()
             }
         }
     }
 
+    /** Máximo de veces que se retoma la misma respuesta (si Android la sigue cortando). */
+    private const val MAX_INTENTOS = 3
+    private const val VIGENCIA_MS = 24L * 3600 * 1000
+
+    @JvmStatic fun reanudarActivo(c: Context): Boolean = c.getSharedPreferences("rama", 0).getBoolean("reanudar-respuestas", true)
+
     /**
-     * Respuestas que quedaron a medias porque Android mató el proceso: se guarda en
-     * su chat lo que alcanzó a escribir, marcado como interrumpido. Devuelve cuántas.
+     * Respuestas que quedaron a medias porque Android mató el proceso (cerrar desde
+     * Recientes, falta de RAM, ahorro del fabricante). Si se puede, se RETOMAN solas:
+     * se abre el modelo sin pantalla y se vuelve a generar la respuesta, que se guarda
+     * en su chat y avisa con una notificación. Si no (muy vieja, demasiados intentos,
+     * función apagada), se guarda en el chat lo que alcanzó a escribir. Devuelve
+     * cuántas se retomaron.
      */
     @JvmStatic
     fun recuperarInterrumpidas(app: Context, tareas: List<Tarea>): Int {
-        var n = 0
-        for (t in tareas) {
+        var notas = 0
+        var retomadas = 0
+        for (t in tareas.sortedBy { it.id }) {
             if (t.tipo != TipoTarea.RESPUESTA || t.chat == null) continue
-            val pregunta = t.datos ?: t.titulo
+            val pedido = Pedido.de(t)
+            val reciente = System.currentTimeMillis() - t.inicio < VIGENCIA_MS
+            if (reanudarActivo(app) && reciente && pedido.intento + 1 < MAX_INTENTOS && retomar(app, t, pedido)) {
+                retomadas++
+                continue
+            }
             val parcial = t.resultado?.trim().orEmpty()
             try {
                 if (parcial.isNotEmpty()) {
-                    Nucleo.conversaciones().anexarRespuesta(t.chat, pregunta,
+                    Nucleo.conversaciones().anexarRespuesta(t.chat, pedido.pregunta,
                         parcial + "\n\n_(Respuesta interrumpida: Android cerró la aplicación antes de que terminara. Podés pedírmela de nuevo.)_")
                 } else {
-                    Nucleo.conversaciones().anexarRespuesta(t.chat, pregunta,
+                    Nucleo.conversaciones().anexarRespuesta(t.chat, pedido.pregunta,
                         "_(No llegué a responder: Android cerró la aplicación mientras pensaba. Podés pedírmelo de nuevo.)_")
                 }
-                n++
+                notas++
             } catch (e: Exception) { }
         }
-        if (n > 0) Avisos.INSTANCE.interrumpidas(app, n)
-        return n
+        if (notas > 0) Avisos.INSTANCE.interrumpidas(app, notas)
+        return retomadas
+    }
+
+    /** Vuelve a encolar la respuesta de [t] con el historial que tenía su chat. */
+    private fun retomar(app: Context, t: Tarea, pedido: Pedido): Boolean {
+        val chat = t.chat ?: return false
+        val mensajes = try { Nucleo.conversaciones().cargar(chat) } catch (e: Exception) { return false }
+        // El historial es lo que había ANTES de la pregunta (que quedó guardada sin respuesta).
+        val i = mensajes.indexOfLast { it.rol == "user" && it.contenido == pedido.pregunta }
+        val historial = if (i >= 0) mensajes.subList(0, i).toList() else mensajes
+        if (i >= 0 && i + 1 < mensajes.size && mensajes[i + 1].rol == "assistant") return false // ya tiene respuesta
+        if (i < 0) try { Nucleo.conversaciones().guardar(chat, mensajes + Mensaje("user", pedido.pregunta), null) } catch (e: Exception) { }
+        val ec = encolar(app, chat, pedido.pregunta, historial, null, pedido.ajustes, null, pedido.intento + 1, true)
+        ec.etapa = "Retomando…"
+        GestorTareas.progreso(ec.tareaId, -1.0, "Retomada: Android había cerrado la app (intento ${pedido.intento + 2})", null, true)
+        return true
     }
 }

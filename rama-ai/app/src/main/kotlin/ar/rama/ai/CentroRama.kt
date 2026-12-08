@@ -21,6 +21,8 @@ import ar.rama.ai.aprendizaje.Categoria
 import ar.rama.ai.aprendizaje.EstadoCorreccion
 import ar.rama.ai.aprendizaje.EstadoRecuerdo
 import ar.rama.ai.aprendizaje.RamaLearning
+import ar.rama.ai.coder.ArchivosCoder
+import ar.rama.ai.aprendizaje.ConocimientoOffline
 import ar.rama.ai.descargas.EstadoDl
 import ar.rama.ai.descargas.GestorDescargas
 import ar.rama.ai.descargas.GestorModelos
@@ -35,6 +37,11 @@ import ar.rama.ai.nucleo.Respuestas
 import ar.rama.ai.nucleo.Tarea
 import ar.rama.ai.nucleo.TipoTarea
 import ar.rama.ai.nucleo.TrabajoMantenimiento
+import ar.rama.ai.nucleo.TrabajoAprendizaje
+import ar.rama.ai.nucleo.SegundoPlano
+import android.net.Uri
+import android.os.Build
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -82,7 +89,8 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
         }
         programarRefresco()
     }
-    private val alCambiar = Runnable { if (visible && (actual == "descargas" || actual == "actividad" || actual == "learning")) refrescarSiConviene() }
+    private val alCambiar = Runnable { if (visible && (actual == "descargas" || actual == "actividad" || actual == "learning" || actual == "coder")) refrescarSiConviene() }
+    private val alCambiarArchivos = Runnable { principal.post(alCambiar) }
 
     /** Lo que cambia solo (sin que el usuario toque nada) en la sección abierta. */
     private fun firma(): String = try {
@@ -103,7 +111,7 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
 
     companion object {
         val SECCIONES = listOf(
-            "modelos" to "Modelos", "descargas" to "Descargas", "learning" to "RAMA LEARNING",
+            "modelos" to "Modelos", "descargas" to "Descargas", "coder" to "Archivos RAMA CODE", "learning" to "RAMA LEARNING",
             "actividad" to "Actividad RAMA", "rendimiento" to "Rendimiento", "configuracion" to "Configuración"
         )
     }
@@ -134,6 +142,7 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
         raiz.addView(vista, FrameLayout.LayoutParams(-1, -1))
         GestorTareas.agregarOyente(alCambiar)
         GestorDescargas.agregarOyente(alCambiar)
+        ArchivosCoder.agregarOyente(alCambiarArchivos)
     }
 
     fun mostrar(seccion: String?) {
@@ -156,6 +165,7 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
         principal.removeCallbacks(refresco)
         GestorTareas.quitarOyente(alCambiar)
         GestorDescargas.quitarOyente(alCambiar)
+        ArchivosCoder.quitarOyente(alCambiarArchivos)
         fondo.shutdownNow()
     }
 
@@ -177,6 +187,7 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
             when (actual) {
                 "modelos" -> modelos()
                 "descargas" -> descargas()
+                "coder" -> coder()
                 "learning" -> learning()
                 "actividad" -> actividad()
                 "rendimiento" -> rendimiento()
@@ -311,8 +322,11 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
             t.addView(texto("${GestorDescargas.legible(m.archivo.length())} · contexto ${m.getContexto()} tokens · RAM ~${m.plan.totalLegible}" +
                 (if (m.plan.enAhorro) " · modo ahorro de RAM" else "") + "\n${m.config.describir()}" +
                 (m.adaptador?.let { "\nAdaptador LoRA: ${it.name} (los pesos base no se modifican)" } ?: ""), 12.5f))
+            if (ConocimientoOffline.activoPara(ConocimientoOffline.claveDe(m)))
+                t.addView(fila(pastilla("Con aprendizaje", Colores.EXITO), texto("+ ${GestorDescargas.legible(ConocimientoOffline.bytes())} de conocimiento guardado", 12f, Colores.TEXTO_3)))
         }
         contenido.addView(t)
+        val pesoAprendido = ConocimientoOffline.bytes()
         titulo("Instalados en el teléfono")
         val instalados = GestorModelos.instalados(act)
         if (instalados.isEmpty()) parrafo("Todavía no hay modelos. Descargá uno desde Descargas o desde el catálogo.")
@@ -323,6 +337,17 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
                 *listOfNotNull(if (enUso) pastilla("En uso", Colores.EXITO) else null, if (i.edicion == null) pastilla("Importado", Colores.TEXTO_2) else null).toTypedArray()))
             c.addView(texto("${GestorDescargas.legible(i.bytes)} · ${i.arquitectura ?: "?"} · ${i.cuantizacion ?: "?"}" +
                 (if (i.tieneAnterior) "\nSe conserva la versión anterior hasta que esta abra bien." else ""), 12.5f))
+            val clave = i.edicion?.id ?: i.archivo.name
+            val conAprendizaje = ConocimientoOffline.activoPara(clave)
+            c.addView(act.filaInterruptor("Versión con aprendizaje",
+                if (conAprendizaje) "Pesa ${GestorDescargas.legible(i.bytes + pesoAprendido)}: ${GestorDescargas.legible(i.bytes)} del modelo + ${GestorDescargas.legible(pesoAprendido)} de conocimiento aprendido de la web (crece hasta ${ConocimientoOffline.topeMb()} MB). Lo usa cuando no hay internet."
+                else "Busca en la web, en segundo plano, lo que no sabe y lo guarda en el teléfono para responder sin internet. Pesa más: suma hasta ${ConocimientoOffline.topeMb()} MB al modelo (${GestorDescargas.legible(i.bytes)}).",
+                conAprendizaje, Colores.ACENTO) { v ->
+                ConocimientoOffline.activar(clave, v)
+                TrabajoAprendizaje.programar(act)
+                mensaje = if (v) "${i.edicion?.nombre ?: i.archivo.name} con aprendizaje: empieza a aprender cuando haya Wi-Fi (o tocá «Aprender ahora» en RAMA LEARNING)." else "Versión con aprendizaje desactivada para ${i.edicion?.nombre ?: i.archivo.name}. Lo aprendido se conserva."
+                refrescar(); kotlin.Unit
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6f) })
             val botones = ArrayList<Pair<String, () -> Unit>>()
             if (!enUso) botones.add("Usar" to { act.cargarModelo(i.archivo, false); mensaje = "Cargando ${i.edicion?.nombre ?: i.archivo.name}…"; refrescar() })
             if (i.tieneAnterior) botones.add("Restaurar anterior" to {
@@ -421,6 +446,137 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
         parrafo("Las descargas siguen con la app cerrada (servicio en primer plano con notificación). Se reanudan desde donde quedaron si se corta la red, y cada archivo se verifica con SHA-256 antes de instalarse.", Colores.TEXTO_3)
     }
 
+    // ------------------------------------------------------------------ Archivos de RAMA CODE
+
+    /** Archivo esperando que elijas dónde guardarlo («Guardar como…»). */
+    private var pendienteGuardar: Pair<String, (OutputStream) -> Unit>? = null
+
+    private fun coder() {
+        val trabajos = ArchivosCoder.listar()
+        val total = trabajos.sumOf { it.archivos.size }
+        titulo("Archivos de RAMA CODE")
+        val r = tarjeta()
+        r.addView(fila(texto("$total ${if (total == 1) "archivo" else "archivos"}", 16f, Colores.TEXTO, Peso.NEGRITA),
+            pastilla("${trabajos.size} ${if (trabajos.size == 1) "trabajo" else "trabajos"} · ${GestorDescargas.legible(trabajos.sumOf { it.bytes })}", Colores.ACENTO)))
+        r.addView(texto("Cada vez que RAMA CODE te escribe código, cada bloque se guarda acá como un archivo real, con su nombre y extensión " +
+            "(main.py, index.html…). Podés verlo, descargarlo a la carpeta Descargas, guardarlo donde quieras, compartirlo o bajar todo en un .zip.", 12.5f))
+        if (total > 0) r.addView(filaBotones("Descargar todo (.zip)" to { descargar(ArchivosCoder.nombreZip(null)) { ArchivosCoder.zip(ArchivosCoder.listar(), it) } },
+            "Guardar .zip como…" to { guardarComo(ArchivosCoder.nombreZip(null)) { ArchivosCoder.zip(ArchivosCoder.listar(), it) } }))
+        ArchivosCoder.ultimoGuardado?.let { u ->
+            r.addView(filaBotones("Abrir lo último descargado" to { abrirUri(u) }))
+        }
+        contenido.addView(r)
+        interruptor("Guardar el código de RAMA CODE", "Al terminar cada respuesta del modelo de código.", ArchivosCoder.activo(act)) { ArchivosCoder.ajustar(act, ArchivosCoder.CLAVE_ACTIVO, it); refrescar() }
+        interruptor("También de los otros modelos", "Guarda el código que escriban RAMA LIVIANO, EQUILIBRADO o ULTRA.", ArchivosCoder.deTodosLosModelos(act)) { ArchivosCoder.ajustar(act, ArchivosCoder.CLAVE_TODOS, it) }
+        contenido.addView(filaBotones("Buscar código en chats anteriores" to {
+            mensaje = "Buscando código en tus chats…"; refrescar()
+            enFondo { val n = ArchivosCoder.importarDeChats(Nucleo.conversaciones()); if (n == 0) "No encontré código nuevo en los chats." else "Agregué $n ${if (n == 1) "trabajo" else "trabajos"} de chats anteriores." }
+        }))
+
+        titulo("Trabajos")
+        if (trabajos.isEmpty()) {
+            parrafo("Todavía no hay archivos. Cargá RAMA CODE en Modelos y pedile código (por ejemplo: «haceme una página web con un formulario de contacto»). " +
+                "Lo que escriba aparece acá apenas termine de responder, aunque hayas cerrado la app.")
+            if (Nucleo.motor?.edicion?.id != "rama-code") contenido.addView(filaBotones("Ir a Modelos" to { ir("modelos") }))
+        }
+        for (t in trabajos.take(150)) {
+            val c = tarjeta()
+            c.addView(fila(pastilla(if (t.origen == "chat") "Chat anterior" else t.modelo.ifEmpty { "RAMA CODE" }, Colores.ACENTO),
+                texto("${cuando(t.creado)} · ${t.archivos.size} ${if (t.archivos.size == 1) "archivo" else "archivos"} · ${GestorDescargas.legible(t.bytes)}", 11.5f, Colores.TEXTO_3)))
+            c.addView(texto(t.titulo, 14f, Colores.TEXTO, Peso.MEDIO).apply { setPadding(0, dp(6f), 0, dp(4f)) })
+            for (a in t.archivos) c.addView(filaArchivo(a))
+            val b = ArrayList<Pair<String, () -> Unit>>()
+            if (t.archivos.size > 1) b.add("Descargar .zip" to { descargar(ArchivosCoder.nombreZip(t)) { ArchivosCoder.zip(listOf(t), it) } })
+            if (t.chat != null && Nucleo.conversaciones().existe(t.chat)) b.add("Abrir chat" to { ocultar(); act.abrirChat(t.chat) })
+            b.add("Borrar" to { confirmar("Borrar trabajo", "Se borran sus ${t.archivos.size} archivos de RAMA. Lo que ya descargaste no se toca.", "Borrar") { ArchivosCoder.borrarTrabajo(t.id); refrescar() } })
+            c.addView(filaBotones(*b.toTypedArray()))
+            contenido.addView(c)
+        }
+        if (trabajos.size > 150) parrafo("Se muestran los 150 más nuevos; «Descargar todo» incluye todos.", Colores.TEXTO_3)
+        if (trabajos.isNotEmpty()) contenido.addView(filaBotones("Borrar todos los archivos" to {
+            confirmar("Borrar todos los archivos", "Se borran todos los archivos guardados de RAMA CODE. Los que ya descargaste no se tocan.", "Borrar") {
+                val n = ArchivosCoder.borrarTodo(); mensaje = "Borré $n ${if (n == 1) "trabajo" else "trabajos"}."; refrescar()
+            }
+        }))
+    }
+
+    private fun filaArchivo(a: ArchivosCoder.Archivo): View {
+        val f = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10f), dp(8f), dp(10f), dp(6f))
+            background = TemaKt.redondeado(Colores.SUPERFICIE_ALTA, dp(10f).toFloat(), Colores.BORDE_TENUE, dp(1f), null)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6f) }
+        }
+        f.addView(TextView(act).apply {
+            text = a.nombre; TemaKt.estilo(this, 13.5f, Colores.TEXTO, Peso.NEGRITA, 1.2f); typeface = Typeface.MONOSPACE
+        })
+        f.addView(texto((if (a.lenguaje.isNotEmpty()) a.lenguaje + " · " else "") + GestorDescargas.legible(a.bytes) + " · " + lineas(a) + " líneas", 11.5f, Colores.TEXTO_3))
+        f.addView(filaBotones("Ver" to { ver(a) }, "Descargar" to { descargar(a.base) { o -> a.archivo.inputStream().use { it.copyTo(o) } } }, "Más" to { mas(a) }).apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(6f)
+        })
+        return f
+    }
+
+    private fun lineas(a: ArchivosCoder.Archivo): Int = try { a.archivo.useLines { it.count() } } catch (e: Exception) { 0 }
+
+    private fun ver(a: ArchivosCoder.Archivo) {
+        val txt = try { a.leer() } catch (e: Exception) { mensaje = "No pude leer el archivo: ${e.message}"; refrescar(); return }
+        val tv = TextView(act).apply {
+            text = if (txt.length > 200_000) txt.take(200_000) + "\n…" else txt
+            typeface = Typeface.MONOSPACE; textSize = 12f; setTextColor(Colores.TEXTO); setTextIsSelectable(true)
+            setPadding(dp(16f), dp(8f), dp(16f), dp(8f))
+        }
+        val sv = ScrollView(act).apply { addView(HorizontalScrollView(act).apply { addView(tv) }) }
+        AlertDialog.Builder(act).setTitle(a.nombre).setView(sv)
+            .setPositiveButton("Descargar") { _, _ -> descargar(a.base) { o -> a.archivo.inputStream().use { it.copyTo(o) } } }
+            .setNeutralButton("Copiar") { _, _ -> act.copiar(txt, "Código copiado") }
+            .setNegativeButton("Cerrar", null).show()
+    }
+
+    private fun mas(a: ArchivosCoder.Archivo) {
+        val opciones = arrayOf("Guardar como…", "Compartir", "Copiar el código", "Borrar este archivo")
+        AlertDialog.Builder(act).setTitle(a.nombre).setItems(opciones) { _, i ->
+            when (i) {
+                0 -> guardarComo(a.base) { o -> a.archivo.inputStream().use { it.copyTo(o) } }
+                1 -> {
+                    val txt = a.leer()
+                    if (txt.length > 400_000) { mensaje = "Es muy grande para compartirlo como texto: usá Descargar."; refrescar() } else compartir(a.base, txt)
+                }
+                2 -> act.copiar(a.leer(), "Código copiado")
+                else -> confirmar("Borrar ${a.base}", "Se borra de RAMA. Si ya lo descargaste, esa copia queda.", "Borrar") { ArchivosCoder.borrarArchivo(a); refrescar() }
+            }
+        }.show()
+    }
+
+    /** Descargar: Android 10+ directo a Descargas/RAMA Coder; antes, elegir dónde. */
+    private fun descargar(nombre: String, escribir: (OutputStream) -> Unit) {
+        if (Build.VERSION.SDK_INT < 29) { guardarComo(nombre, escribir); return }
+        mensaje = "Descargando $nombre…"; refrescar()
+        enFondo { "Listo: guardado en " + (ArchivosCoder.aDescargas(act, nombre, escribir) ?: "Descargas") }
+    }
+
+    private fun guardarComo(nombre: String, escribir: (OutputStream) -> Unit) {
+        pendienteGuardar = nombre to escribir
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(ArchivosCoder.mime(nombre)).putExtra(Intent.EXTRA_TITLE, nombre)
+        try { act.startActivityForResult(i, MainActivity.PEDIDO_GUARDAR) } catch (e: Exception) { pendienteGuardar = null; mensaje = "No hay una app para elegir dónde guardar."; refrescar() }
+    }
+
+    /** Resultado de «Guardar como…» (lo pasa MainActivity.onActivityResult). */
+    fun alElegirDestino(uri: Uri) {
+        val p = pendienteGuardar ?: return
+        pendienteGuardar = null
+        enFondo {
+            (act.contentResolver.openOutputStream(uri) ?: throw IllegalStateException("no pude abrir el destino")).use { p.second(it) }
+            "Listo: guardé ${p.first}."
+        }
+    }
+
+    private fun abrirUri(u: Uri) {
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(u, act.contentResolver.getType(u) ?: "text/plain").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { act.startActivity(Intent.createChooser(i, "Abrir con")) } catch (e: Exception) { mensaje = "No hay una app para abrir ese archivo."; refrescar() }
+    }
+
     // ------------------------------------------------------------------ RAMA LEARNING
 
     private fun learning() {
@@ -441,6 +597,26 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
         interruptor("Guardar sin revisar", "Lo que decís de vos se usa sin pasar por revisión.", RamaLearning.sinRevision()) { RamaLearning.ajustar("learning-sin-revision", it) }
         interruptor("Verificar correcciones en la web", "Busca la corrección en fuentes para medir su respaldo (envía el texto corregido a los buscadores).", RamaLearning.verificarEnWeb()) { RamaLearning.ajustar("learning-verificar-web", it) }
         interruptor("Aplicar correcciones respaldadas", "Usa sin preguntarte las correcciones con respaldo alto en fuentes.", RamaLearning.aplicarVerificadas()) { RamaLearning.ajustar("learning-aplicar-verificadas", it) }
+
+        titulo("Aprendizaje en segundo plano")
+        val bg = tarjeta()
+        val bgActivo = TrabajoAprendizaje.activo(act)
+        bg.addView(fila(texto("Con la app cerrada", 15f, Colores.TEXTO, Peso.NEGRITA),
+            pastilla(if (!bgActivo) "Apagado" else if (!RamaLearning.funcionando()) "En pausa" else "Activo", if (bgActivo && RamaLearning.funcionando()) Colores.EXITO else Colores.AVISO)))
+        bg.addView(texto("Más o menos cada hora (lo decide Android) repasa tus chats: lo que todavía no miró, las respuestas que te sirvieron («gracias, funcionó») " +
+            "y en qué lenguaje programás con RAMA CODE. También ordena duplicados y verifica correcciones. Lo que detecta queda para revisar abajo.", 12.5f))
+        val bgMotivo = TrabajoAprendizaje.motivoParaNoCorrer(act)
+        bg.addView(texto("Última pasada: ${cuando(TrabajoAprendizaje.ultimo(act))}" + (TrabajoAprendizaje.resumen(act)?.let { "\n$it" } ?: "") +
+            (bgMotivo?.let { "\nAhora no correría: $it." } ?: ""), 12f, Colores.TEXTO_3))
+        bg.addView(filaBotones("Aprender ahora" to {
+            val m = TrabajoAprendizaje.motivoParaNoCorrer(act)
+            if (m != null) { mensaje = "No lo hago ahora: $m."; refrescar() }
+            else { mensaje = "Aprendiendo en segundo plano (ver Actividad RAMA)…"; refrescar(); enFondo { "Aprendizaje: " + TrabajoAprendizaje.ejecutar(act, "manual") { true } } }
+        }))
+        contenido.addView(bg)
+        interruptor("Aprender en segundo plano", "Pasadas periódicas con la app cerrada (no requiere cargador; liviano).", bgActivo) { TrabajoAprendizaje.activar(act, it); refrescar() }
+
+        conocimientoSinInternet()
 
         val pendientes = RamaLearning.listar(EstadoRecuerdo.PENDIENTE)
         titulo("Para revisar (${pendientes.size})")
@@ -528,6 +704,50 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
             "Reiniciar" to { confirmar("Reiniciar RAMA LEARNING", "Borra todo lo aprendido, quita el adaptador y vuelve los ajustes a sus valores iniciales.", "Reiniciar") { RamaLearning.reiniciar(); mensaje = "RAMA LEARNING reiniciado."; refrescar() } }))
     }
 
+    private fun conocimientoSinInternet() {
+        titulo("Conocimiento sin internet (autoaprendizaje)")
+        val p = Nucleo.preferencias()
+        val k = tarjeta()
+        val activo = ConocimientoOffline.algunoActivo()
+        val temas = ConocimientoOffline.temas(300)
+        val pendientes = temas.count { it.estado == "PENDIENTE" && it.intentos < 3 }
+        k.addView(fila(texto("${ConocimientoOffline.cantidad()} fragmentos · ${GestorDescargas.legible(ConocimientoOffline.bytes())}", 15f, Colores.TEXTO, Peso.NEGRITA),
+            pastilla(if (activo) "Activo" else "Apagado", if (activo) Colores.EXITO else Colores.AVISO)))
+        k.addView(texto("Con Wi-Fi y en segundo plano, RAMA busca en la web lo que no supo responder, las preguntas de datos y actualidad de tus chats y los temas que le pidas, " +
+            "y lo guarda en el teléfono. Sin internet lo usa para responder (y te dice de qué página salió). No cambia los pesos del modelo.", 12.5f))
+        if (!activo) k.addView(texto("Se activa por modelo: Modelos → «Versión con aprendizaje».", 12.5f, Colores.ACENTO))
+        k.addView(texto("$pendientes temas por aprender · ${temas.count { it.estado == "APRENDIDO" }} aprendidos · tope ${ConocimientoOffline.topeMb()} MB" +
+            "\nÚltima búsqueda: ${cuando(p.getLong("offline-ultimo", 0))}" + (p.getString("offline-resumen", null)?.let { "\n$it" } ?: "") +
+            "\nUsado al responder: ${p.getInt("offline-usos", 0)} veces · último ${cuando(p.getLong("offline-ultimo-uso", 0))}", 12f, Colores.TEXTO_3))
+        k.addView(filaBotones(
+            "Aprender ahora" to {
+                if (!activo) { mensaje = "Primero activá la versión con aprendizaje de un modelo (Modelos)."; refrescar() }
+                else { mensaje = "Buscando en la web (ver Actividad RAMA)…"; refrescar(); enFondo { TrabajoAprendizaje.aprenderDeLaWeb(act, "manual") { true } } }
+            },
+            "Agregar tema" to { pedirTexto("¿Qué querés que aprenda? (ej.: historia de Córdoba, Python asyncio)", "") { t ->
+                if (t.isNotBlank()) { ConocimientoOffline.encolar(t, "Lo pediste vos", 4); mensaje = "Lo aprendo en la próxima búsqueda con Wi-Fi."; refrescar() } } }))
+        k.addView(filaBotones(
+            "Tope: ${ConocimientoOffline.topeMb()} MB" to { pedirTexto("Tamaño máximo del conocimiento (MB)", ConocimientoOffline.topeMb().toString(), true) { v ->
+                ConocimientoOffline.ajustarTope(v.toDoubleOrNull()?.toInt() ?: 200); enFondo { val b = ConocimientoOffline.podar(); if (b > 0) "Borré $b fragmentos para respetar el tope." else "Tope actualizado." } } },
+            "Borrar lo aprendido" to { confirmar("Borrar el conocimiento sin internet", "Se borra todo lo que RAMA guardó de la web. Los temas quedan para volver a aprenderlos.", "Borrar") {
+                ConocimientoOffline.borrarTodo(); mensaje = "Conocimiento borrado."; refrescar() } }))
+        contenido.addView(k)
+        interruptor("Sólo con Wi-Fi", "No usa datos móviles para aprender.", ConocimientoOffline.soloWifi()) { ConocimientoOffline.ajustarSoloWifi(it); TrabajoAprendizaje.programar(act) }
+        if (temas.isNotEmpty()) {
+            val lista = tarjeta()
+            lista.addView(texto("Temas", 14f, Colores.TEXTO, Peso.NEGRITA))
+            for (t in temas.take(25)) {
+                val estado = when { t.estado == "APRENDIDO" -> "aprendido (${t.fragmentos})"; t.intentos >= 3 -> "sin resultados"; else -> "por aprender" }
+                val f = fila(texto("• ${t.tema}", 13f, Colores.TEXTO), texto("$estado · ${t.origen}${if (t.actual) " · se actualiza" else ""}", 11f, Colores.TEXTO_3))
+                f.setOnLongClickListener { confirmar("Quitar tema", t.tema, "Quitar") { ConocimientoOffline.borrarTema(t.id); refrescar() }; true }
+                lista.addView(f)
+            }
+            if (temas.size > 25) lista.addView(texto("y ${temas.size - 25} más", 11.5f, Colores.TEXTO_3))
+            lista.addView(texto("Mantené apretado un tema para quitarlo.", 11f, Colores.TEXTO_3))
+            contenido.addView(lista)
+        }
+    }
+
     // ------------------------------------------------------------------ Actividad
 
     private fun actividad() {
@@ -561,7 +781,7 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
         if (t.estado.activa && t.cancelable) b.add("Cancelar" to { GestorTareas.cancelar(t.id); refrescar() })
         if (t.tipo == TipoTarea.RESPUESTA && t.chat != null) b.add("Abrir chat" to { ocultar(); act.abrirChat(t.chat) })
         if (t.tipo == TipoTarea.RESPUESTA && t.chat != null && (t.estado == EstadoTarea.INTERRUMPIDA || t.estado == EstadoTarea.ERROR)) b.add("Reintentar" to {
-            ocultar(); act.abrirChat(t.chat); act.enviar(t.datos ?: t.titulo)
+            ocultar(); act.abrirChat(t.chat); act.enviar(Respuestas.preguntaDe(t))
         })
         if (t.tipo == TipoTarea.DESCARGA) b.add("Ver descargas" to { ir("descargas") })
         if (b.isNotEmpty()) c.addView(filaBotones(*b.toTypedArray()))
@@ -678,6 +898,22 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
         val p = Nucleo.preferencias()
         titulo("General")
         contenido.addView(filaBotones("Estilo, web y más ajustes" to { ocultar(); act.mostrarAjustes() }))
+        titulo("Respuestas con la app cerrada")
+        parrafo("RAMA sigue respondiendo si salís de la app o la cerrás desde Recientes (servicio en primer plano con notificación). Si Android igual la corta, un trabajo programado la vuelve a abrir sin pantalla y termina la respuesta; te avisa con una notificación.")
+        interruptor("Retomar respuestas cortadas", "Si Android cierra la app mientras RAMA responde, la retoma sola (hasta 3 intentos, en las 24 h siguientes).", Respuestas.reanudarActivo(act)) {
+            p.edit().putBoolean("reanudar-respuestas", it).apply()
+        }
+        val bat = tarjeta()
+        if (SegundoPlano.sinRestricciones(act)) {
+            bat.addView(fila(texto("Batería", 15f, Colores.TEXTO, Peso.NEGRITA), pastilla("Sin restricciones", Colores.EXITO)))
+            bat.addView(texto("Android no limita a RAMA por ahorro de batería.", 12.5f))
+        } else {
+            bat.addView(fila(texto("Batería", 15f, Colores.TEXTO, Peso.NEGRITA), pastilla("Con restricciones", Colores.AVISO)))
+            bat.addView(texto("Algunos fabricantes (Xiaomi, Samsung, Huawei, Oppo…) cortan las apps que ahorran batería al cerrarlas desde Recientes. Quitá la restricción para que RAMA no se corte.", 12.5f))
+            bat.addView(filaBotones("Quitar restricción" to { SegundoPlano.pedir(act) }))
+        }
+        contenido.addView(bat)
+
         titulo("Mantenimiento en segundo plano")
         parrafo("Ordena RAMA LEARNING (duplicados, verificaciones pendientes), borra cachés y restos viejos y optimiza la base. Lo programa el sistema (JobScheduler) y sólo corre si se cumplen las condiciones.")
         interruptor("Mantenimiento automático", "Programado por Android; respeta Doze y el ahorro de batería.", TrabajoMantenimiento.activo(act)) {
@@ -708,10 +944,11 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
             "• Internet se usa sólo para: descargar modelos, buscar en la web (si «Buscar en la web» está activo) y verificar correcciones de RAMA LEARNING (si lo activás).\n" +
             "• Chats, recuerdos, tareas y mediciones se guardan en el almacenamiento privado de la app.")
         titulo("Límites de Android")
-        parrafo("• Las respuestas en segundo plano usan un servicio en primer plano con notificación; si el sistema igual cierra la app (poca RAM, ahorro agresivo del fabricante), al volver se guarda lo que alcanzó a escribir y la tarea queda «Interrumpida» con opción de reintentar.\n" +
+        parrafo("• Las respuestas en segundo plano usan un servicio en primer plano con notificación y siguen al cerrar la app desde Recientes. Si el sistema igual mata la app (poca RAM, ahorro agresivo del fabricante), JobScheduler la vuelve a levantar y la respuesta se retoma desde el principio (no desde la mitad: el texto parcial no se puede continuar con el mismo resultado). Lo único que no se puede sortear es «Forzar detención» en Ajustes, que cancela todo.\n" +
+            "• El aprendizaje en segundo plano lo programa JobScheduler (más o menos cada hora; en Doze puede demorarse varias horas).\n" +
             "• Las descargas usan un servicio de sincronización de datos: Android 15 o superior lo limita a unas 6 horas por día. Si no puede iniciarse en segundo plano, se retoma al abrir la app.\n" +
             "• El mantenimiento lo decide JobScheduler: puede demorarse horas según el uso y la batería.\n" +
-            "• Algunos fabricantes (Xiaomi, Huawei, Samsung con optimización agresiva) pueden detener servicios: conviene excluir a RAMA del ahorro de batería.")
+            "• Algunos fabricantes (Xiaomi, Huawei, Samsung con optimización agresiva) pueden detener servicios: conviene quitarle a RAMA la restricción de batería (arriba). En Xiaomi también ayuda activar «Inicio automático».")
         val pend = Respuestas.activas().size
         if (pend > 0) parrafo("Ahora hay $pend respuesta(s) generándose en segundo plano.", Colores.ACENTO)
         contenido.addView(View(act), LinearLayout.LayoutParams(-1, dp(20f)))
