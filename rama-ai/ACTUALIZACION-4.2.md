@@ -50,7 +50,8 @@ Banco reproducible (`motor/BancoDePruebas.kt`): conversación fija de 8 turnos, 
 | HTTP real del descargador: redirecciones, tamaño y SHA-256 publicados, reanudación con Range, archivo GGUF, fuente inexistente | JVM con red | 6/6 |
 | Arranque, detección del modelo instalado, carga del motor (backend de CPU elegido) y Centro RAMA | Emulador Android 14 | OK |
 | Descarga sin red → «Esperando conexión» con servicio en primer plano y notificación; Pausar | Emulador | OK |
-| Respuesta en segundo plano con la app cerrada | Emulador | ver informe |
+| Respuesta en segundo plano: se envía y se sale con HOME; la tarea termina sola (41 s), queda COMPLETADA, el chat se guarda en disco y llega la notificación «Rama respondió…», que abre ese chat | Emulador | OK |
+| Generación completa con el modelo | Emulador | No viable: sin aceleración (TCG) el emulador no expone AVX y ggml usa el kernel escalar; el precalentamiento solo llevó más de 15 min. La velocidad se midió en la PC con el mismo motor nativo. |
 
 Las pruebas encontraron y corrigieron:
 - dos fuentes del catálogo heredadas de la 4.1 que ya no existen (HTTP 404);
