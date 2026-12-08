@@ -191,7 +191,7 @@ public final class DescargaEnSegundoPlano {
                 if (file.isFile()) {
                     String name = file.getName();
                     Intrinsics.checkNotNullExpressionValue(name, "getName(...)");
-                    if (KtCompat.endsWith$default(name, ".gguf", false, 2, (Object) null) && !setPlus.contains(file.getName())) {
+                    if (KtCompat.endsWith$default(name, ".gguf", false, 2, (Object) null) && !setPlus.contains(file.getName()) && !ar.rama.ai.vision.VisionRama.esArchivoDeVision(name)) {
                         arrayList2.add(file);
                     }
                 }

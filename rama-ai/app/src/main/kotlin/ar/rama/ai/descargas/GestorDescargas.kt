@@ -423,7 +423,10 @@ object GestorDescargas {
         } else {
             detalle = "el servidor no publicó hash: verificado por tamaño y cabecera GGUF"
         }
-        if (Gguf.leer(parte) == null) {
+        // El proyector de imágenes de RAMA VISIÓN es un GGUF "clip" (no un modelo de lenguaje): basta la cabecera.
+        val valido = if (ar.rama.ai.vision.VisionRama.esArchivoDeVision(d.archivo.name)) ar.rama.ai.motor.Descargador.INSTANCE.esGguf(parte)
+            else Gguf.leer(parte) != null
+        if (!valido) {
             parte.delete()
             return fallar(ctx, d, "El archivo no es un modelo GGUF válido. Lo borré.", null)
         }

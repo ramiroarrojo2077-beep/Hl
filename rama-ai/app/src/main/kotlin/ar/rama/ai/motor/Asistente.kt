@@ -78,7 +78,9 @@ class Asistente @JvmOverloads constructor(
             paso(TipoPaso.BASE, "Base propia",
                 if (local.size == 1) "1 fragmento de mi base se parece a tu pregunta" else "${local.size} fragmentos de mi base se parecen a tu pregunta")
         }
-        val usaAdjunto = adjunto != null && PREGUNTA_POR_ADJUNTO.containsMatchIn(plano)
+        // La primera pregunta después de adjuntar se refiere al adjunto aunque no lo nombre.
+        val usaAdjunto = adjunto != null && (adjunto.recien || PREGUNTA_POR_ADJUNTO.containsMatchIn(plano))
+        if (adjunto != null) adjunto.recien = false
         if (usaAdjunto) paso(TipoPaso.ADJUNTO, "Archivo", "tu pregunta habla del archivo «${adjunto!!.nombre}», que ya analicé")
 
         val resultados = ArrayList<Resultado>()
@@ -153,7 +155,7 @@ class Asistente @JvmOverloads constructor(
             val texto = when {
                 !sigue() -> "(detenido)"
                 dato != null -> dato
-                usaAdjunto -> adjunto!!.resumen
+                usaAdjunto -> adjunto!!.contenido?.let { adjunto.resumen + "\n\n" + it.take(1500) } ?: adjunto.resumen
                 local.isNotEmpty() -> local.first()
                 fuentes.isNotEmpty() -> resumenDeBusqueda(fuentes)
                 else -> Identidad.SIN_MODELO
@@ -177,7 +179,7 @@ class Asistente @JvmOverloads constructor(
         if (!recuerdos.isNullOrEmpty()) paso(TipoPaso.BASE, "RAMA LEARNING",
             if (recuerdos.contains("CONOCIMIENTO GUARDADO")) "uso lo que aprendí de la web y guardé en el teléfono" else "uso recuerdos verificados que guardaste")
         val contexto = listOfNotNull(recuerdos?.takeIf { it.isNotEmpty() },
-            armarContexto(dato, local, if (usaAdjunto) adjunto else null, fuentes, paginas).takeIf { it.isNotEmpty() }).joinToString("\n\n")
+            armarContexto(dato, local, if (usaAdjunto) adjunto else null, fuentes, paginas, (m.contexto * 3 / 2).coerceIn(2000, 24000)).takeIf { it.isNotEmpty() }).joinToString("\n\n")
         val pedido = (if (m.piensaConThink && nivel.piensa) Identidad.INSTANCE.pedidoDelNivel(nivel) else null) ?: ""
         val sinFuentes = contexto.isEmpty() && esFactual(plano)
         var armado = armarPrompt(m, sistema, historial, contexto, pregunta, pedido, sinFuentes, maxRespuesta,
@@ -283,13 +285,24 @@ class Asistente @JvmOverloads constructor(
 
     class Armado(val prompt: String, val presupuesto: Int)
 
-    fun armarContexto(dato: String?, local: List<String>, adjunto: Adjunto?, fuentes: List<Resultado>, paginas: Map<String, String>): String {
+    fun armarContexto(dato: String?, local: List<String>, adjunto: Adjunto?, fuentes: List<Resultado>, paginas: Map<String, String>,
+                      maxContenido: Int = 6000): String {
         val sb = StringBuilder()
         if (dato != null) sb.append("DATO VERIFICADO (calculado por una herramienta exacta):\n").append(dato).append("\n\n")
         if (adjunto != null) {
             sb.append("ARCHIVO ADJUNTO «").append(adjunto.nombre).append("» (").append(adjunto.tipo).append("):\n")
             for ((k, v) in adjunto.datos) sb.append("- ").append(k).append(": ").append(v).append('\n')
             sb.append(adjunto.resumen.take(1500)).append("\n\n")
+            val contenido = adjunto.contenido
+            if (!contenido.isNullOrBlank()) {
+                sb.append(when (adjunto.tipo) {
+                    "imagen" -> "LO QUE SE VE EN LA IMAGEN (RAMA VISIÓN la miró; usalo como si la vieras):\n"
+                    "pdf", "documento" -> "TEXTO DEL DOCUMENTO:\n"
+                    else -> "CONTENIDO DEL ARCHIVO:\n"
+                })
+                sb.append(if (contenido.length > maxContenido) contenido.take(maxContenido) + "\n[… sigue; mostré los primeros $maxContenido caracteres]" else contenido)
+                    .append("\n\n")
+            }
         }
         if (local.isNotEmpty()) {
             sb.append("DE LA BASE PROPIA DE RAMA:\n")
@@ -391,7 +404,7 @@ class Asistente @JvmOverloads constructor(
         @JvmField val DOLAR = Regex("\\b(dolar|dolares|blue|cotizacion|mep|ccl|contado con liqui)\\b")
         @JvmField val CLIMA = Regex("\\b(clima|pronostico|temperatura|llueve|llover|lluvia|hace frio|hace calor)\\b")
         @JvmField val NOTICIAS = Regex("\\b(noticia|noticias|novedades|ultimo momento|que paso|que esta pasando|actualidad)\\b")
-        @JvmField val PREGUNTA_POR_ADJUNTO = Regex("\\b(archivo|foto|imagen|pdf|video|adjunt\\w*|documento)\\b")
+        @JvmField val PREGUNTA_POR_ADJUNTO = Regex("\\b(archivo|foto|fotito|imagen|captura|pdf|video|adjunt\\w*|documento|planilla|hoja|diapositiva\\w*|codigo|texto|esto|esta|este|eso|ahi|que (dice|hay|ves|se ve|aparece)|lo que te (mande|pase))\\b")
         @JvmField val MULETILLAS = Regex("(?i)^\\s*(rama[,\\s]+)?((por favor|porfa)\\s+)?(busca(me)?|buscar|googlea(me)?|investiga|fijate|decime|contame|me (podes|podrias) decir|quiero saber|sabes|necesito saber)\\b( (en|por) (internet|la web|google))?( (si|que|sobre|acerca de))?")
 
         /**

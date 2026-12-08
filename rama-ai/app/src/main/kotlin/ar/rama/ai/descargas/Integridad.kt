@@ -58,6 +58,10 @@ object Integridad {
         "bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-Q4_K_S.gguf" to Esperado(7861040480L, "b6544e38b2becf488a38912589065b15106a754152b1108232ee4c61ce3eec09"),
         "JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-MXFP4_MOE.gguf" to Esperado(7029535840L, "aa9cd4212c79106e2652697cdc957fc317b2740afb87017a167b42683ad3c2a1"),
         "JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-Q4_K_M.gguf" to Esperado(8071294048L, "38bddfb1d61e8a57cb2b8c6a5abd0b5ea01f0402c664f06925cdacbe0e1d6183"),
+        "unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-IQ4_XS.gguf" to Esperado(1172996352L, "3639f34b5ca22aa1c51f3616566eae8c355111554f6924ad97ee2652ed11c1cd"),
+        "bartowski/Qwen_Qwen3.5-2B-GGUF/Qwen_Qwen3.5-2B-IQ4_XS.gguf" to Esperado(1255066720L, "79093b49cad60069a0fbacc55ac7375bc99b7ca68927201daa391f161d5e4be1"),
+        "unsloth/Qwen3.5-2B-GGUF/mmproj-F16.gguf" to Esperado(668227264L, "7035e9cb8d7c6a9681d07eef9a364783e86ea4cd73faab2eabb4f43a101830c7"),
+        "bartowski/Qwen_Qwen3.5-2B-GGUF/mmproj-Qwen_Qwen3.5-2B-f16.gguf" to Esperado(668227136L, "044a0ea136cca70711ae16e23b24d754b44eab6f2462d187aee4d7c7a9503d36"),
     )
 
     /** "repo/archivo" a partir de una URL de huggingface.co/…/resolve/main/… */

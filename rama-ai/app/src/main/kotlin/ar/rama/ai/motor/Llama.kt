@@ -31,6 +31,13 @@ object Llama {
     external fun nativeCargarPrefijo(handle: Long, ruta: String): Int
     external fun nativeAplicarLora(handle: Long, ruta: String, escala: Float): String
     external fun nativeQuitarLora(handle: Long)
+    /** Visión (libmtmd): abre el proyector mmproj sobre el modelo abierto. "" = ok. */
+    external fun nativeAbrirVision(handle: Long, rutaMmproj: String, hilos: Int): String
+    external fun nativeTieneVision(handle: Long): Boolean
+    /** [prompt] lleva [nativeMarcadorImagen] donde va la imagen; [rgb] = ancho × alto × 3 bytes. */
+    external fun nativeGenerarConImagen(handle: Long, prompt: String, rgb: ByteArray, ancho: Int, alto: Int, maxTokens: Int,
+                                        temperatura: Float, topP: Float, topK: Int, semilla: Long, receptor: Receptor): Int
+    external fun nativeMarcadorImagen(): String
 
     init {
         try {

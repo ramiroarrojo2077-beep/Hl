@@ -368,8 +368,36 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
             c.addView(filaBotones(*botones.toTypedArray()))
             contenido.addView(c)
         }
+        tarjetaVision()
         contenido.addView(filaBotones("Catálogo de modelos" to { ocultar(); act.abrirPantallaModelo() }, "Importar .gguf" to { act.pedirModelo() }))
         parrafo("Para reemplazar un modelo por otra versión, la nueva se descarga aparte y la actual sigue funcionando; sólo cuando la nueva está completa, verificada y abre bien se borra la anterior.", Colores.TEXTO_3)
+    }
+
+    /** RAMA VISIÓN: el módulo que mira fotos y lee documentos escaneados. */
+    private fun tarjetaVision() {
+        val V = ar.rama.ai.vision.VisionRama
+        titulo("Visión")
+        val c = tarjeta()
+        val instalada = V.instalada(act)
+        c.addView(fila(texto("RAMA VISIÓN", 15f, Colores.TEXTO, Peso.NEGRITA),
+            pastilla(if (instalada) "Instalada" else if (V.descargando(act)) "Bajando" else "No instalada", if (instalada) Colores.EXITO else Colores.TEXTO_2)))
+        c.addView(texto("Mira las fotos que le mandás (de la galería o de la cámara) y te dice qué hay: objetos, lugares, lo que está pasando y todo el " +
+            "texto que se lea. También lee PDFs escaneados página por página. Funciona en el teléfono, sin internet, con cualquier modelo de chat: " +
+            "lo que ve se lo pasa al modelo que estés usando. Qwen3.5-2B multimodal (Apache 2.0) · " +
+            GestorDescargas.legible(V.bytesTotales()) + " · usa ~2 GB de RAM sólo mientras mira y se suelta solo.", 12.5f))
+        V.estado(act)?.let { c.addView(texto(it, 12.5f, Colores.ACENTO, Peso.MEDIO)) }
+        val botones = ArrayList<Pair<String, () -> Unit>>()
+        if (!instalada && !V.descargando(act)) botones.add("Descargar (${GestorDescargas.legible(V.bytesTotales())})" to {
+            mensaje = V.descargar(act)?.let { "No pude empezar la descarga: $it" } ?: "Bajando RAMA VISIÓN. Lo ves en Descargas."
+            refrescar()
+        })
+        if (instalada) botones.add("Eliminar" to {
+            confirmar("Eliminar RAMA VISIÓN", "Se borra del teléfono (${GestorDescargas.legible(V.bytesTotales())}). Las fotos ya miradas siguen en tus chats.", "Eliminar") {
+                V.borrar(act); mensaje = "RAMA VISIÓN eliminada."; refrescar()
+            }
+        })
+        if (botones.isNotEmpty()) c.addView(filaBotones(*botones.toTypedArray()))
+        contenido.addView(c)
     }
 
     // ------------------------------------------------------------------ Descargas

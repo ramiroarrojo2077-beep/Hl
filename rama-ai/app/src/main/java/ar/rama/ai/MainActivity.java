@@ -2651,6 +2651,11 @@ public final class MainActivity extends Activity {
     }
 
     final void pedirArchivo() {
+        // Galería, cámara o archivo (ver AdjuntosRama).
+        AdjuntosRama.mostrarSelector(this);
+    }
+
+    final void pedirDocumentoViejo() {
         Intent intent = new Intent("android.intent.action.OPEN_DOCUMENT");
         intent.addCategory("android.intent.category.OPENABLE");
         intent.setType("*/*");
@@ -2666,6 +2671,9 @@ public final class MainActivity extends Activity {
     @Deprecated(message = "startActivityForResult sigue siendo la vía simple en una Activity sin AndroidX")
     protected void onActivityResult(int codigo, int resultado, Intent datos) {
         super.onActivityResult(codigo, resultado, datos);
+        if (AdjuntosRama.alResultado(this, codigo, resultado, datos)) {
+            return;
+        }
         Uri data = datos != null ? datos.getData() : null;
         if (resultado != -1 || data == null) {
             return;
@@ -2732,12 +2740,13 @@ public final class MainActivity extends Activity {
         } catch (Exception unused) {
             adjuntoAnalizar = null;
         }
-        mainActivity.principal.post(new MainActivity$$ExternalSyntheticLambda15(mainActivity, textView, adjuntoAnalizar));
+        final Adjunto analizado = adjuntoAnalizar;
+        mainActivity.principal.post(() -> procesarAdjunto$lambda$153$lambda$152(mainActivity, textView, analizado, uri));
         return Unit.INSTANCE;
     }
 
     /* JADX INFO: Access modifiers changed from: private */
-    public static final void procesarAdjunto$lambda$153$lambda$152(MainActivity mainActivity, TextView textView, Adjunto adjunto) {
+    public static final void procesarAdjunto$lambda$153$lambda$152(MainActivity mainActivity, TextView textView, Adjunto adjunto, Uri uri) {
         LinearLayout linearLayout = mainActivity.lista;
         if (linearLayout == null) {
             Intrinsics.throwUninitializedPropertyAccessException("lista");
@@ -2757,6 +2766,7 @@ public final class MainActivity extends Activity {
         mainActivity.historial.add(new Mensaje("assistant", adjunto.getResumen()));
         mainActivity.guardarChat();
         mainActivity.avisar("Preguntame lo que quieras sobre el archivo.");
+        AdjuntosRama.completar(mainActivity, adjunto, uri, vistaRespuestaBurbujaRama);
     }
 
     /* JADX INFO: Access modifiers changed from: private */

@@ -25,6 +25,8 @@
 
 #include "llama.h"
 #include "ggml-backend.h"
+#include "mtmd.h"
+#include "mtmd-helper.h"
 
 #if defined(__ANDROID__)
 #include <android/log.h>
@@ -67,6 +69,7 @@ struct Motor {
     std::string kv = "q8_0";
     bool flash = true;
     llama_adapter_lora * lora = nullptr;  // adaptador LoRA aplicado (archivo aparte; los pesos base no se tocan)
+    mtmd_context * vision = nullptr;      // proyector de imágenes (mmproj) para RAMA VISIÓN
     Metricas m;
 };
 
@@ -334,6 +337,7 @@ JNIEXPORT void JNICALL Java_ar_rama_ai_motor_Llama_nativeCerrar(JNIEnv *, jobjec
     m->cancelar.store(true);
     {
         std::lock_guard<std::mutex> l(m->uso);
+        if (m->vision) { mtmd_free(m->vision); m->vision = nullptr; }
         llama_free(m->ctx);
         llama_model_free(m->modelo);
     }
@@ -538,4 +542,139 @@ JNIEXPORT jint JNICALL Java_ar_rama_ai_motor_Llama_nativeCargarPrefijo(JNIEnv * 
     return (jint) leidos;
 }
 
+// ---------------------------------------------------------------- visión (mtmd)
+// Abre el proyector de imágenes (mmproj) para el modelo ya abierto. "" = ok, si no el motivo.
+JNIEXPORT jstring JNICALL Java_ar_rama_ai_motor_Llama_nativeAbrirVision(JNIEnv * env, jobject, jlong h, jstring jruta, jint hilos) {
+    Motor * m = desde(h);
+    if (!m) return a_java(env, "no hay modelo abierto");
+    std::lock_guard<std::mutex> l(m->uso);
+    if (m->vision) return a_java(env, "");
+    mtmd_context_params p = mtmd_context_params_default();
+    p.use_gpu = false;
+    p.print_timings = false;
+    p.n_threads = hilos > 0 ? hilos : m->hilos_batch;
+    p.warmup = false;
+    // Tope de tokens por imagen: suficiente para leer texto, sin que tarde minutos en un teléfono.
+    p.image_max_tokens = 768;
+    m->vision = mtmd_init_from_file(jstr(env, jruta).c_str(), m->modelo, p);
+    if (!m->vision) return a_java(env, "el proyector de imágenes no corresponde a este modelo o está dañado");
+    if (!mtmd_support_vision(m->vision)) {
+        mtmd_free(m->vision); m->vision = nullptr;
+        return a_java(env, "este proyector no entiende imágenes");
+    }
+    return a_java(env, "");
+}
+
+JNIEXPORT jboolean JNICALL Java_ar_rama_ai_motor_Llama_nativeTieneVision(JNIEnv *, jobject, jlong h) {
+    Motor * m = desde(h);
+    return m && m->vision ? JNI_TRUE : JNI_FALSE;
+}
+
+// Genera a partir de un prompt con el marcador de imagen (mtmd_default_marker()) y la
+// imagen en RGB24 (ancho × alto × 3 bytes, ya decodificada y rotada por la app).
+// Devuelve los tokens generados, o un negativo si falló (-2 imagen, -3 evaluación).
+JNIEXPORT jint JNICALL Java_ar_rama_ai_motor_Llama_nativeGenerarConImagen(JNIEnv * env, jobject, jlong h, jstring jprompt,
+        jbyteArray jrgb, jint ancho, jint alto, jint max_tokens, jfloat temperatura, jfloat top_p, jint top_k, jlong semilla, jobject receptor) {
+    Motor * m = desde(h);
+    if (!m || !m->vision) return -1;
+    std::lock_guard<std::mutex> l(m->uso);
+    m->cancelar.store(false);
+    auto t0 = reloj::now();
+    m->m.prompt_tokens = m->m.reusados = m->m.prompt_ms = m->m.gen_tokens = m->m.gen_ms = m->m.ttft_ms = m->m.total_ms = 0;
+    jclass clase = env->GetObjectClass(receptor);
+    jmethodID on_token = env->GetMethodID(clase, "onToken", "(Ljava/lang/String;)Z");
+    if (!on_token) return -1;
+    const jsize n = env->GetArrayLength(jrgb);
+    if (ancho <= 0 || alto <= 0 || n != (jsize) ancho * alto * 3) return -2;
+    std::vector<unsigned char> rgb((size_t) n);
+    env->GetByteArrayRegion(jrgb, 0, n, reinterpret_cast<jbyte *>(rgb.data()));
+    mtmd_bitmap * bmp = mtmd_bitmap_init((uint32_t) ancho, (uint32_t) alto, rgb.data());
+    if (!bmp) return -2;
+
+    const std::string prompt = jstr(env, jprompt);
+    mtmd_input_text texto{prompt.c_str(), prompt.size(), true, true};
+    mtmd_input_chunks * trozos = mtmd_input_chunks_init();
+    const mtmd_bitmap * bmps[1] = {bmp};
+    int32_t r = mtmd_tokenize(m->vision, trozos, &texto, bmps, 1);
+    mtmd_bitmap_free(bmp);
+    if (r != 0) { mtmd_input_chunks_free(trozos); return -2; }
+    m->m.prompt_tokens = (double) mtmd_helper_get_n_tokens(trozos);
+
+    // La caché KV se usa entera para esta imagen.
+    llama_memory_clear(llama_get_memory(m->ctx), true);
+    m->en_cache.clear();
+    const int n_ctx = (int) llama_n_ctx(m->ctx);
+    if ((int) mtmd_helper_get_n_pos(trozos) >= n_ctx - 8) { mtmd_input_chunks_free(trozos); return -3; }
+    auto tp = reloj::now();
+    llama_pos n_pos = 0;
+    r = mtmd_helper_eval_chunks(m->vision, m->ctx, trozos, 0, 0, m->n_batch, true, &n_pos);
+    mtmd_input_chunks_free(trozos);
+    m->m.prompt_ms = ms_desde(tp);
+    if (r != 0 || m->cancelar.load()) {
+        llama_memory_clear(llama_get_memory(m->ctx), true);
+        m->m.total_ms = ms_desde(t0);
+        return m->cancelar.load() ? 0 : -3;
+    }
+
+    llama_sampler * smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
+    if (top_k > 0) llama_sampler_chain_add(smpl, llama_sampler_init_top_k(top_k));
+    llama_sampler_chain_add(smpl, llama_sampler_init_penalties(llama_vocab_n_tokens(m->vocab), 64, 1.1f, 0.0f, 0.0f));
+    llama_sampler_chain_add(smpl, llama_sampler_init_top_p(top_p, 1));
+    llama_sampler_chain_add(smpl, llama_sampler_init_temp(temperatura));
+    llama_sampler_chain_add(smpl, llama_sampler_init_dist((uint32_t) semilla));
+
+    llama_batch lote = llama_batch_init(1, 0, 1);
+    std::string pendiente;
+    int generados = 0;
+    auto tg = reloj::now();
+    bool seguir = true;
+    while (seguir && generados < max_tokens) {
+        if (m->cancelar.load()) break;
+        if (n_pos >= n_ctx - 1) break;
+        llama_token t = llama_sampler_sample(smpl, m->ctx, -1);
+        if (generados == 0) m->m.ttft_ms = ms_desde(t0);
+        if (llama_vocab_is_eog(m->vocab, t)) break;
+        generados++;
+        pendiente += pieza(m->vocab, t);
+        size_t corte = pendiente.size() - utf8_incompleto(pendiente);
+        if (corte > 0) {
+            jstring js = a_java(env, pendiente.substr(0, corte));
+            seguir = env->CallBooleanMethod(receptor, on_token, js);
+            env->DeleteLocalRef(js);
+            if (env->ExceptionCheck()) { env->ExceptionClear(); seguir = false; }
+            pendiente.erase(0, corte);
+        }
+        if (!seguir || generados >= max_tokens) break;
+        lote.n_tokens = 1;
+        lote.token[0] = t;
+        lote.pos[0] = n_pos;
+        lote.n_seq_id[0] = 1;
+        lote.seq_id[0][0] = 0;
+        lote.logits[0] = 1;
+        if (llama_decode(m->ctx, lote) != 0) break;
+        n_pos++;
+    }
+    if (!pendiente.empty() && seguir) {
+        jstring js = a_java(env, pendiente);
+        env->CallBooleanMethod(receptor, on_token, js);
+        env->DeleteLocalRef(js);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+    llama_batch_free(lote);
+    llama_sampler_free(smpl);
+    // Lo que quedó en la caché no corresponde a tokens de texto conocidos: se vacía.
+    llama_memory_clear(llama_get_memory(m->ctx), true);
+    m->en_cache.clear();
+    m->m.gen_tokens = generados;
+    m->m.gen_ms = ms_desde(tg);
+    m->m.total_ms = ms_desde(t0);
+    m->m.ctx_usado = (double) n_pos;
+    return generados;
+}
+
+JNIEXPORT jstring JNICALL Java_ar_rama_ai_motor_Llama_nativeMarcadorImagen(JNIEnv * env, jobject) {
+    return a_java(env, mtmd_default_marker());
+}
+
 } // extern "C"
+

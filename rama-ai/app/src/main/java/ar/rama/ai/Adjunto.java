@@ -13,6 +13,10 @@ public final /* data */ class Adjunto {
     final String resumen;
     final long tamanioBytes;
     final String tipo;
+    /** Contenido real leído del archivo (texto, transcripción del PDF o lo que RAMA VISIÓN vio en la foto). */
+    public volatile String contenido;
+    /** Recién adjuntado: la próxima pregunta se refiere a él aunque no lo nombre. */
+    public volatile boolean recien = true;
 
     public final String component1() {
         return this.nombre;

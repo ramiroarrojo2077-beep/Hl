@@ -56,7 +56,7 @@ object GestorModelos {
         val salida = ArrayList<Instalado>()
         val carpetas = listOfNotNull(ctx.getExternalFilesDir("modelos"), File(ctx.filesDir, "modelos")).distinct()
         for (c in carpetas) {
-            c.listFiles()?.filter { it.isFile && it.name.endsWith(".gguf") }?.forEach { f ->
+            c.listFiles()?.filter { it.isFile && it.name.endsWith(".gguf") && !ar.rama.ai.vision.VisionRama.esArchivoDeVision(it.name) }?.forEach { f ->
                 val info = try { Gguf.leer(f) } catch (e: Exception) { null }
                 salida.add(Instalado(f, Catalogo.INSTANCE.deArchivo(f.name), f.length(), info?.arquitectura, info?.cuantizacion, tieneAnterior(f)))
             }

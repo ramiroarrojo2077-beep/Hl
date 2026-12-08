@@ -45,10 +45,17 @@ public final class AnalizadorAdjuntos {
         if (type == null) {
             type = "application/octet-stream";
         }
-        String mime2 = type;
         Pair<String, Long> pairNombreYTamanio = nombreYTamanio(contexto, uri);
         String nombre2 = pairNombreYTamanio.component1();
         long tamanio2 = pairNombreYTamanio.component2().longValue();
+        if (Intrinsics.areEqual(type, "application/octet-stream")) {
+            // El proveedor no informó el tipo (p. ej. una foto recién sacada): se deduce de la extensión.
+            String porExtension = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ar.rama.ai.vision.LectorArchivos.extension(nombre2));
+            if (porExtension != null) {
+                type = porExtension;
+            }
+        }
+        String mime2 = type;
         if (KtCompat.startsWith$default(mime2, "image/", false, 2, (Object) null)) {
             return analizarImagen(contexto, uri, nombre2, mime2, tamanio2);
         }
@@ -63,7 +70,11 @@ public final class AnalizadorAdjuntos {
             String lowerCase = nombre2.toLowerCase(Locale.ROOT);
             Intrinsics.checkNotNullExpressionValue(lowerCase, "toLowerCase(...)");
             if (!KtCompat.endsWith$default(lowerCase, ".pdf", false, 2, (Object) null)) {
-                return new Adjunto(nombre2, "archivo", mime2, tamanio2, null, CollectionsKt.listOf(new Pair[]{TuplesKt.to("Tipo", mime2), TuplesKt.to("Tamaño", pesoLegible(tamanio2))}), "Recibí «" + nombre2 + "» (" + mime2 + ", " + pesoLegible(tamanio2) + "). De este formato sólo puedo leerte el nombre y el tamaño: sé abrir imágenes, PDFs y videos.", CollectionsKt.listOf(new String[]{"Tipo MIME no reconocido: " + mime2, "Sin analizador específico para este formato"}));
+                String texto = ar.rama.ai.vision.LectorArchivos.leer(contexto, uri, nombre2, mime2);
+                if (texto != null) {
+                    return adjuntoDeTexto(nombre2, mime2, tamanio2, texto);
+                }
+                return new Adjunto(nombre2, "archivo", mime2, tamanio2, null, CollectionsKt.listOf(new Pair[]{TuplesKt.to("Tipo", mime2), TuplesKt.to("Tamaño", pesoLegible(tamanio2))}), "Recibí «" + nombre2 + "» (" + mime2 + ", " + pesoLegible(tamanio2) + "). Este formato no lo sé abrir: leo imágenes, PDFs, videos, Word, Excel, PowerPoint, texto y código.", CollectionsKt.listOf(new String[]{"Tipo MIME no reconocido: " + mime2, "Sin analizador específico para este formato"}));
             }
             tamanio = tamanio2;
             mime = mime2;
@@ -151,7 +162,6 @@ public final class AnalizadorAdjuntos {
         if (camara != null) {
             $this$analizarImagen_u24lambda_u245.append(" Según el EXIF la sacó una " + camara + ".");
         }
-        $this$analizarImagen_u24lambda_u245.append("\n\nOjo: leo el archivo, no entiendo la escena. Puedo decirte cómo es la foto, no qué hay en ella.");
         String resumen = $this$analizarImagen_u24lambda_u245.toString();
         Intrinsics.checkNotNullExpressionValue(resumen, "toString(...)");
         return new Adjunto(nombre, "imagen", mime, tamanio, miniatura, datos, resumen, pasos);
@@ -376,8 +386,15 @@ public final class AnalizadorAdjuntos {
                     TuplesKt.to("Formato", tamanioHoja),
                     TuplesKt.to("Orientación", anchoPt > altoPt ? "apaisada" : "vertical"),
                     TuplesKt.to("Tamaño", pesoLegible(tamanio))});
-            String resumen = "Es un PDF de " + paginas + " " + (paginas == 1 ? "página" : "páginas") + ", en " + tamanioHoja + " " + (anchoPt > altoPt ? "apaisado" : "vertical") + ", de " + pesoLegible(tamanio) + ". Te muestro la portada acá al lado.\n\nNo extraigo el texto: Android me deja dibujar las páginas, no leerlas.";
-            return new Adjunto(nombre, "pdf", mime, tamanio, miniatura, datos, resumen, pasos);
+            String texto = ar.rama.ai.vision.LectorArchivos.textoPdf(contexto, uri, 40);
+            String resumen = "Es un PDF de " + paginas + " " + (paginas == 1 ? "página" : "páginas") + ", en " + tamanioHoja + " " + (anchoPt > altoPt ? "apaisado" : "vertical") + ", de " + pesoLegible(tamanio) + ".";
+            if (texto != null) {
+                pasos.add("Extraje el texto de las páginas: " + texto.length() + " caracteres");
+                resumen = resumen + " Leí su texto (" + texto.length() + " caracteres). Empieza así:\n\n> " + vistaPrevia(texto, 280);
+            }
+            Adjunto adjunto = new Adjunto(nombre, "pdf", mime, tamanio, miniatura, datos, resumen, pasos);
+            adjunto.contenido = texto;
+            return adjunto;
         } catch (Exception e) {
             String message = e.getMessage();
             if (message == null) {
@@ -394,6 +411,27 @@ public final class AnalizadorAdjuntos {
                 try { descriptor.close(); } catch (Exception ignorada) { }
             }
         }
+    }
+
+    final Adjunto adjuntoDeTexto(String nombre, String mime, long tamanio, String texto) {
+        int lineas = texto.isEmpty() ? 0 : texto.split("\n", -1).length;
+        String ext = ar.rama.ai.vision.LectorArchivos.extension(nombre);
+        boolean office = ar.rama.ai.vision.LectorArchivos.esOffice(nombre);
+        List datos = CollectionsKt.listOf(new Pair[]{
+                TuplesKt.to("Tipo", office ? ext.toUpperCase(Locale.ROOT) : mime),
+                TuplesKt.to("Líneas", String.valueOf(lineas)),
+                TuplesKt.to("Caracteres", String.valueOf(texto.length())),
+                TuplesKt.to("Tamaño", pesoLegible(tamanio))});
+        String resumen = "Leí «" + nombre + "»: " + lineas + (lineas == 1 ? " línea" : " líneas") + " y " + texto.length() + " caracteres. Empieza así:\n\n> " + vistaPrevia(texto, 280);
+        Adjunto adjunto = new Adjunto(nombre, office ? "documento" : "texto", mime, tamanio, null, datos, resumen,
+                CollectionsKt.listOf("Leí el contenido completo del archivo (" + texto.length() + " caracteres)"));
+        adjunto.contenido = texto;
+        return adjunto;
+    }
+
+    static String vistaPrevia(String texto, int largo) {
+        String t = texto.replaceAll("\\s+", " ").trim();
+        return t.length() > largo ? t.substring(0, largo) + "…" : t;
     }
 
     final String describirHoja(int anchoPt, int altoPt) {
