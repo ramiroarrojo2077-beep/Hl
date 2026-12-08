@@ -65,7 +65,7 @@ object ArchivosCoder {
     /** ¿Es el modelo de código? (RAMA CODE del catálogo o un GGUF importado "Coder"). */
     @JvmStatic
     fun esModeloCoder(idEdicion: String?, nombre: String?): Boolean =
-        idEdicion == "rama-code" || (nombre?.contains("coder", ignoreCase = true) == true) || (nombre?.contains("RAMA CODE", ignoreCase = true) == true)
+        idEdicion == "rama-code" || (nombre?.contains("coder", ignoreCase = true) == true) || (nombre?.contains("mellum", ignoreCase = true) == true) || (nombre?.contains("RAMA CODE", ignoreCase = true) == true)
 
     // ------------------------------------------------------------ guardar
 

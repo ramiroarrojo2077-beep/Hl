@@ -36,9 +36,12 @@ class MotorRama private constructor(
     }
     override fun getEsChatML(): Boolean = chatMLPerezoso
 
-    /** Sólo Qwen3 (arquitecturas qwen3*) usa <think>; RAMA CODE (Qwen2.5-Coder) no. */
+    /** Sólo Qwen3 (arquitecturas qwen3*) usa <think>; RAMA CODE (Mellum2.1 o Qwen2.5-Coder) no. */
     override fun getPiensaConThink(): Boolean =
         esChatML && (gguf?.arquitectura?.startsWith("qwen3") ?: (edicion != null && edicion?.id != "rama-code"))
+
+    override fun getEsCodigo(): Boolean = edicion?.id == "rama-code" || gguf?.arquitectura == "mellum" ||
+        archivo.name.contains("coder", ignoreCase = true) || archivo.name.contains("mellum", ignoreCase = true)
 
     override fun formatearNativo(mensajes: List<Mensaje>): String {
         if (cerrado) return ""

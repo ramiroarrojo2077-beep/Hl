@@ -16,6 +16,9 @@ public final class Catalogo {
     static final Edicion ULTRA;
     static final Variante ULTRA_COMPACTA;
     static final Variante ULTRA_EQUILIBRADA;
+    static final Variante CODE_LIVIANA;
+    static final Variante CODE_COMPACTA;
+    static final Variante CODE_EQUILIBRADA;
 
     Catalogo() {
     }
@@ -33,9 +36,20 @@ public final class Catalogo {
         ULTRA_EQUILIBRADA = variante2;
         Edicion edicion3 = new Edicion("rama-ultra", "RAMA ULTRA", "8 B", variante.getBytesAproximados(), 10, "La más potente que puede correr un teléfono: el doble de parámetros que RAMA EQUILIBRADO, más conocimiento y el mejor razonamiento. Optimizada para la RAM: pesos de 3 o 4 bits y un contexto que se ajusta a la memoria libre. Es más lenta.", variante.getFuentes(), variante.getCuantizacion(), 73728L, variante.getAlternativas(), CollectionsKt.listOf(new Variante[]{variante, variante2}));
         ULTRA = edicion3;
-        // RAMA CODE: Qwen2.5-Coder-3B-Instruct (Apache 2.0), especializado en programación. ChatML sin <think>.
-        // KV por token: 36 capas × 2 cabezas KV × 128 × 2 (K y V) = 18432 elementos.
-        Edicion edicion4 = new Edicion("rama-code", "RAMA CODE", "3 B", 1929903360L, 4, "Especializada en programación: escribe, explica y corrige código en muchos lenguajes. Para charla general conviene RAMA EQUILIBRADO.", CollectionsKt.listOf(new Fuente[]{new Fuente("bartowski/Qwen2.5-Coder-3B-Instruct-GGUF", "Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf"), new Fuente("unsloth/Qwen2.5-Coder-3B-Instruct-GGUF", "Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf"), new Fuente("Qwen/Qwen2.5-Coder-3B-Instruct-GGUF", "qwen2.5-coder-3b-instruct-q4_k_m.gguf")}), "Q4_K_M", 18432L, CollectionsKt.emptyList(), CollectionsKt.emptyList());
+        // RAMA CODE: Mellum2.1-12B-A2.5B-Instruct de JetBrains (Apache 2.0), el mejor modelo de
+        // programación que entra en un teléfono de 12 GB: MoE de 12 B parámetros con sólo 2.5 B
+        // activos por token (genera a la velocidad de un modelo de 3 B), 64 expertos, ChatML sin
+        // <think>. Supera a Qwen3.5-9B en HumanEval+ (89.1), MBPP+ (74.3) y MultiPL-E (73.7).
+        // KV por token: 28 capas × 4 cabezas KV × 128 × 2 = 28672 elementos (cota superior: 21 de
+        // las 28 capas usan ventana deslizante de 1024 y guardan mucho menos).
+        // La variante Liviana conserva Qwen2.5-Coder-3B para teléfonos con menos RAM.
+        Variante codeLiviana = new Variante("liviana", "Liviana", "Qwen2.5-Coder 3B: para teléfonos con menos de 10 GB de RAM. Rápida, pero bastante menos capaz que Mellum.", "Q4_K_M", CollectionsKt.listOf(new String[]{"IQ4_XS", "Q3_K_M"}), 1929903360L, CollectionsKt.listOf(new Fuente[]{new Fuente("bartowski/Qwen2.5-Coder-3B-Instruct-GGUF", "Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf"), new Fuente("unsloth/Qwen2.5-Coder-3B-Instruct-GGUF", "Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf"), new Fuente("Qwen/Qwen2.5-Coder-3B-Instruct-GGUF", "qwen2.5-coder-3b-instruct-q4_k_m.gguf")}));
+        CODE_LIVIANA = codeLiviana;
+        Variante codeCompacta = new Variante("compacta", "Compacta", "Mellum2.1 con pesos de 3 bits: 700 MB menos que la Equilibrada, para teléfonos de 10 GB. Pierde algo de precisión.", "IQ3_XS", CollectionsKt.listOf(new String[]{"Q3_K_M", "Q3_K_S"}), 6292919648L, CollectionsKt.listOf(new Fuente[]{new Fuente("bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF", "Mellum2.1-12B-A2.5B-Instruct-IQ3_XS.gguf"), new Fuente("bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF", "Mellum2.1-12B-A2.5B-Instruct-Q3_K_M.gguf")}));
+        CODE_COMPACTA = codeCompacta;
+        Variante codeEquilibrada = new Variante("equilibrada", "Equilibrada", "Mellum2.1 con pesos de 4 bits: casi toda la precisión del modelo. La recomendada para teléfonos de 12 GB o más.", "IQ4_XS", CollectionsKt.listOf(new String[]{"Q4_0", "MXFP4_MOE", "Q4_K_S"}), 6971364704L, CollectionsKt.listOf(new Fuente[]{new Fuente("bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF", "Mellum2.1-12B-A2.5B-Instruct-IQ4_XS.gguf"), new Fuente("JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF", "Mellum2.1-12B-A2.5B-Instruct-MXFP4_MOE.gguf"), new Fuente("bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF", "Mellum2.1-12B-A2.5B-Instruct-Q4_0.gguf")}));
+        CODE_EQUILIBRADA = codeEquilibrada;
+        Edicion edicion4 = new Edicion("rama-code", "RAMA CODE", "12 B (2.5 B activos)", codeEquilibrada.getBytesAproximados(), 12, "El mejor modelo de programación que entra en un teléfono de 12 GB: Mellum2.1 de JetBrains. Escribe, explica y corrige código en muchos lenguajes, y como usa sólo 2.5 B de sus 12 B parámetros por palabra, responde rápido. Para charla general conviene RAMA EQUILIBRADO.", codeEquilibrada.getFuentes(), codeEquilibrada.getCuantizacion(), 28672L, codeEquilibrada.getAlternativas(), CollectionsKt.listOf(new Variante[]{codeEquilibrada, codeCompacta, codeLiviana}));
         CODE = edicion4;
         EDICIONES = CollectionsKt.listOf(new Edicion[]{edicion, edicion2, edicion3, edicion4});
     }
@@ -68,7 +82,14 @@ public final class Catalogo {
         if (Intrinsics.areEqual(edicion.getId(), ULTRA.getId())) {
             return ramGb >= 16 ? ULTRA_EQUILIBRADA : ULTRA_COMPACTA;
         }
+        if (Intrinsics.areEqual(edicion.getId(), CODE.getId())) {
+            return ramGb <= 0 || ramGb >= 11 ? CODE_EQUILIBRADA : ramGb >= 9 ? CODE_COMPACTA : CODE_LIVIANA;
+        }
         return (Variante) CollectionsKt.first((List) edicion.getVariantes());
+    }
+
+    public final Variante getCODE_LIVIANA() {
+        return CODE_LIVIANA;
     }
 
     public final Edicion getCODE() {

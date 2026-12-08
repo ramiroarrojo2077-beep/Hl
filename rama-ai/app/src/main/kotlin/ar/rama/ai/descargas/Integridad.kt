@@ -50,6 +50,14 @@ object Integridad {
         "bartowski/Qwen2.5-Coder-3B-Instruct-GGUF/Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf" to Esperado(1929903360L, "3da3afe6cf5c674ac195803ea0dd6fee7e1c228c2105c1ce8c66890d1d4ab460"),
         "unsloth/Qwen2.5-Coder-3B-Instruct-GGUF/Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf" to Esperado(1929902496L, "32f0014400ca1c1f81e7fb5befa9b9af476ba967dcbf92bad27409228c57c5b4"),
         "Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/qwen2.5-coder-3b-instruct-q4_k_m.gguf" to Esperado(2104932800L, "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7"),
+        "bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-IQ3_XS.gguf" to Esperado(6292919648L, "e91dc539200e46e1c8e34f7f50af4ed0834d4ed8a05bfe5e2af768f516046cbe"),
+        "bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-Q3_K_M.gguf" to Esperado(6702478688L, "0afb4ae42db1cf909eb2833c70d448dcd1c9a71537dcb62cb93340a254297f6a"),
+        "bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-Q3_K_S.gguf" to Esperado(6052704608L, "bdadb600e0b3cbf6a579e9b371f9e36d32358ab3040a519e0e7b79e92b0cb199"),
+        "bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-IQ4_XS.gguf" to Esperado(6971364704L, "3fa0db698de122e3dd8b1d996af985f4dd8dd4c1af9458747fd5b690c28db088"),
+        "bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-Q4_0.gguf" to Esperado(7002846560L, "d39e4ce95a2a60c1f32b07e31d28781429642b3c6a27867a6c9bf25a4b95ba54"),
+        "bartowski/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-Q4_K_S.gguf" to Esperado(7861040480L, "b6544e38b2becf488a38912589065b15106a754152b1108232ee4c61ce3eec09"),
+        "JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-MXFP4_MOE.gguf" to Esperado(7029535840L, "aa9cd4212c79106e2652697cdc957fc317b2740afb87017a167b42683ad3c2a1"),
+        "JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF/Mellum2.1-12B-A2.5B-Instruct-Q4_K_M.gguf" to Esperado(8071294048L, "38bddfb1d61e8a57cb2b8c6a5abd0b5ea01f0402c664f06925cdacbe0e1d6183"),
     )
 
     /** "repo/archivo" a partir de una URL de huggingface.co/…/resolve/main/… */

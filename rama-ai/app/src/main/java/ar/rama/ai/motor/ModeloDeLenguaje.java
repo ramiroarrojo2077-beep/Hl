@@ -20,6 +20,11 @@ public interface ModeloDeLenguaje {
         return getEsChatML();
     }
 
+    /** Modelo especializado en programación (RAMA CODE): respuestas largas, muestreo de código. */
+    default boolean getEsCodigo() {
+        return false;
+    }
+
     String getInfo();
 
     String getNombre();

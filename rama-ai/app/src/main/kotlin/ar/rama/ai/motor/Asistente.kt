@@ -35,7 +35,7 @@ class Asistente @JvmOverloads constructor(
     fun precalentar(estilo: Estilo) {
         val m = motor ?: return
         if (!m.esChatML) return
-        val prefijo = "<|im_start|>system\n" + Identidad.INSTANCE.sistema(estilo, Identidad.INSTANCE.fechaDeHoy(java.util.Calendar.getInstance())) + "<|im_end|>\n"
+        val prefijo = "<|im_start|>system\n" + sistemaPara(m, estilo) + "<|im_end|>\n"
         try {
             val cache = cachePrefijo
             if (cache != null && m is MotorRama && cache.preparar(m, prefijo)) return
@@ -167,8 +167,12 @@ class Asistente @JvmOverloads constructor(
         val perfil = this.perfil
         var maxRespuesta = ((ajustes.estilo.maxTokens * nivel.factorRespuesta * perfil.factorLargo).toInt())
             .coerceAtMost(perfil.maxTokens).coerceAtLeast(64).coerceAtMost(m.contexto / 3)
-        if (m.enAhorro) maxRespuesta = minOf(maxRespuesta, MAX_RESPUESTA_AHORRO)
-        val sistema = Identidad.INSTANCE.sistema(ajustes.estilo, Identidad.INSTANCE.fechaDeHoy(java.util.Calendar.getInstance()))
+        if (m.esCodigo) {
+            // RAMA CODE escribe archivos enteros: el largo del estilo de charla los cortaría.
+            maxRespuesta = maxOf(maxRespuesta, minOf(if (perfil.maxTokens < 1000) MAX_CODIGO_RAPIDO else MAX_CODIGO, m.contexto / 2))
+            if (m.enAhorro) maxRespuesta = minOf(maxRespuesta, MAX_CODIGO_AHORRO)
+        } else if (m.enAhorro) maxRespuesta = minOf(maxRespuesta, MAX_RESPUESTA_AHORRO)
+        val sistema = sistemaPara(m, ajustes.estilo)
         val recuerdos = try { memoriaExtra?.invoke(pregunta) } catch (e: Exception) { null }
         if (!recuerdos.isNullOrEmpty()) paso(TipoPaso.BASE, "RAMA LEARNING",
             if (recuerdos.contains("CONOCIMIENTO GUARDADO")) "uso lo que aprendí de la web y guardé en el teléfono" else "uso recuerdos verificados que guardaste")
@@ -208,6 +212,12 @@ class Asistente @JvmOverloads constructor(
         }
     }
 
+    /** Prompt de sistema; con RAMA CODE agrega cómo entregar el código (así se guarda como archivos). */
+    fun sistemaPara(m: ModeloDeLenguaje, estilo: Estilo): String {
+        val base = Identidad.INSTANCE.sistema(estilo, Identidad.INSTANCE.fechaDeHoy(java.util.Calendar.getInstance()))
+        return if (m.esCodigo) base + "\n\n" + INSTRUCCION_CODIGO else base
+    }
+
     class Escrito(val respuesta: String, val pensamiento: String, val tokensPensados: Int, val milisPensando: Long)
 
     fun escribir(
@@ -216,9 +226,13 @@ class Asistente @JvmOverloads constructor(
     ): Escrito {
         val piensa = presupuesto > 0
         val creativo = ajustes.estilo.id == Estilos.INSTANCE.getCREATIVO().id
-        val temperatura = if (piensa) (if (creativo) 0.8f else 0.6f) else (perfil.temperatura ?: ajustes.estilo.temperatura)
-        val topP = if (piensa) 0.95f else ajustes.estilo.topP
-        val topK = if (piensa) 20 else ajustes.estilo.topK
+        // Muestreo recomendado para Mellum2.1 (y razonable para cualquier modelo de código): 0.6 / 0.95 / 20;
+        // con el estilo Preciso se baja la temperatura para que repita la misma solución.
+        val codigo = m.esCodigo && !piensa
+        val temperatura = if (piensa) (if (creativo) 0.8f else 0.6f)
+            else perfil.temperatura ?: if (codigo) minOf(0.6f, ajustes.estilo.temperatura) else ajustes.estilo.temperatura
+        val topP = if (piensa || codigo) 0.95f else ajustes.estilo.topP
+        val topK = if (piensa || codigo) 20 else ajustes.estilo.topK
         val apertura = if (!m.piensaConThink) "" else if (piensa) "<think>\n" else "<think>\n\n</think>\n\n"
         val prompt = promptBase + apertura
         val sep = SeparadorPensamiento(piensa)
@@ -361,6 +375,12 @@ class Asistente @JvmOverloads constructor(
         const val BLOQUE_HISTORIAL = 8
         const val PENSAMIENTO_VACIO = "<think>\n\n</think>\n\n"
         const val MAX_RESPUESTA_AHORRO = 450
+        const val MAX_CODIGO = 3072
+        const val MAX_CODIGO_RAPIDO = 1024
+        const val MAX_CODIGO_AHORRO = 1536
+        const val INSTRUCCION_CODIGO = "Sos RAMA CODE, especialista en programación. Cuando escribas código, entregalo completo y listo para usar " +
+            "(sin «...» ni partes omitidas). Poné cada archivo en su propio bloque ``` con el lenguaje, y en la línea anterior escribí " +
+            "el nombre del archivo en negrita, por ejemplo **index.html**. Explicá lo justo, en español."
         const val PRESUPUESTO_AHORRO = 256
 
         @JvmField val PIDE_BUSCAR = Regex("\\b(busca|buscar|buscame|busques|googlea|googleame|investiga|chequea|fijate en (internet|la web|google)|en la web|en internet|en google)\\b")

@@ -556,6 +556,17 @@ public final class PantallaModelo {
             linearLayout6.addView(barraProgreso2, VistasKt.lp$default(-1, dp(6.0f), 0.0f, new PantallaModelo$$ExternalSyntheticLambda14(this), 4, null));
             linearLayout6.addView(VistasKt.boton$default(this.actividad, "Cancelar descarga", null, Trazos.INSTANCE.cerrar(), false, new PantallaModelo$$ExternalSyntheticLambda15(this, edicion), 10, null), VistasKt.lp$default(-1, -2, 0.0f, new PantallaModelo$$ExternalSyntheticLambda16(this), 4, null));
         } else if (z && fileArchivoDe.exists()) {
+            if (codeViejo(edicion, fileArchivoDe)) {
+                // RAMA CODE instalado es el modelo anterior (Qwen2.5-Coder 3B): se ofrece Mellum2.1.
+                TextView aviso = new TextView(this.actividad);
+                aviso.setText("Tenés el modelo de código anterior (Qwen2.5-Coder 3B). Hay uno mucho mejor para tu teléfono: Mellum2.1 de JetBrains. "
+                        + "Mientras baja seguís usando el actual; se reemplaza recién cuando termina y se verifica.");
+                TemaKt.estilo(aviso, 12.5f, Colores.ACENTO, Peso.MEDIO, 1.3f);
+                linearLayout6.addView(aviso, VistasKt.lp$default(-1, -2, 0.0f, null, 12, null));
+                linearLayout6.addView(selectorDeVariante(edicion), VistasKt.lp$default(-1, -2, 0.0f, new PantallaModelo$$ExternalSyntheticLambda22(this), 4, null));
+                Edicion nueva = edicion;
+                linearLayout6.addView(VistasKt.boton$default(this.actividad, "Actualizar a Mellum2.1 (" + peso(edicion.getBytesAproximados()) + ')', Integer.valueOf(i), Trazos.INSTANCE.descargar(), false, new PantallaModelo$$ExternalSyntheticLambda23(this, nueva), 8, null), VistasKt.lp$default(-1, -2, 0.0f, new PantallaModelo$$ExternalSyntheticLambda16(this), 4, null));
+            }
             if (zAreEqual) {
                 linearLayout6.addView(VistasKt.boton$default(this.actividad, "Quitar de la memoria", null, Trazos.INSTANCE.cerrar(), false, new PantallaModelo$$ExternalSyntheticLambda17(this), 10, null), VistasKt.lp$default(-1, -2, 0.0f, null, 12, null));
             } else {
@@ -876,6 +887,27 @@ public final class PantallaModelo {
         Intrinsics.checkNotNullParameter(lp, "$this$lp");
         lp.topMargin = TemaKt.dp(linearLayout, 3.0f);
         return Unit.INSTANCE;
+    }
+
+    final HashMap<String, String> arquitecturas = new HashMap<>();
+
+    /** ¿Es RAMA CODE con el modelo anterior instalado y la variante elegida es Mellum? */
+    final boolean codeViejo(Edicion edicion, File archivo) {
+        if (!Intrinsics.areEqual(edicion.getId(), Catalogo.INSTANCE.getCODE().getId())) {
+            return false;
+        }
+        Variante elegida = this.descargas.variante(Catalogo.INSTANCE.getCODE(), getRamDelTelefono());
+        if (elegida == null || Intrinsics.areEqual(elegida.getId(), Catalogo.INSTANCE.getCODE_LIVIANA().getId())) {
+            return false;
+        }
+        String clave = archivo.getAbsolutePath() + ':' + archivo.length() + ':' + archivo.lastModified();
+        String arq = this.arquitecturas.get(clave);
+        if (arq == null && !this.arquitecturas.containsKey(clave)) {
+            InfoGguf info = Gguf.INSTANCE.leer(archivo);
+            arq = info != null ? info.getArquitectura() : null;
+            this.arquitecturas.put(clave, arq);
+        }
+        return arq != null && !Intrinsics.areEqual(arq, "mellum");
     }
 
     final String cuantizacionDe(File archivo) {

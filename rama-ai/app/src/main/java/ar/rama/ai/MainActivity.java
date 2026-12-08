@@ -1385,7 +1385,7 @@ public final class MainActivity extends Activity {
             linearLayout.addView(linearLayout5);
         }
         TextView textView6 = new TextView(mainActivity);
-        textView6.setText("Rama 4.2 · modelos de código abierto Qwen3 y Qwen2.5-Coder (Apache 2.0) · llama.cpp · Inter");
+        textView6.setText("Rama 4.2 · modelos de código abierto Qwen3 y Mellum2.1 de JetBrains (Apache 2.0) · llama.cpp · Inter");
         TemaKt.estilo(textView6, 11.5f, Colores.TEXTO_3, Peso.NORMAL, 1.3f);
         textView6.setGravity(17);
         linearLayout.addView(textView6, VistasKt.lp$default(-1, -2, 0.0f, new MainActivity$$ExternalSyntheticLambda75(this), 4, null));
