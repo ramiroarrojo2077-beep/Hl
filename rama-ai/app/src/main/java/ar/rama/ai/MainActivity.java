@@ -2703,6 +2703,17 @@ public final class MainActivity extends Activity {
         if (Intrinsics.areEqual(intencion != null ? intencion.getAction() : null, "android.intent.action.SEND") && (uri = (Uri) intencion.getParcelableExtra("android.intent.extra.STREAM")) != null) {
             intencion.removeExtra("android.intent.extra.STREAM");
             procesarAdjunto(uri);
+            return;
+        }
+        // Texto compartido desde otra app (sin archivo): queda escrito en la caja para preguntar.
+        if (intencion != null && "android.intent.action.SEND".equals(intencion.getAction())) {
+            CharSequence texto = intencion.getCharSequenceExtra("android.intent.extra.TEXT");
+            if (texto != null && texto.length() > 0 && this.entrada != null) {
+                intencion.removeExtra("android.intent.extra.TEXT");
+                this.entrada.setText(texto);
+                this.entrada.setSelection(this.entrada.getText().length());
+                this.entrada.requestFocus();
+            }
         }
     }
 

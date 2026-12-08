@@ -16,7 +16,7 @@ la importación de modelos y la identidad visual.
 | Conocimiento sin internet | `aprendizaje/ConocimientoOffline.kt` | «Versión con aprendizaje» por modelo (en Modelos, con su peso extra). Con Wi-Fi busca en la web lo que el modelo no supo, las preguntas de datos/actualidad de los chats y los temas que pidas; guarda los párrafos en SQLite con vectores. Sin internet se le pasan al modelo como contexto, con su fuente. Tope de tamaño configurable. |
 | RAMA CODE: Mellum2.1 | `motor/Catalogo.java`, `motor/Asistente.kt`, `PantallaModelo.java` | El modelo de código pasa a ser **Mellum2.1-12B-A2.5B-Instruct** (JetBrains, Apache 2.0): MoE de 12 B con 2.5 B activos por token, el mejor que entra en un teléfono de 12 GB (HumanEval+ 89.1, MBPP+ 74.3, MultiPL-E 73.7). Variantes: Equilibrada IQ4_XS 6.97 GB (≥ 11 GB de RAM), Compacta IQ3_XS 6.29 GB (9–10 GB) y Liviana = el Qwen2.5-Coder 3B anterior (< 9 GB). Muestreo recomendado (0.6 / 0.95 / 20), respuestas de hasta 3072 tokens para archivos completos y pedido de nombrar cada archivo. Si ya tenías el modelo anterior, Modelos ofrece «Actualizar a Mellum2.1» sin perder el actual hasta que el nuevo esté verificado. |
 | RAMA VISIÓN | `cpp/rama_llama.cpp` (libmtmd), `vision/VisionRama.kt`, `AdjuntosRama.kt` | Mira de verdad las fotos: un modelo multimodal (Qwen3.5-2B + proyector de imágenes, 1.84 GB, Apache 2.0) corre en el teléfono sin internet, describe la escena y transcribe el texto visible; lo que ve queda en el chat y se le pasa al modelo con el que estés hablando. También lee PDFs escaneados página por página. Se baja desde Centro RAMA → Modelos o con el botón que aparece al mandar una foto; usa ~2 GB sólo mientras mira y se suelta a los 90 s. |
-| Adjuntar | `AdjuntosRama.kt` | Al tocar el clip: foto de la galería (selector del sistema), sacar una foto con la cámara (se guarda en Imágenes/RAMA) o cualquier archivo. |
+| Adjuntar | `AdjuntosRama.kt` | Al tocar el clip: foto de la galería (selector del sistema), sacar una foto con la cámara (se guarda en Imágenes/RAMA) o cualquier archivo. También se pueden compartir a RAMA fotos, PDF, documentos o texto desde otras apps. |
 | Lectura de archivos | `vision/LectorArchivos.kt`, `AnalizadorAdjuntos.java` | Lee el contenido real: texto y código (60+ extensiones), CSV/JSON/HTML, Word, Excel (con celdas y hojas), PowerPoint, OpenDocument y el texto de los PDF (Android 15+). El contenido entra en el contexto del modelo según su tamaño. |
 | Chats | `MainActivity.java` | Cada vez que se abre la app empieza un chat nuevo; los anteriores siguen en «Chats guardados». |
 | Descargas | `descargas/GestorDescargas.kt`, `ServicioDescargas.kt`, `Integridad.kt`, `GestorModelos.kt` | Descargas propias con HTTP Range (reanudables), cola, SHA-256, «sólo Wi-Fi», espera de red, servicio dataSync y notificación con Pausar/Cancelar. Las descargas en curso de la 4.1 (DownloadManager) se migran solas. |
@@ -78,7 +78,17 @@ Las pruebas encontraron y corrigieron:
 
 | Prueba | Dónde | Resultado |
 |---|---|---|
-| Extracción de archivos de código (nombres por `**x**`, comentario, `title=`, `lenguaje:archivo`, deducción de lenguaje, comandos/salidas descartados, rutas peligrosas) y detección de «me sirvió» | JVM | 65/65 en total |
+| Extracción de archivos de código (nombres por `**x**`, comentario, `title=`, `lenguaje:archivo`, deducción de lenguaje, comandos/salidas descartados, rutas peligrosas) y detección de «me sirvió» | JVM | OK |
+| Pruebas JVM completas (incluye autoaprendizaje offline y tabla SHA-256 de Mellum2.1 y RAMA VISIÓN) | JVM | 73/73 |
+| Mellum2.1 IQ4_XS: descarga verificada por SHA-256 y generación de código (Python con `**primo.py**` y bloque cerrado, formato que lee Archivos RAMA CODE) | PC, llama.cpp b13085 | OK |
+| RAMA VISIÓN con el mismo motor nativo (librama_llama.so + JNI): portada de diario → describe y transcribe el titular, la fecha y el tema; foto de paisaje → describe montañas, agua y casas; después responde texto normal | PC (x86_64) | OK, 7–12 s por imagen en CPU |
+| Librerías nativas arm64-v8a y x86_64 con libmtmd; carga en el emulador | Emulador | OK |
+| Base de datos 4.1 → 4.2 (tablas de conocimiento) y chat nuevo al abrir | Emulador | OK |
+| Clip → «Foto de la galería / Sacar una foto ahora / Archivo» | Emulador | OK |
+| Word (.docx), Excel (.xlsx) y .txt: se lee el contenido real (texto, «Hoja 1: Mes \| Unidades / Marzo \| 1240», líneas, tamaño) | Emulador | OK |
+| Foto sin RAMA VISIÓN instalada → datos de la imagen + explicación + botón «Descargar RAMA VISIÓN» | Emulador | OK |
+| Compartir texto desde otra app → queda escrito en la caja | Emulador | OK |
+| RAMA VISIÓN mirando en el teléfono | Emulador | No viable (TCG, mismo motivo que la generación); verificado en la PC con el mismo código nativo |
 
 ## Compilar
 

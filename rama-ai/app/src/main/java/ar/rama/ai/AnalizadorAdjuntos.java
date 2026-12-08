@@ -547,6 +547,15 @@ public final class AnalizadorAdjuntos {
             }
         } catch (Exception e) {
         }
+        if (tamanio <= 0 && "file".equals(uri.getScheme()) && uri.getPath() != null) {
+            tamanio = new java.io.File(uri.getPath()).length();
+        }
+        if (tamanio <= 0) {
+            try (android.content.res.AssetFileDescriptor afd = contexto.getContentResolver().openAssetFileDescriptor(uri, "r")) {
+                if (afd != null && afd.getLength() > 0) tamanio = afd.getLength();
+            } catch (Exception e2) {
+            }
+        }
         return TuplesKt.to(nombre, Long.valueOf(tamanio));
     }
 
