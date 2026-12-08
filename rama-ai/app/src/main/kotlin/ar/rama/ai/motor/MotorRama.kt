@@ -11,7 +11,8 @@ class MotorRama private constructor(
     @JvmField val handle: Long,
     val archivo: File,
     val plan: PlanDeMemoria,
-    val gguf: InfoGguf?
+    val gguf: InfoGguf?,
+    val config: ConfigMotor
 ) : ModeloDeLenguaje {
 
     @Volatile private var cerrado = false
@@ -24,7 +25,7 @@ class MotorRama private constructor(
 
     override fun getNombre(): String = edicion?.nombre ?: archivo.nameWithoutExtension
 
-    private val infoPerezosa: String by lazy { if (cerrado) "" else Llama.INSTANCE.nativeInfo(handle) }
+    private val infoPerezosa: String by lazy { if (cerrado) "" else Llama.nativeInfo(handle) }
     override fun getInfo(): String = infoPerezosa
 
     private val chatMLPerezoso: Boolean by lazy {
@@ -35,10 +36,14 @@ class MotorRama private constructor(
     }
     override fun getEsChatML(): Boolean = chatMLPerezoso
 
+    /** Sólo Qwen3 (arquitecturas qwen3*) usa <think>; RAMA CODE (Qwen2.5-Coder) no. */
+    override fun getPiensaConThink(): Boolean =
+        esChatML && (gguf?.arquitectura?.startsWith("qwen3") ?: (edicion != null && edicion?.id != "rama-code"))
+
     override fun formatearNativo(mensajes: List<Mensaje>): String {
         if (cerrado) return ""
         return try {
-            Llama.INSTANCE.nativeFormatearChat(
+            Llama.nativeFormatearChat(
                 handle,
                 mensajes.map { it.rol }.toTypedArray(),
                 mensajes.map { it.contenido }.toTypedArray(),
@@ -57,7 +62,7 @@ class MotorRama private constructor(
         val semilla = System.nanoTime() and 0xFFFFFFFFL
         generandoAhora = true
         try {
-            return Llama.INSTANCE.nativeGenerar(handle, prompt, maxTokens, temperatura, topP, topK, semilla,
+            return Llama.nativeGenerar(handle, prompt, maxTokens, temperatura, topP, topK, semilla,
                 object : Llama.Receptor {
                     override fun onToken(texto: String): Boolean = alFragmento.invoke(texto)
                 })
@@ -66,28 +71,71 @@ class MotorRama private constructor(
         }
     }
 
+    /** Igual que generar pero con semilla fija (banco de pruebas reproducible). */
+    fun generarConSemilla(prompt: String, maxTokens: Int, temperatura: Float, topP: Float, topK: Int, semilla: Long,
+                          alFragmento: (String) -> Boolean): Int {
+        if (cerrado) return -1
+        generandoAhora = true
+        try {
+            return Llama.nativeGenerar(handle, prompt, maxTokens, temperatura, topP, topK, semilla, Llama.Receptor { alFragmento(it) })
+        } finally {
+            generandoAhora = false
+        }
+    }
+
     override fun cancelar() {
         if (cerrado || !generandoAhora) return
         try {
-            Llama.INSTANCE.nativeCancelar(handle)
+            Llama.nativeCancelar(handle)
         } catch (t: Throwable) {
         }
+    }
+
+    /** Métricas reales de la última llamada a generar (o de la carga si todavía no generó). */
+    fun metricas(): MetricasMotor? = if (cerrado) null else MetricasMotor.de(Llama.nativeMetricas(handle))
+
+    fun contarTokens(texto: String): Int = if (cerrado) -1 else Llama.nativeContarTokens(handle, texto)
+
+    fun ajustarHilos(hilos: Int, hilosBatch: Int) {
+        if (!cerrado) Llama.nativeHilos(handle, hilos, hilosBatch)
+    }
+
+    fun guardarPrefijo(ruta: File): Boolean = !cerrado && Llama.nativeGuardarPrefijo(handle, ruta.absolutePath)
+    fun cargarPrefijo(ruta: File): Int = if (cerrado || !ruta.exists()) -1 else Llama.nativeCargarPrefijo(handle, ruta.absolutePath)
+
+    /** Adaptador LoRA aplicado (null = ninguno). El GGUF base no se modifica. */
+    @Volatile var adaptador: File? = null
+        private set
+
+    /** Aplica un adaptador LoRA. Devuelve null si salió bien o el motivo del error. */
+    fun aplicarAdaptador(archivo: File, escala: Float = 1.0f): String? {
+        if (cerrado) return "el modelo está cerrado"
+        val r = Llama.nativeAplicarLora(handle, archivo.absolutePath, escala)
+        if (r.isEmpty()) { adaptador = archivo; return null }
+        return r
+    }
+
+    fun quitarAdaptador() {
+        if (cerrado || adaptador == null) return
+        Llama.nativeQuitarLora(handle)
+        adaptador = null
     }
 
     fun cerrar() {
         if (cerrado) return
         cerrado = true
-        Llama.INSTANCE.nativeCerrar(handle)
+        Llama.nativeCerrar(handle)
     }
 
     companion object INSTANCE {
 
         @JvmOverloads
-        fun abrir(archivo: File, plan: PlanDeMemoria, gguf: InfoGguf?, hilos: Int = hilosRecomendados()): MotorRama? {
-            if (!Llama.INSTANCE.disponible || !archivo.exists()) return null
-            val h = Llama.INSTANCE.nativeAbrir(archivo.absolutePath, plan.contexto, hilos)
+        fun abrir(archivo: File, plan: PlanDeMemoria, gguf: InfoGguf?, config: ConfigMotor = ConfigMotor.como41()): MotorRama? {
+            if (!Llama.disponible || !archivo.exists()) return null
+            val h = Llama.nativeAbrirConfig(archivo.absolutePath, plan.contexto, config.hilos, config.hilosBatch,
+                config.nBatch, config.nUbatch, config.kv, config.flashAttn, config.mlock)
             if (h == 0L) return null
-            return MotorRama(h, archivo, plan, gguf)
+            return MotorRama(h, archivo, plan, gguf, config)
         }
 
         @JvmOverloads

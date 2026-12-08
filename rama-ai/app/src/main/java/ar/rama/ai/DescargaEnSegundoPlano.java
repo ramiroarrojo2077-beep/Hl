@@ -36,10 +36,57 @@ public final class DescargaEnSegundoPlano {
         Object systemService = contexto.getSystemService("download");
         this.gestor = systemService instanceof DownloadManager ? (DownloadManager) systemService : null;
         this.preferencias = contexto.getSharedPreferences("descargas", 0);
+        migrarDeDownloadManager();
+    }
+
+    /**
+     * Descargas que la 4.1 había dejado en el DownloadManager del sistema: se quitan
+     * de ahí y, si estaban a medias, lo ya bajado pasa a ".part" y se reanuda con el
+     * gestor nuevo (así nunca se toma un archivo incompleto por terminado).
+     */
+    final void migrarDeDownloadManager() {
+        if (this.gestor == null || this.preferencias.getAll().isEmpty()) {
+            return;
+        }
+        for (Edicion edicion : Catalogo.INSTANCE.getEDICIONES()) {
+            long id = this.preferencias.getLong(edicion.getId(), -1L);
+            if (id < 0) {
+                continue;
+            }
+            int estado = -1;
+            try {
+                Cursor c = this.gestor.query(new DownloadManager.Query().setFilterById(id));
+                if (c != null) {
+                    if (c.moveToFirst()) {
+                        estado = c.getInt(c.getColumnIndexOrThrow("status"));
+                    }
+                    c.close();
+                }
+            } catch (Exception unused) {
+            }
+            this.preferencias.edit().remove(edicion.getId()).apply();
+            if (estado == 8) {
+                continue;  // terminada: el archivo queda como está
+            }
+            File archivo = archivoDe(edicion);
+            File parte = new File(archivo.getPath() + ".part");
+            try {
+                this.gestor.remove(id);
+            } catch (Exception unused2) {
+            }
+            if (estado == 1 || estado == 2 || estado == 4) {
+                if (archivo.exists()) {
+                    archivo.renameTo(parte);
+                }
+                ar.rama.ai.descargas.GestorDescargas.encolar(this.contexto, efectiva(edicion, 0), null);
+            } else {
+                archivo.delete();
+            }
+        }
     }
 
     public final File getCarpeta() {
-        return this.contexto.getExternalFilesDir(CARPETA);
+        return ar.rama.ai.descargas.GestorDescargas.carpeta(this.contexto);
     }
 
     public final Variante variante(Edicion edicion, int ramGb) {
@@ -86,91 +133,46 @@ public final class DescargaEnSegundoPlano {
         return new File(carpeta, edicion.getArchivoLocal());
     }
 
-    final long idDe(Edicion edicion) {
-        return this.preferencias.getLong(edicion.getId(), -1L);
-    }
-
+    /*
+     * Desde la 4.2 las descargas las hace GestorDescargas (reanudables, verificadas con
+     * SHA-256, con cola, pausa y opción sólo Wi-Fi). Esta clase queda como fachada para
+     * la pantalla Modelo, con la misma API que tenía sobre el DownloadManager.
+     */
     public final boolean encolar(Edicion edicion, String url) {
-        Intrinsics.checkNotNullParameter(edicion, "edicion");
-        Intrinsics.checkNotNullParameter(url, "url");
-        DownloadManager downloadManager = this.gestor;
-        if (downloadManager == null) {
-            return false;
-        }
-        cancelar(edicion);
-        archivoDe(edicion).delete();
         try {
-            this.preferencias.edit().putLong(edicion.getId(), downloadManager.enqueue(new DownloadManager.Request(Uri.parse(url)).setTitle("Rama AI · " + edicion.getNombre()).setDescription("Descargando el modelo Rama (" + edicion.getParametros() + ')').setNotificationVisibility(1).setDestinationInExternalFilesDir(this.contexto, CARPETA, edicion.getArchivoLocal()).setAllowedOverMetered(true).setAllowedOverRoaming(true).addRequestHeader("User-Agent", "RamaAI/4.1"))).apply();
-            return true;
+            return ar.rama.ai.descargas.GestorDescargas.encolar(this.contexto, edicion, url);
         } catch (Exception unused) {
             return false;
         }
     }
 
     public final void cancelar(Edicion edicion) {
-        Intrinsics.checkNotNullParameter(edicion, "edicion");
-        long jIdDe = idDe(edicion);
-        if (jIdDe >= 0) {
-            try {
-                DownloadManager downloadManager = this.gestor;
-                if (downloadManager != null) {
-                    downloadManager.remove(jIdDe);
-                }
-            } catch (Exception unused) {
-            }
-            this.preferencias.edit().remove(edicion.getId()).apply();
-        }
+        ar.rama.ai.descargas.GestorDescargas.cancelar(this.contexto, edicion.getId());
     }
 
     public final EstadoDescarga estado(Edicion edicion) {
-        Cursor cursorQuery;
-        EstadoDescarga enCurso;
-        Intrinsics.checkNotNullParameter(edicion, "edicion");
-        File fileArchivoDe = archivoDe(edicion);
-        long jIdDe = idDe(edicion);
-        if (jIdDe < 0) {
-            return (!fileArchivoDe.exists() || fileArchivoDe.length() <= 0) ? EstadoDescarga.Ninguna.INSTANCE : new EstadoDescarga.Terminada(fileArchivoDe);
-        }
-        DownloadManager downloadManager = this.gestor;
-        if (downloadManager == null) {
-            return EstadoDescarga.Ninguna.INSTANCE;
-        }
-        try {
-            cursorQuery = downloadManager.query(new DownloadManager.Query().setFilterById(jIdDe));
-        } catch (Exception unused) {
-            cursorQuery = null;
-        }
-        if (cursorQuery == null) {
-            return EstadoDescarga.Ninguna.INSTANCE;
-        }
-        Cursor cursor = cursorQuery;
-        try {
-            Cursor cursor2 = cursor;
-            if (!cursor2.moveToFirst()) {
-                this.preferencias.edit().remove(edicion.getId()).apply();
-                EstadoDescarga terminada = fileArchivoDe.exists() ? new EstadoDescarga.Terminada(fileArchivoDe) : EstadoDescarga.Ninguna.INSTANCE;
-                CloseableKt.closeFinally(cursor, null);
-                return terminada;
+        File archivo = archivoDe(edicion);
+        ar.rama.ai.descargas.Descarga d = ar.rama.ai.descargas.GestorDescargas.obtener(this.contexto, edicion.getId());
+        if (d != null) {
+            switch (d.getEstado()) {
+                case EN_COLA:
+                case DESCARGANDO:
+                case VERIFICANDO:
+                    return new EstadoDescarga.EnCurso(d.getBajados(), d.getTotal(), false);
+                case PAUSADA:
+                case ESPERANDO_RED:
+                case ESPERANDO_WIFI:
+                    return new EstadoDescarga.EnCurso(d.getBajados(), d.getTotal(), true);
+                case ERROR:
+                    if (!archivo.exists()) {
+                        return new EstadoDescarga.Fallo(d.getError() != null ? d.getError() : "error desconocido");
+                    }
+                    break;
+                default:
+                    break;
             }
-            int i = cursor2.getInt(cursor2.getColumnIndexOrThrow("status"));
-            long j = cursor2.getLong(cursor2.getColumnIndexOrThrow("bytes_so_far"));
-            long j2 = cursor2.getLong(cursor2.getColumnIndexOrThrow("total_size"));
-            int i2 = cursor2.getInt(cursor2.getColumnIndexOrThrow("reason"));
-            if (i == 4) {
-                enCurso = new EstadoDescarga.EnCurso(j, j2, true);
-            } else if (i == 8) {
-                this.preferencias.edit().remove(edicion.getId()).apply();
-                enCurso = new EstadoDescarga.Terminada(fileArchivoDe);
-            } else if (i == 16) {
-                this.preferencias.edit().remove(edicion.getId()).apply();
-                enCurso = new EstadoDescarga.Fallo(INSTANCE.explicar(i2));
-            } else {
-                enCurso = new EstadoDescarga.EnCurso(j, j2, false);
-            }
-            CloseableKt.closeFinally(cursor, null);
-            return enCurso;
-        } finally {
         }
+        return (!archivo.exists() || archivo.length() <= 0) ? EstadoDescarga.Ninguna.INSTANCE : new EstadoDescarga.Terminada(archivo);
     }
 
     public final List<File> huerfanos() {

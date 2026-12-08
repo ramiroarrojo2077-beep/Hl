@@ -15,6 +15,14 @@ class Asistente @JvmOverloads constructor(
 ) {
     @Volatile private var cancelado = false
     @Volatile var motor: ModeloDeLenguaje? = null
+    /** Estrategia de historial que preserva el prefijo en la caché KV (ver armarPrompt). */
+    @Volatile var ventanaEstable: Boolean = true
+    /** Preajuste de velocidad/profundidad (EQUILIBRADA = comportamiento de la 4.1). */
+    @Volatile var perfil: PerfilRespuesta = PerfilRespuesta.EQUILIBRADA
+    /** Caché en disco del prefijo de sistema (null = precalentar evaluándolo, como la 4.1). */
+    @Volatile var cachePrefijo: CachePrefijo? = null
+    /** Contexto extra que aporta RAMA LEARNING (recuerdos verificados relevantes). */
+    @Volatile var memoriaExtra: ((String) -> String?)? = null
 
     fun cancelar() {
         cancelado = true
@@ -25,9 +33,11 @@ class Asistente @JvmOverloads constructor(
     fun precalentar(estilo: Estilo) {
         val m = motor ?: return
         if (!m.esChatML) return
+        val prefijo = "<|im_start|>system\n" + Identidad.INSTANCE.sistema(estilo, Identidad.INSTANCE.fechaDeHoy(java.util.Calendar.getInstance())) + "<|im_end|>\n"
         try {
-            m.generar("<|im_start|>system\n" + Identidad.INSTANCE.sistema(estilo, Identidad.INSTANCE.fechaDeHoy(java.util.Calendar.getInstance())) + "<|im_end|>\n",
-                1, 0.7f, 0.8f, 20) { false }
+            val cache = cachePrefijo
+            if (cache != null && m is MotorRama && cache.preparar(m, prefijo)) return
+            m.generar(prefijo, 1, 0.7f, 0.8f, 20) { false }
         } catch (t: Throwable) {
         }
     }
@@ -107,7 +117,7 @@ class Asistente @JvmOverloads constructor(
             if (resultados.isEmpty()) paso(TipoPaso.AVISO, "Sin resultados", "la web no respondió (¿hay conexión?)")
             else paso(TipoPaso.WEB, "Resultados", resultados.joinToString("\n") { "· " + it.titulo + "  (" + Html.INSTANCE.dominio(it.url) + ")" })
 
-            if (motor != null && nivel.paginasALeer > 0 && web.isNotEmpty() && sigue()) {
+            if (motor != null && perfil.leerPaginas && nivel.paginasALeer > 0 && web.isNotEmpty() && sigue()) {
                 val aLeer = web.filter { !it.url.contains("wikipedia.org") }.take(nivel.paginasALeer)
                 if (aLeer.isNotEmpty()) {
                     paso(TipoPaso.LECTURA, "Leyendo páginas", aLeer.joinToString("\n") { "· " + Html.INSTANCE.dominio(it.url) })
@@ -148,13 +158,19 @@ class Asistente @JvmOverloads constructor(
             return RespuestaRama(texto, "", fuentes, respaldo, pasos, 0L, 0, !sigue(), false)
         }
 
-        var maxRespuesta = ((ajustes.estilo.maxTokens * nivel.factorRespuesta).toInt()).coerceAtMost(m.contexto / 3)
+        val perfil = this.perfil
+        var maxRespuesta = ((ajustes.estilo.maxTokens * nivel.factorRespuesta * perfil.factorLargo).toInt())
+            .coerceAtMost(perfil.maxTokens).coerceAtLeast(64).coerceAtMost(m.contexto / 3)
         if (m.enAhorro) maxRespuesta = minOf(maxRespuesta, MAX_RESPUESTA_AHORRO)
         val sistema = Identidad.INSTANCE.sistema(ajustes.estilo, Identidad.INSTANCE.fechaDeHoy(java.util.Calendar.getInstance()))
-        val contexto = armarContexto(dato, local, if (usaAdjunto) adjunto else null, fuentes, paginas)
-        val pedido = (if (m.esChatML && nivel.piensa) Identidad.INSTANCE.pedidoDelNivel(nivel) else null) ?: ""
+        val recuerdos = try { memoriaExtra?.invoke(pregunta) } catch (e: Exception) { null }
+        if (!recuerdos.isNullOrEmpty()) paso(TipoPaso.BASE, "RAMA LEARNING", "uso recuerdos verificados que guardaste")
+        val contexto = listOfNotNull(recuerdos?.takeIf { it.isNotEmpty() },
+            armarContexto(dato, local, if (usaAdjunto) adjunto else null, fuentes, paginas).takeIf { it.isNotEmpty() }).joinToString("\n\n")
+        val pedido = (if (m.piensaConThink && nivel.piensa) Identidad.INSTANCE.pedidoDelNivel(nivel) else null) ?: ""
         val sinFuentes = contexto.isEmpty() && esFactual(plano)
-        var armado = ajustarAlContexto(m, sistema, historial, contexto, pregunta, pedido, sinFuentes, maxRespuesta, nivel)
+        var armado = armarPrompt(m, sistema, historial, contexto, pregunta, pedido, sinFuentes, maxRespuesta,
+            if (m.piensaConThink) nivel.presupuesto else 0, ventanaEstable, perfil.maxHistorial)
         if (m.enAhorro && armado.presupuesto > PRESUPUESTO_AHORRO) {
             armado = Armado(armado.prompt, PRESUPUESTO_AHORRO)
             paso(TipoPaso.PRESUPUESTO, "Ahorro de RAM",
@@ -193,10 +209,10 @@ class Asistente @JvmOverloads constructor(
     ): Escrito {
         val piensa = presupuesto > 0
         val creativo = ajustes.estilo.id == Estilos.INSTANCE.getCREATIVO().id
-        val temperatura = if (piensa) (if (creativo) 0.8f else 0.6f) else ajustes.estilo.temperatura
+        val temperatura = if (piensa) (if (creativo) 0.8f else 0.6f) else (perfil.temperatura ?: ajustes.estilo.temperatura)
         val topP = if (piensa) 0.95f else ajustes.estilo.topP
         val topK = if (piensa) 20 else ajustes.estilo.topK
-        val apertura = if (!m.esChatML) "" else if (piensa) "<think>\n" else "<think>\n\n</think>\n\n"
+        val apertura = if (!m.piensaConThink) "" else if (piensa) "<think>\n" else "<think>\n\n</think>\n\n"
         val prompt = promptBase + apertura
         val sep = SeparadorPensamiento(piensa)
         val crudo = StringBuilder()
@@ -280,49 +296,8 @@ class Asistente @JvmOverloads constructor(
     fun ajustarAlContexto(
         m: ModeloDeLenguaje, sistema: String, historialCompleto: List<Mensaje>, contextoCompleto: String,
         pregunta: String, pedido: String, sinFuentes: Boolean, maxRespuesta: Int, nivel: NivelPensar
-    ): Armado {
-        val disponible = m.contexto - maxRespuesta - 48
-        val presupuesto = if (m.esChatML) nivel.presupuesto else 0
-        val reserva = if (presupuesto > 0) minOf(presupuesto, 200) else 0
-        var hist: List<Mensaje> = historialCompleto.takeLast(MAX_HISTORIAL).map { Mensaje(it.rol, recortar(it.contenido, 1500)) }
-        hist = hist.dropWhile { it.rol != "user" }
-        var ctx = contextoCompleto
-
-        fun ultimo(): String {
-            val sb = StringBuilder()
-            if (ctx.isNotEmpty()) sb.append(ctx).append("\n\n---\n")
-            else if (sinFuentes) sb.append("(Para esta pregunta no hay fuentes ni datos verificados: respondé sólo lo que sepas con seguridad y, si dudás de una fecha, cifra o nombre, decilo.)\n\n")
-            if (pedido.isNotEmpty()) sb.append(pedido).append('\n')
-            sb.append(if (ctx.isEmpty() && pedido.isEmpty()) "" else "Pregunta: ")
-            sb.append(pregunta)
-            return sb.toString()
-        }
-        fun armar(): String {
-            val lista = ArrayList<Mensaje>()
-            lista.add(Mensaje("system", sistema))
-            lista.addAll(hist)
-            lista.add(Mensaje("user", ultimo()))
-            if (m.esChatML) return chatML(lista)
-            return m.formatearNativo(lista).ifEmpty { chatML(lista) }
-        }
-
-        var prompt = armar()
-        while (tokens(prompt) + reserva > disponible && hist.isNotEmpty()) {
-            hist = hist.drop(2).dropWhile { it.rol != "user" }
-            prompt = armar()
-        }
-        if (tokens(prompt) + reserva > disponible && ctx.isNotEmpty()) {
-            val sobra = ((tokens(prompt) + reserva - disponible) * CARACTERES_POR_TOKEN).toInt() + 200
-            ctx = ctx.take(maxOf(400, ctx.length - sobra)) + "\n[…]"
-            prompt = armar()
-        }
-        var pres = 0
-        if (presupuesto != 0) {
-            val p = minOf(presupuesto, disponible - tokens(prompt))
-            if (p >= 96) pres = p
-        }
-        return Armado(prompt, pres)
-    }
+    ): Armado = armarPrompt(m, sistema, historialCompleto, contextoCompleto, pregunta, pedido, sinFuentes, maxRespuesta,
+        if (m.piensaConThink) nivel.presupuesto else 0, ventanaEstable)
 
     fun motivoParaBuscar(plano: String, ajustes: AjustesRama, hayDato: Boolean, hayLocal: Boolean, usaAdjunto: Boolean): String? {
         if (!ajustes.buscarWeb) return null
@@ -375,6 +350,9 @@ class Asistente @JvmOverloads constructor(
         const val CARACTERES_POR_TOKEN = 3.2
         const val ESPERA_RED = 9L
         const val MAX_HISTORIAL = 8
+        const val MIN_HISTORIAL = 4
+        const val BLOQUE_HISTORIAL = 8
+        const val PENSAMIENTO_VACIO = "<think>\n\n</think>\n\n"
         const val MAX_RESPUESTA_AHORRO = 450
         const val PRESUPUESTO_AHORRO = 256
 
@@ -388,6 +366,78 @@ class Asistente @JvmOverloads constructor(
         @JvmField val NOTICIAS = Regex("\\b(noticia|noticias|novedades|ultimo momento|que paso|que esta pasando|actualidad)\\b")
         @JvmField val PREGUNTA_POR_ADJUNTO = Regex("\\b(archivo|foto|imagen|pdf|video|adjunt\\w*|documento)\\b")
         @JvmField val MULETILLAS = Regex("(?i)^\\s*(rama[,\\s]+)?((por favor|porfa)\\s+)?(busca(me)?|buscar|googlea(me)?|investiga|fijate|decime|contame|me (podes|podrias) decir|quiero saber|sabes|necesito saber)\\b( (en|por) (internet|la web|google))?( (si|que|sobre|acerca de))?")
+
+        /**
+         * Arma el prompt final respetando el contexto del modelo.
+         *
+         * [ventanaEstable] = false reproduce la 4.1: siempre los últimos 8 mensajes, así
+         * que a partir del 5.º turno la ventana se corre de a un turno y el prefijo
+         * cambia en cada mensaje (la caché KV no sirve y se reevalúa todo el historial).
+         * true: la ventana arranca en un múltiplo de [BLOQUE_HISTORIAL] mensajes y sólo
+         * salta cada 4 turnos; entre saltos el prefijo (sistema + historial) es idéntico
+         * y el motor reusa la caché KV, evaluando sólo la última respuesta y la pregunta.
+         */
+        @JvmStatic
+        fun armarPrompt(
+            m: ModeloDeLenguaje, sistema: String, historialCompleto: List<Mensaje>, contextoCompleto: String,
+            pregunta: String, pedido: String, sinFuentes: Boolean, maxRespuesta: Int, presupuestoNivel: Int,
+            ventanaEstable: Boolean, maxHistorial: Int = MAX_HISTORIAL
+        ): Armado {
+            val disponible = m.contexto - maxRespuesta - 48
+            val presupuesto = presupuestoNivel
+            val reserva = if (presupuesto > 0) minOf(presupuesto, 200) else 0
+            val ventana = if (ventanaEstable) {
+                val n = historialCompleto.size
+                // Con maxHistorial = 8 es exactamente ((n - 4) / 8) * 8: la ventana salta en bloques.
+                val bloque = maxHistorial.coerceAtLeast(2)
+                val inicio = if (n <= bloque) 0 else ((n - bloque / 2) / bloque) * bloque
+                historialCompleto.subList(minOf(inicio, n), n)
+            } else historialCompleto.takeLast(maxHistorial)
+            var hist: List<Mensaje> = ventana.map { Mensaje(it.rol, recortar(it.contenido, 1500)) }
+            hist = hist.dropWhile { it.rol != "user" }
+            var ctx = contextoCompleto
+
+            fun ultimo(): String {
+                val sb = StringBuilder()
+                if (ctx.isNotEmpty()) sb.append(ctx).append("\n\n---\n")
+                else if (sinFuentes) sb.append("(Para esta pregunta no hay fuentes ni datos verificados: respondé sólo lo que sepas con seguridad y, si dudás de una fecha, cifra o nombre, decilo.)\n\n")
+                if (pedido.isNotEmpty()) sb.append(pedido).append('\n')
+                sb.append(if (ctx.isEmpty() && pedido.isEmpty()) "" else "Pregunta: ")
+                sb.append(pregunta)
+                return sb.toString()
+            }
+            fun armar(): String {
+                val lista = ArrayList<Mensaje>()
+                lista.add(Mensaje("system", sistema))
+                if (ventanaEstable && m.piensaConThink) {
+                    // Las respuestas previas se generaron después de "<think>\n\n</think>\n\n":
+                    // renderizarlas igual mantiene idénticos los tokens que ya están en la caché KV.
+                    hist.forEach { lista.add(if (it.rol == "assistant") Mensaje(it.rol, PENSAMIENTO_VACIO + it.contenido) else it) }
+                } else {
+                    lista.addAll(hist)
+                }
+                lista.add(Mensaje("user", ultimo()))
+                if (m.esChatML) return chatML(lista)
+                return m.formatearNativo(lista).ifEmpty { chatML(lista) }
+            }
+
+            var prompt = armar()
+            while (tokens(prompt) + reserva > disponible && hist.isNotEmpty()) {
+                hist = hist.drop(2).dropWhile { it.rol != "user" }
+                prompt = armar()
+            }
+            if (tokens(prompt) + reserva > disponible && ctx.isNotEmpty()) {
+                val sobra = ((tokens(prompt) + reserva - disponible) * CARACTERES_POR_TOKEN).toInt() + 200
+                ctx = ctx.take(maxOf(400, ctx.length - sobra)) + "\n[…]"
+                prompt = armar()
+            }
+            var pres = 0
+            if (presupuesto != 0) {
+                val p = minOf(presupuesto, disponible - tokens(prompt))
+                if (p >= 96) pres = p
+            }
+            return Armado(prompt, pres)
+        }
 
         fun tokens(texto: String): Int = (texto.length / CARACTERES_POR_TOKEN).toInt() + 8
 

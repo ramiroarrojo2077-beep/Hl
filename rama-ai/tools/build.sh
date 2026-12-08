@@ -7,8 +7,11 @@
 #   KOTLIN_HOME    carpeta de kotlinc (obligatoria, p. ej. kotlinc 2.1.x)
 #   RAMA_KEYSTORE  keystore para firmar (si no existe se genera uno propio)
 #   RAMA_KS_PASS   contraseña del keystore (def. "rama-ai")
-#   NATIVO         ruta de librama_llama.so a empaquetar (def. build/nativo/arm64-v8a/librama_llama.so
-#                  si existe, si no app/src/main/jniLibs/arm64-v8a/librama_llama.so)
+#   NATIVO_DIR     carpeta con las .so de arm64-v8a a empaquetar: librama_llama.so,
+#                  libllama.so, libggml*.so y las variantes libggml-cpu-android_*.so
+#                  (def. build/nativo/arm64-v8a; ver tools/nativo.sh)
+#   NATIVO_X86_DIR opcional: .so de x86_64 (emulador, Chromebooks). Vacío = sólo arm64
+#   SUFIJO         opcional: se agrega al nombre del APK (p. ej. "-con-x86_64")
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
@@ -52,16 +55,20 @@ echo "== dex"
 "$BT/d8" --release --min-api 26 --lib "$AJ" --output "$B/dex" "$B/clases.jar" "$KS_STDLIB"
 
 echo "== empaquetado"
-SO="${NATIVO:-}"
-if [ -z "$SO" ]; then
-  if [ -f "$B/nativo/arm64-v8a/librama_llama.so" ]; then SO="$B/nativo/arm64-v8a/librama_llama.so"
-  else SO="$M/jniLibs/arm64-v8a/librama_llama.so"; fi
-fi
-[ -f "$SO" ] || { echo "falta librama_llama.so ($SO)"; exit 1; }
+ND="${NATIVO_DIR:-$B/nativo/arm64-v8a}"
+for f in librama_llama.so libllama.so libggml.so libggml-base.so; do
+  [ -f "$ND/$f" ] || { echo "falta $ND/$f (corré tools/nativo.sh)"; exit 1; }
+done
+ls "$ND"/libggml-cpu-android_*.so >/dev/null 2>&1 || { echo "faltan las variantes libggml-cpu-android_*.so en $ND"; exit 1; }
 cp "$B/apk/base.apk" "$B/apk/sin-firmar.apk"
 (cd "$B/dex" && zip -q -X "$B/apk/sin-firmar.apk" classes*.dex)
-mkdir -p "$B/apk/lib/arm64-v8a"; cp "$SO" "$B/apk/lib/arm64-v8a/librama_llama.so"
-(cd "$B/apk" && zip -q -X -0 sin-firmar.apk lib/arm64-v8a/librama_llama.so)
+rm -rf "$B/apk/lib"; mkdir -p "$B/apk/lib/arm64-v8a"; cp "$ND"/*.so "$B/apk/lib/arm64-v8a/"
+(cd "$B/apk" && zip -q -X -0 sin-firmar.apk lib/arm64-v8a/*.so)
+if [ -n "${NATIVO_X86_DIR:-}" ]; then
+  [ -f "$NATIVO_X86_DIR/librama_llama.so" ] || { echo "falta $NATIVO_X86_DIR/librama_llama.so"; exit 1; }
+  mkdir -p "$B/apk/lib/x86_64"; cp "$NATIVO_X86_DIR"/*.so "$B/apk/lib/x86_64/"
+  (cd "$B/apk" && zip -q -X -0 sin-firmar.apk lib/x86_64/*.so)
+fi
 "$BT/zipalign" -P 16 -f 4 "$B/apk/sin-firmar.apk" "$B/apk/alineado.apk"
 
 if [ ! -f "$KEYSTORE" ]; then
@@ -69,7 +76,7 @@ if [ ! -f "$KEYSTORE" ]; then
   keytool -genkeypair -keystore "$KEYSTORE" -storepass "$PASS" -keypass "$PASS" -alias rama \
     -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=RAMA AI" >/dev/null 2>&1
 fi
-SALIDA="$B/RamaAI-$VN.apk"
+SALIDA="$B/RamaAI-$VN${SUFIJO:-}.apk"
 "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass "pass:$PASS" --ks-key-alias rama \
   --out "$SALIDA" "$B/apk/alineado.apk"
 "$BT/apksigner" verify "$SALIDA"

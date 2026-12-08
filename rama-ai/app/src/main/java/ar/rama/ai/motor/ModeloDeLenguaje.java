@@ -15,6 +15,11 @@ public interface ModeloDeLenguaje {
 
     boolean getEsChatML();
 
+    /** Usa bloques <think> (Qwen3). Los modelos ChatML sin razonamiento (p. ej. Qwen2.5-Coder) no. */
+    default boolean getPiensaConThink() {
+        return getEsChatML();
+    }
+
     String getInfo();
 
     String getNombre();

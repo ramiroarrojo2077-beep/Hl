@@ -88,6 +88,19 @@ class Conversaciones(@JvmField val carpeta: File) {
         guardar(id, mensajes, null) != null
     }
 
+    /**
+     * Si el último mensaje del chat es [pregunta] sin respuesta (respuesta cancelada
+     * antes de escribir nada), lo quita para no dejar una pregunta huérfana.
+     */
+    fun quitarPreguntaSinRespuesta(id: String, pregunta: String): Boolean = synchronized(CANDADO) {
+        val mensajes = cargar(id)
+        val ultimo = mensajes.lastOrNull() ?: return false
+        if (ultimo.rol != "user" || ultimo.contenido != pregunta) return false
+        val resto = mensajes.dropLast(1)
+        if (resto.isEmpty()) archivoDe(id).delete() else guardar(id, resto, null)
+        true
+    }
+
     fun archivoDe(id: String): File = File(carpeta, id + EXTENSION)
 
     fun leerResumen(archivo: File): ResumenConversacion? = try {

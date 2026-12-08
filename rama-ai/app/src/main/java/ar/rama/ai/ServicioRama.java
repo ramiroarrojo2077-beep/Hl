@@ -35,6 +35,8 @@ public final class ServicioRama extends Service {
         String stringExtra2;
         PowerManager.WakeLock wakeLock = null;
         if (Intrinsics.areEqual(intencion != null ? intencion.getAction() : null, ACCION_DETENER)) {
+            // Detener desde la notificación funciona aunque la pantalla no exista.
+            ar.rama.ai.nucleo.Respuestas.cancelarTodas();
             Function0<Unit> function0 = alDetener;
             if (function0 != null) {
                 function0.invoke();
@@ -130,6 +132,13 @@ public final class ServicioRama extends Service {
                 contexto.startForegroundService(new Intent(contexto, (Class<?>) ServicioRama.class).putExtra(ServicioRama.EXTRA_PREGUNTA, pregunta).putExtra(ServicioRama.EXTRA_ETAPA, "Pensando…"));
             } catch (Exception unused) {
                 ServicioRama.enMarcha = false;
+            }
+        }
+
+        /** Actualiza la etapa en la notificación del servicio (también con la app abierta). */
+        public final void etapa(Context contexto, String pregunta, String etapa) {
+            if (ServicioRama.enMarcha) {
+                Avisos.INSTANCE.actualizar(contexto, pregunta, etapa);
             }
         }
 

@@ -1,5 +1,10 @@
 package ar.rama.ai;
 
+import ar.rama.ai.nucleo.Respuestas;
+import ar.rama.ai.motor.PasoRama;
+
+import ar.rama.ai.nucleo.Nucleo;
+
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.ClipData;
@@ -89,17 +94,16 @@ public final class MainActivity extends Activity {
     static final long MODELO_GRANDE = 3500000000L;
     static final int PEDIDO_ARCHIVO = 1001;
     static final int PEDIDO_AVISOS = 1003;
+    static final int PEDIDO_ADAPTADOR = 1004;
     static final int PEDIDO_MODELO = 1002;
     static final int TRIM_BAJO = 10;
     static final int TRIM_CRITICO = 15;
     static final int TRIM_FONDO = 40;
     static final int TRIM_MODERADO = 60;
-    Asistente asistente;
     View avisoModelo;
     View bienvenida;
     ImageView botonEnviar;
     ImageView botonWeb;
-    boolean cargandoModelo;
     TextView chipModelo;
     Conversaciones conversaciones;
     DescargaEnSegundoPlano descargas;
@@ -109,10 +113,9 @@ public final class MainActivity extends Activity {
     boolean generando;
     HojaInferior hoja;
     LinearLayout lista;
-    boolean modeloEnPausa;
-    MotorRama motor;
     PantallaChats pantallaChats;
     PantallaModelo pantallaModelo;
+    CentroRama centro;
     boolean precalentarAlTerminar;
     View puntoEstado;
     FrameLayout raiz;
@@ -123,6 +126,8 @@ public final class MainActivity extends Activity {
     TextView tostada;
     long ultimaEtapa;
     Adjunto ultimoAdjunto;
+    /** Respuesta en segundo plano que esta pantalla está mostrando (null = ninguna). */
+    Respuestas.EnCurso tareaVisible;
     NivelPensar nivel = NivelPensar.Companion.getPREDETERMINADO();
     Estilo estilo = Estilos.INSTANCE.getPREDETERMINADO();
     boolean buscarWeb = true;
@@ -130,19 +135,11 @@ public final class MainActivity extends Activity {
     boolean ahorroRam = true;
     String chatActual = "";
     final ArrayList<Mensaje> historial = new ArrayList<>();
-    final ExecutorService trabajador = Executors.newSingleThreadExecutor(new MainActivity$$ExternalSyntheticLambda67());
     final Handler principal = new Handler(Looper.getMainLooper());
     final Runnable ocultarTostada = new MainActivity$$ExternalSyntheticLambda68(this);
     final Runnable soltarPorInactividad = new MainActivity$$ExternalSyntheticLambda69(this);
     String preguntaEnCurso = "";
     String etapaEnCurso = "";
-
-    /* JADX INFO: Access modifiers changed from: private */
-    public static final Thread trabajador$lambda$1(Runnable runnable) {
-        Thread thread = new Thread(runnable, "rama-motor");
-        thread.setDaemon(true);
-        return thread;
-    }
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void ocultarTostada$lambda$2(MainActivity mainActivity) {
@@ -163,6 +160,8 @@ public final class MainActivity extends Activity {
         DescargaEnSegundoPlano descargaEnSegundoPlano;
         FrameLayout frameLayout3;
         super.onCreate(estadoGuardado);
+        Nucleo.iniciar(this);
+        Nucleo.pantallas++;
         instalarReporteDeErrores();
         MainActivity mainActivity = this;
         Fuentes.INSTANCE.cargar(mainActivity);
@@ -175,7 +174,7 @@ public final class MainActivity extends Activity {
         this.buscarWeb = sharedPreferencesPreferencias.getBoolean("web", true);
         this.mostrarRazonamiento = sharedPreferencesPreferencias.getBoolean("razonamiento", true);
         this.ahorroRam = sharedPreferencesPreferencias.getBoolean("ahorro-ram", true);
-        this.conversaciones = new Conversaciones(new File(getFilesDir(), "chats"));
+        this.conversaciones = Nucleo.conversaciones();
         this.descargas = new DescargaEnSegundoPlano(mainActivity);
         String string = sharedPreferencesPreferencias.getString("chat", null);
         if (string == null) {
@@ -231,6 +230,7 @@ public final class MainActivity extends Activity {
             descargaEnSegundoPlano = descargaEnSegundoPlano2;
         }
         this.pantallaModelo = new PantallaModelo(mainActivity2, frameLayout2, descargaEnSegundoPlano, new MainActivity$$ExternalSyntheticLambda48(this), new MainActivity$$ExternalSyntheticLambda49(this), new MainActivity$$ExternalSyntheticLambda50(this), new MainActivity$$ExternalSyntheticLambda51(this), new MainActivity$$ExternalSyntheticLambda52(this), new MainActivity$$ExternalSyntheticLambda53(this), new MainActivity$$ExternalSyntheticLambda40(this), new MainActivity$$ExternalSyntheticLambda41(this), new MainActivity$$ExternalSyntheticLambda42(this), new MainActivity$$ExternalSyntheticLambda43(this));
+        this.centro = new CentroRama(this, frameLayout2);
         FrameLayout frameLayout8 = this.raiz;
         if (frameLayout8 == null) {
             Intrinsics.throwUninitializedPropertyAccessException("raiz");
@@ -241,6 +241,9 @@ public final class MainActivity extends Activity {
         setContentView(frameLayout3);
         ServicioRama.INSTANCE.setAlDetener(new MainActivity$$ExternalSyntheticLambda44(this));
         Avisos.INSTANCE.crearCanales(mainActivity);
+        // Descargas que quedaron a medias (corte de red, Android cerró la app…).
+        ar.rama.ai.descargas.GestorDescargas.reanudarPendientes(mainActivity);
+        ar.rama.ai.nucleo.TrabajoMantenimiento.programar(mainActivity);
         cargarCerebro();
     }
 
@@ -265,7 +268,7 @@ public final class MainActivity extends Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final File onCreate$lambda$8(MainActivity mainActivity) {
-        MotorRama motorRama = mainActivity.motor;
+        MotorRama motorRama = Nucleo.motor;
         if (motorRama != null) {
             return motorRama.getArchivo();
         }
@@ -274,7 +277,7 @@ public final class MainActivity extends Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final PlanDeMemoria onCreate$lambda$9(MainActivity mainActivity) {
-        MotorRama motorRama = mainActivity.motor;
+        MotorRama motorRama = Nucleo.motor;
         if (motorRama != null) {
             return motorRama.getPlan();
         }
@@ -298,7 +301,7 @@ public final class MainActivity extends Activity {
     public static final Unit onCreate$lambda$14(MainActivity mainActivity, File archivo) {
         File archivo2;
         Intrinsics.checkNotNullParameter(archivo, "archivo");
-        MotorRama motorRama = mainActivity.motor;
+        MotorRama motorRama = Nucleo.motor;
         if (Intrinsics.areEqual((motorRama == null || (archivo2 = motorRama.getArchivo()) == null) ? null : archivo2.getAbsolutePath(), archivo.getAbsolutePath())) {
             mainActivity.quitarModelo(true);
         }
@@ -355,23 +358,23 @@ public final class MainActivity extends Activity {
             pantallaModelo = null;
         }
         pantallaModelo.cerrar();
-        ServicioRama.INSTANCE.setAlDetener(null);
-        ServicioRama.INSTANCE.terminar(this);
-        this.detener = true;
-        Asistente asistente = this.asistente;
-        if (asistente != null) {
-            asistente.cancelar();
+        if (this.centro != null) {
+            this.centro.cerrar();
         }
-        MotorRama motorRama = this.motor;
-        this.motor = null;
-        this.trabajador.execute(new MainActivity$$ExternalSyntheticLambda85(this, motorRama));
-        this.trabajador.shutdown();
+        ServicioRama.INSTANCE.setAlDetener(null);
+        // La respuesta en curso NO se cancela: sigue en segundo plano y se guarda sola.
+        desengancharVista();
+        Nucleo.pantallas--;
+        if (Nucleo.pantallas <= 0) {
+            Nucleo.chatVisible = null;
+            Nucleo.soltarModelo();
+        }
         super.onDestroy();
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void onDestroy$lambda$20(MainActivity mainActivity, MotorRama motorRama) {
-        Asistente asistente = mainActivity.asistente;
+        Asistente asistente = Nucleo.asistente;
         if (asistente != null) {
             asistente.setMotor(null);
         }
@@ -397,6 +400,10 @@ public final class MainActivity extends Activity {
                 hojaInferior2 = null;
             }
             HojaInferior.cerrar$default(hojaInferior2, false, 1, null);
+            return;
+        }
+        if (this.centro != null && this.centro.getVisible()) {
+            this.centro.ocultar();
             return;
         }
         PantallaModelo pantallaModelo2 = this.pantallaModelo;
@@ -436,7 +443,7 @@ public final class MainActivity extends Activity {
     public void onTrimMemory(int nivelMemoria) {
         PlanDeMemoria plan;
         super.onTrimMemory(nivelMemoria);
-        MotorRama motorRama = this.motor;
+        MotorRama motorRama = Nucleo.motor;
         boolean z = ((motorRama == null || (plan = motorRama.getPlan()) == null) ? 0L : plan.getTotal()) > MODELO_GRANDE;
         if (nivelMemoria < TRIM_MODERADO && nivelMemoria != TRIM_CRITICO) {
             if (!z) {
@@ -453,6 +460,7 @@ public final class MainActivity extends Activity {
     protected void onStop() {
         super.onStop();
         this.enPrimerPlano = false;
+        Nucleo.chatVisible = null;
         if (this.generando) {
             Avisos.INSTANCE.actualizar(this, this.preguntaEnCurso, this.etapaEnCurso);
         }
@@ -462,7 +470,7 @@ public final class MainActivity extends Activity {
     final void armarSueltaPorInactividad() {
         PlanDeMemoria plan;
         this.principal.removeCallbacks(this.soltarPorInactividad);
-        MotorRama motorRama = this.motor;
+        MotorRama motorRama = Nucleo.motor;
         if (((motorRama == null || (plan = motorRama.getPlan()) == null) ? 0L : plan.getTotal()) > MODELO_GRANDE) {
             this.principal.postDelayed(this.soltarPorInactividad, INACTIVIDAD);
         }
@@ -472,9 +480,10 @@ public final class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         this.enPrimerPlano = true;
+        Nucleo.chatVisible = this.chatActual;
         Avisos.INSTANCE.limpiarLista(this);
         this.principal.removeCallbacks(this.soltarPorInactividad);
-        if (this.soltadoPorInactividad && this.modeloEnPausa && this.motor == null && !this.cargandoModelo) {
+        if (this.soltadoPorInactividad && Nucleo.modeloEnPausa && Nucleo.motor == null && !Nucleo.cargandoModelo) {
             this.soltadoPorInactividad = false;
             String string = preferencias().getString("modelo", null);
             if (string != null) {
@@ -496,19 +505,19 @@ public final class MainActivity extends Activity {
 
     final boolean soltarModelo() {
         MotorRama motorRama;
-        if (this.generando || (motorRama = this.motor) == null || this.cargandoModelo) {
+        if (Respuestas.hayActivas() || (motorRama = Nucleo.motor) == null || Nucleo.cargandoModelo) {
             return false;
         }
-        this.motor = null;
-        this.modeloEnPausa = true;
-        this.trabajador.execute(new MainActivity$$ExternalSyntheticLambda37(this, motorRama));
+        Nucleo.motor = null;
+        Nucleo.modeloEnPausa = true;
+        Nucleo.trabajador.execute(new MainActivity$$ExternalSyntheticLambda37(this, motorRama));
         this.principal.post(new MainActivity$$ExternalSyntheticLambda38(this));
         return true;
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void soltarModelo$lambda$25(MainActivity mainActivity, MotorRama motorRama) {
-        Asistente asistente = mainActivity.asistente;
+        Asistente asistente = Nucleo.asistente;
         if (asistente != null) {
             asistente.setMotor(null);
         }
@@ -530,13 +539,19 @@ public final class MainActivity extends Activity {
             textView = null;
         }
         textView.setText("despertando…");
+        Asistente yaCargado = Nucleo.asistente;
+        if (yaCargado != null) {
+            // El proceso siguió vivo (p. ej. respondiendo en segundo plano): se reusa todo.
+            cargarCerebro$lambda$31$lambda$30(yaCargado, this);
+            return;
+        }
         this.principal.postDelayed(new MainActivity$$ExternalSyntheticLambda35(this), 8000L);
         enSegundoPlano("cargando mi base de conocimiento", new MainActivity$$ExternalSyntheticLambda36(this));
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void cargarCerebro$lambda$27(MainActivity mainActivity) {
-        if (mainActivity.asistente == null) {
+        if (Nucleo.asistente == null) {
             TextView textView = mainActivity.subtitulo;
             if (textView == null) {
                 Intrinsics.throwUninitializedPropertyAccessException("subtitulo");
@@ -586,8 +601,11 @@ public final class MainActivity extends Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void cargarCerebro$lambda$31$lambda$30(Asistente asistente, MainActivity mainActivity) {
-        asistente.setMotor(mainActivity.motor);
-        mainActivity.asistente = asistente;
+        if (asistente.getMotor() == null) {
+            asistente.setMotor(Nucleo.motor);
+        }
+        Nucleo.configurarAsistente(asistente);
+        Nucleo.asistente = asistente;
         Conversaciones conversaciones = mainActivity.conversaciones;
         if (conversaciones == null) {
             Intrinsics.throwUninitializedPropertyAccessException("conversaciones");
@@ -600,8 +618,104 @@ public final class MainActivity extends Activity {
         }
         mainActivity.pintarEstadoModelo();
         mainActivity.mostrarErrorAnterior();
-        mainActivity.restaurarModelo();
+        if (Nucleo.motor == null && !Nucleo.cargandoModelo) {
+            mainActivity.restaurarModelo();
+        } else {
+            mainActivity.pintarEstadoModelo();
+        }
         mainActivity.atenderArchivoCompartido(mainActivity.getIntent());
+        mainActivity.atenderAccesoDirecto(mainActivity.getIntent());
+    }
+
+    /** Abre el Centro RAMA (Modelos, Descargas, RAMA LEARNING, Actividad, Rendimiento, Configuración). */
+    final void abrirCentro(String pantalla) {
+        if (this.centro == null) {
+            return;
+        }
+        if (this.hoja != null && this.hoja.getAbierta()) {
+            HojaInferior.cerrar$default(this.hoja, false, 1, null);
+        }
+        if (this.pantallaModelo != null && this.pantallaModelo.getVisible()) {
+            this.pantallaModelo.ocultar();
+        }
+        this.centro.mostrar(pantalla);
+    }
+
+    /** Catálogo de modelos de siempre (PantallaModelo). */
+    final void abrirPantallaModelo() {
+        if (this.pantallaModelo != null) {
+            this.pantallaModelo.mostrar();
+        }
+    }
+
+    /** Selector de archivo para importar un adaptador LoRA (.gguf). */
+    final void pedirAdaptador() {
+        Intent intent = new Intent("android.intent.action.OPEN_DOCUMENT");
+        intent.addCategory("android.intent.category.OPENABLE");
+        intent.setType("*/*");
+        try {
+            startActivityForResult(intent, PEDIDO_ADAPTADOR);
+        } catch (Exception unused) {
+            avisar("No encontré una app para elegir archivos.");
+        }
+    }
+
+    final void importarAdaptador(Uri uri) {
+        if (Nucleo.motor == null) {
+            avisar("Primero cargá un modelo: el adaptador se aplica sobre el modelo en uso.");
+            return;
+        }
+        String nombre = uri.getLastPathSegment();
+        if (nombre == null) {
+            nombre = "adaptador.gguf";
+        }
+        int barra = nombre.lastIndexOf('/');
+        final String limpio = barra >= 0 ? nombre.substring(barra + 1) : nombre;
+        avisar("Instalando el adaptador LoRA…");
+        new Thread(() -> {
+            String error;
+            try (InputStream entrada = getContentResolver().openInputStream(uri)) {
+                error = entrada == null ? "no pude abrir el archivo" : ar.rama.ai.aprendizaje.Adaptacion.instalarYAplicar(entrada, limpio, ar.rama.ai.aprendizaje.Adaptacion.escala());
+            } catch (Exception e) {
+                error = String.valueOf(e.getMessage());
+            }
+            final String fin = error;
+            this.principal.post(() -> {
+                avisar(fin == null ? "Adaptador aplicado. Los pesos originales del modelo no se modificaron; podés quitarlo cuando quieras." : "No pude aplicar el adaptador: " + fin);
+                if (this.centro != null && this.centro.getVisible()) {
+                    this.centro.refrescar();
+                }
+                pintarEstadoModelo();
+            });
+        }, "rama-lora").start();
+    }
+
+    /** Cambia el nivel de razonamiento desde un perfil (sin aviso extra). */
+    final void aplicarNivel(NivelPensar elegido) {
+        this.nivel = elegido;
+        preferencias().edit().putString("nivel", elegido.getId()).apply();
+        if (this.selector != null) {
+            this.selector.elegir(elegido, false);
+        }
+    }
+
+    /** Notificaciones que abren un chat concreto o una pantalla del Centro RAMA. */
+    final void atenderAccesoDirecto(Intent intencion) {
+        if (intencion == null || Nucleo.asistente == null) {
+            return;
+        }
+        String chat = intencion.getStringExtra(Avisos.EXTRA_CHAT);
+        if (chat != null) {
+            intencion.removeExtra(Avisos.EXTRA_CHAT);
+            if (!chat.equals(this.chatActual) || this.tareaVisible == null) {
+                abrirChat(chat);
+            }
+        }
+        String pantalla = intencion.getStringExtra(Avisos.EXTRA_PANTALLA);
+        if (pantalla != null) {
+            intencion.removeExtra(Avisos.EXTRA_PANTALLA);
+            abrirCentro(pantalla);
+        }
     }
 
     @Override // android.app.Activity
@@ -609,6 +723,7 @@ public final class MainActivity extends Activity {
         super.onNewIntent(nuevo);
         if (nuevo != null) {
             atenderArchivoCompartido(nuevo);
+            atenderAccesoDirecto(nuevo);
         }
     }
 
@@ -746,6 +861,7 @@ public final class MainActivity extends Activity {
         textView3.setOnClickListener(new MainActivity$$ExternalSyntheticLambda58(this));
         this.chipModelo = textView3;
         linearLayout.addView(textView3, VistasKt.lp$default(-2, -2, 0.0f, new MainActivity$$ExternalSyntheticLambda59(this), 4, null));
+        linearLayout.addView(VistasKt.botonIcono(mainActivity, Trazos.INSTANCE.chip(), "Centro RAMA", 42.0f, 20.0f, Colores.TEXTO, 0, 0, false, () -> { abrirCentro(null); return Unit.INSTANCE; }));
         linearLayout.addView(VistasKt.botonIcono(mainActivity, Trazos.INSTANCE.ajustes(), "Ajustes", (Uuid.SIZE_BITS & 4) != 0 ? 42.0f : 0.0f, (Uuid.SIZE_BITS & 8) != 0 ? 20.0f : 0.0f, (Uuid.SIZE_BITS & 16) != 0 ? -5656646 : Colores.TEXTO, (Uuid.SIZE_BITS & 32) != 0 ? -15263200 : 0, (Uuid.SIZE_BITS & 64) != 0 ? -14539218 : 0, (Uuid.SIZE_BITS & Uuid.SIZE_BITS) != 0 ? false : false, new MainActivity$$ExternalSyntheticLambda60(this)));
         return linearLayout2;
     }
@@ -1035,14 +1151,14 @@ public final class MainActivity extends Activity {
         String str;
         String strRemovePrefix;
         String nombre;
-        MotorRama motorRama = this.motor;
-        if (this.cargandoModelo) {
+        MotorRama motorRama = Nucleo.motor;
+        if (Nucleo.cargandoModelo) {
             pair = TuplesKt.to("cargando el modelo…", Integer.valueOf(Colores.ACENTO_CLARO));
         } else if (motorRama != null && motorRama.getPlan().getEnAhorro()) {
             pair = TuplesKt.to(motorRama.getNombre() + " · ahorro de RAM (" + motorRama.getPlan().getEnUsoLegible() + ')', Integer.valueOf(Colores.AVISO));
         } else if (motorRama != null) {
             pair = TuplesKt.to(motorRama.getNombre() + " · lista · " + motorRama.getPlan().getTotalLegible() + " de RAM", Integer.valueOf(Colores.EXITO));
-        } else if (this.modeloEnPausa) {
+        } else if (Nucleo.modeloEnPausa) {
             pair = TuplesKt.to("modelo en pausa (se recarga solo)", Integer.valueOf(Colores.TEXTO_3));
         } else {
             pair = !Llama.INSTANCE.getDisponible() ? TuplesKt.to("sin motor en este teléfono", Integer.valueOf(Colores.PELIGRO)) : TuplesKt.to("sin modelo · tocá Modelo", Integer.valueOf(Colores.AVISO));
@@ -1072,7 +1188,7 @@ public final class MainActivity extends Activity {
             Intrinsics.throwUninitializedPropertyAccessException("chipModelo");
             textView2 = null;
         }
-        if (this.cargandoModelo) {
+        if (Nucleo.cargandoModelo) {
             str = "Cargando…";
         } else if (motorRama != null) {
             Edicion edicion = motorRama.getEdicion();
@@ -1111,7 +1227,7 @@ public final class MainActivity extends Activity {
         } else {
             view = view3;
         }
-        view.setVisibility((motorRama != null || this.cargandoModelo || this.modeloEnPausa || !Llama.INSTANCE.getDisponible()) ? 8 : 0);
+        view.setVisibility((motorRama != null || Nucleo.cargandoModelo || Nucleo.modeloEnPausa || !Llama.INSTANCE.getDisponible()) ? 8 : 0);
     }
 
     final void elegirNivel(NivelPensar elegido) {
@@ -1147,6 +1263,25 @@ public final class MainActivity extends Activity {
         LinearLayout linearLayout = new LinearLayout(mainActivity);
         linearLayout.setOrientation(1);
         int i = 0;
+        linearLayout.addView(VistasKt.rotulo$default(mainActivity, "Centro RAMA", 0, 2, null));
+        String[][] secciones = {{"modelos", "Modelos"}, {"descargas", "Descargas"}, {"learning", "RAMA LEARNING"}, {"actividad", "Actividad RAMA"}, {"rendimiento", "Rendimiento"}, {"configuracion", "Configuración"}};
+        LinearLayout filaCentro = null;
+        for (int k = 0; k < secciones.length; k++) {
+            if (k % 2 == 0) {
+                filaCentro = new LinearLayout(mainActivity);
+                filaCentro.setOrientation(0);
+                LinearLayout.LayoutParams lpFila = new LinearLayout.LayoutParams(-1, -2);
+                lpFila.bottomMargin = TemaKt.dp(mainActivity, 8.0f);
+                linearLayout.addView(filaCentro, lpFila);
+            }
+            final String idSeccion = secciones[k][0];
+            TextView botonSeccion = VistasKt.boton(mainActivity, secciones[k][1], null, null, false, () -> { abrirCentro(idSeccion); return Unit.INSTANCE; });
+            LinearLayout.LayoutParams lpBoton = new LinearLayout.LayoutParams(0, -2, 1.0f);
+            if (k % 2 == 0) {
+                lpBoton.rightMargin = TemaKt.dp(mainActivity, 8.0f);
+            }
+            filaCentro.addView(botonSeccion, lpBoton);
+        }
         linearLayout.addView(VistasKt.rotulo$default(mainActivity, "Estilo de respuesta", 0, 2, null));
         LinearLayout linearLayout2 = new LinearLayout(mainActivity);
         linearLayout2.setOrientation(1);
@@ -1189,7 +1324,7 @@ public final class MainActivity extends Activity {
         linearLayout.addView(textView, VistasKt.lp$default(-1, -2, 0.0f, new MainActivity$$ExternalSyntheticLambda78(this), 4, null));
         linearLayout.addView(VistasKt.rotulo$default(mainActivity, "Opciones", 0, 2, null), VistasKt.lp$default(-2, -2, 0.0f, new MainActivity$$ExternalSyntheticLambda79(this), 4, null));
         linearLayout.addView(filaInterruptor("Buscar en la web", "Cuando la pregunta necesita datos actuales o verificables.", this.buscarWeb, Colores.ACENTO, new MainActivity$$ExternalSyntheticLambda80(this)));
-        linearLayout.addView(filaInterruptor("Ahorro de RAM", "Deja abrir Rama Ultra con poca memoria libre: lee del almacenamiento la parte de los pesos que no entra. Responde más lento, pero no hace falta tener 5 GB libres.", this.ahorroRam, Colores.ACENTO, new MainActivity$$ExternalSyntheticLambda81(this)));
+        linearLayout.addView(filaInterruptor("Ahorro de RAM", "Deja abrir RAMA ULTRA con poca memoria libre: lee del almacenamiento la parte de los pesos que no entra. Responde más lento, pero no hace falta tener 5 GB libres.", this.ahorroRam, Colores.ACENTO, new MainActivity$$ExternalSyntheticLambda81(this)));
         linearLayout.addView(filaInterruptor("Mostrar el razonamiento", "Ver en vivo cómo piensa, qué busca y qué lee antes de responder.", this.mostrarRazonamiento, Colores.ACENTO, new MainActivity$$ExternalSyntheticLambda82(this)));
         linearLayout.addView(VistasKt.rotulo$default(mainActivity, "Niveles de pensamiento", 0, 2, null), VistasKt.lp$default(-2, -2, 0.0f, new MainActivity$$ExternalSyntheticLambda83(this), 4, null));
         for (NivelPensar nivelPensar : NivelPensar.getEntries()) {
@@ -1226,7 +1361,7 @@ public final class MainActivity extends Activity {
             linearLayout.addView(linearLayout5);
         }
         TextView textView6 = new TextView(mainActivity);
-        textView6.setText("Rama 4.1 · modelo de código abierto sobre Qwen3 (Apache 2.0) · llama.cpp · Inter");
+        textView6.setText("Rama 4.2 · modelos de código abierto Qwen3 y Qwen2.5-Coder (Apache 2.0) · llama.cpp · Inter");
         TemaKt.estilo(textView6, 11.5f, Colores.TEXTO_3, Peso.NORMAL, 1.3f);
         textView6.setGravity(17);
         linearLayout.addView(textView6, VistasKt.lp$default(-1, -2, 0.0f, new MainActivity$$ExternalSyntheticLambda75(this), 4, null));
@@ -1665,7 +1800,7 @@ public final class MainActivity extends Activity {
             avisar("Esperá que termine, o tocá el botón rojo para detener.");
             return;
         }
-        Asistente asistente = this.asistente;
+        Asistente asistente = Nucleo.asistente;
         if (asistente == null) {
             avisar("Dame un segundo, todavía me estoy despertando.");
             return;
@@ -1689,10 +1824,15 @@ public final class MainActivity extends Activity {
             pedirPermisoDeAvisos();
             this.preguntaEnCurso = string;
             this.etapaEnCurso = "Pensando…";
-            ServicioRama.INSTANCE.empezar(this, string);
             List list = CollectionsKt.toList(this.historial);
             this.historial.add(new Mensaje("user", string));
-            this.trabajador.execute(new MainActivity$$ExternalSyntheticLambda3(asistente, string, list, this.ultimoAdjunto, new AjustesRama(nivelPensar, this.estilo, this.buscarWeb), new MainActivity$enviar$oyente$1(this, tarjetaPensarAgregarTarjeta, new StringBuilder(), new Ref.BooleanRef(), vistaRespuestaNuevaRespuesta), this, vistaRespuestaNuevaRespuesta, tarjetaPensarAgregarTarjeta));
+            boolean hayOtra = Respuestas.hayActivas();
+            EnganchePantalla enganche = new EnganchePantalla(this, string, vistaRespuestaNuevaRespuesta, tarjetaPensarAgregarTarjeta);
+            this.tareaVisible = Respuestas.responder(this, this.chatActual, string, list, this.ultimoAdjunto, new AjustesRama(nivelPensar, this.estilo, this.buscarWeb), enganche);
+            if (hayOtra) {
+                this.etapaEnCurso = "En cola…";
+                avisar("En cola: empiezo apenas termine la respuesta del otro chat.");
+            }
         }
     }
 
@@ -1730,16 +1870,8 @@ public final class MainActivity extends Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public final void contarEtapa(String etapa) {
+        // La notificación del servicio la actualiza Respuestas (también sin pantalla).
         this.etapaEnCurso = etapa;
-        if (this.enPrimerPlano) {
-            return;
-        }
-        long jCurrentTimeMillis = System.currentTimeMillis();
-        if (jCurrentTimeMillis - this.ultimaEtapa < 1000) {
-            return;
-        }
-        this.ultimaEtapa = jCurrentTimeMillis;
-        Avisos.INSTANCE.actualizar(this, this.preguntaEnCurso, etapa);
     }
 
     final void pedirPermisoDeAvisos() {
@@ -1761,13 +1893,13 @@ public final class MainActivity extends Activity {
         if (this.generando) {
             this.precalentarAlTerminar = true;
         } else {
-            this.trabajador.execute(new MainActivity$$ExternalSyntheticLambda16(this, this.estilo));
+            Nucleo.trabajador.execute(new MainActivity$$ExternalSyntheticLambda16(this, this.estilo));
         }
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void precalentar$lambda$124(MainActivity mainActivity, Estilo estilo) {
-        Asistente asistente = mainActivity.asistente;
+        Asistente asistente = Nucleo.asistente;
         if (asistente != null) {
             asistente.precalentar(estilo);
         }
@@ -1776,13 +1908,10 @@ public final class MainActivity extends Activity {
     /* JADX INFO: Access modifiers changed from: private */
     public final void terminarRespuesta(String pregunta, VistaRespuesta vista, TarjetaPensar tarjeta, RespuestaRama respuesta) {
         this.generando = false;
-        MainActivity mainActivity = this;
-        ServicioRama.INSTANCE.terminar(mainActivity);
+        this.tareaVisible = null;
         pintarBotonEnviar();
         if (!this.enPrimerPlano) {
-            if (respuesta != null && !respuesta.getDetenida()) {
-                Avisos.INSTANCE.lista(mainActivity, pregunta, respuesta.getTexto());
-            }
+            // El aviso de "respuesta lista" lo da Respuestas (sabe de qué chat es).
             armarSueltaPorInactividad();
         }
         if (this.precalentarAlTerminar) {
@@ -1833,15 +1962,17 @@ public final class MainActivity extends Activity {
 
     final void detenerRespuesta() {
         this.detener = true;
-        Asistente asistente = this.asistente;
-        if (asistente != null) {
-            asistente.cancelar();
+        Respuestas.EnCurso enCurso = this.tareaVisible;
+        if (enCurso != null) {
+            Respuestas.cancelar(enCurso);
         }
         avisar("Deteniendo…");
     }
 
     final void guardarChat() {
-        if (this.historial.isEmpty()) {
+        // Mientras hay una respuesta en curso en este chat, el archivo lo maneja
+        // Respuestas (pregunta al enviar, respuesta al terminar): no pisarlo.
+        if (this.historial.isEmpty() || this.tareaVisible != null) {
             return;
         }
         try {
@@ -1858,10 +1989,13 @@ public final class MainActivity extends Activity {
     }
 
     final void nuevoChat() {
-        if (this.generando) {
-            detenerRespuesta();
+        // Cambiar de chat ya no corta la respuesta: sigue en segundo plano y ella
+        // guarda el chat (por eso no se guarda acá si había una en curso).
+        boolean delFondo = this.tareaVisible != null;
+        desengancharVista();
+        if (!delFondo) {
+            guardarChat();
         }
-        guardarChat();
         empezarDeCero();
     }
 
@@ -1877,14 +2011,16 @@ public final class MainActivity extends Activity {
         linearLayout.removeAllViews();
         this.bienvenida = null;
         preferencias().edit().putString("chat", this.chatActual).apply();
+        if (this.enPrimerPlano) {
+            Nucleo.chatVisible = this.chatActual;
+        }
         mostrarBienvenida();
     }
 
     final void abrirChat(String id) {
-        if (this.generando) {
-            detenerRespuesta();
-        }
-        if (!Intrinsics.areEqual(id, this.chatActual)) {
+        boolean delFondo = this.tareaVisible != null;
+        desengancharVista();
+        if (!delFondo && !Intrinsics.areEqual(id, this.chatActual)) {
             guardarChat();
         }
         Conversaciones conversaciones = this.conversaciones;
@@ -1914,10 +2050,57 @@ public final class MainActivity extends Activity {
                 burbujaRama(contenido);
             }
         }
-        if (listCargar.isEmpty()) {
+        if (this.enPrimerPlano) {
+            Nucleo.chatVisible = id;
+        }
+        Respuestas.EnCurso enCurso = Respuestas.deChat(id);
+        if (enCurso != null) {
+            engancharEnCurso(enCurso);
+        } else if (listCargar.isEmpty()) {
             mostrarBienvenida();
         }
         alFinal();
+    }
+
+    /** Deja de mostrar la respuesta en curso (que sigue corriendo y se guarda sola). */
+    final void desengancharVista() {
+        Respuestas.EnCurso enCurso = this.tareaVisible;
+        if (enCurso != null) {
+            enCurso.setVista(null);
+        }
+        this.tareaVisible = null;
+        if (this.generando) {
+            this.generando = false;
+            pintarBotonEnviar();
+        }
+    }
+
+    /** Vuelve a mostrar una respuesta que siguió generándose mientras no se veía. */
+    final void engancharEnCurso(Respuestas.EnCurso enCurso) {
+        quitarBienvenida();
+        NivelPensar nivelPensar = this.nivel;
+        VistaRespuesta vista = nuevaRespuesta(nivelPensar);
+        TarjetaPensar tarjeta = this.mostrarRazonamiento ? vista.agregarTarjeta(nivelPensar, new MainActivity$$ExternalSyntheticLambda2(this)) : null;
+        vista.mostrarPuntos();
+        this.generando = true;
+        this.detener = false;
+        pintarBotonEnviar();
+        this.preguntaEnCurso = enCurso.getPregunta();
+        this.etapaEnCurso = enCurso.getEtapa();
+        EnganchePantalla enganche = new EnganchePantalla(this, enCurso.getPregunta(), vista, tarjeta);
+        for (PasoRama paso : enCurso.getPasos()) {
+            enganche.paso(paso);
+        }
+        String pensado = enCurso.getPensamiento().toString();
+        if (!pensado.isEmpty()) {
+            enganche.pensamiento(pensado);
+        }
+        String escrito = enCurso.getTexto().toString();
+        if (!escrito.isEmpty()) {
+            enganche.texto(escrito);
+        }
+        this.tareaVisible = enCurso;
+        enCurso.setVista(enganche);
     }
 
     static /* synthetic */ void copiar$default(MainActivity mainActivity, String str, String str2, int i, Object obj) {
@@ -2027,7 +2210,7 @@ public final class MainActivity extends Activity {
     }
 
     final void cargarModelo(File archivo, boolean silencioso) {
-        if (this.cargandoModelo) {
+        if (Nucleo.cargandoModelo) {
             return;
         }
         if (!Llama.INSTANCE.getDisponible()) {
@@ -2040,11 +2223,11 @@ public final class MainActivity extends Activity {
             burbujaRama(sb.toString());
             return;
         }
-        this.cargandoModelo = true;
-        MotorRama motorRama = this.motor;
-        this.motor = null;
+        Nucleo.cargandoModelo = true;
+        MotorRama motorRama = Nucleo.motor;
+        Nucleo.motor = null;
         pintarEstadoModelo();
-        this.trabajador.execute(new MainActivity$$ExternalSyntheticLambda63(archivo, this, motorRama, silencioso));
+        Nucleo.trabajador.execute(new MainActivity$$ExternalSyntheticLambda63(archivo, this, motorRama, silencioso));
     }
 
     /* JADX INFO: Access modifiers changed from: private */
@@ -2057,7 +2240,7 @@ public final class MainActivity extends Activity {
             mainActivity.principal.post(new MainActivity$$ExternalSyntheticLambda23(mainActivity, motorRama, file, planDeMemoriaPlanear));
             return;
         }
-        Asistente asistente = mainActivity.asistente;
+        Asistente asistente = Nucleo.asistente;
         if (asistente != null) {
             asistente.setMotor(null);
         }
@@ -2065,11 +2248,47 @@ public final class MainActivity extends Activity {
             motorRama.cerrar();
         }
         try {
-            motorRamaAbrir$default = MotorRama.INSTANCE.abrir(file, planDeMemoriaPlanear, infoGgufLeer);
+            motorRamaAbrir$default = MotorRama.INSTANCE.abrir(file, planDeMemoriaPlanear, infoGgufLeer, Nucleo.configMotor());
         } catch (Throwable unused) {
             motorRamaAbrir$default = null;
         }
-        Asistente asistente2 = mainActivity.asistente;
+        if (motorRamaAbrir$default != null) {
+            // Adaptador LoRA elegido en RAMA LEARNING (si no corresponde a este modelo se descarta).
+            ar.rama.ai.aprendizaje.Adaptacion.reaplicar(motorRamaAbrir$default);
+        }
+        // Gestor de modelos: si el nuevo no abre, se vuelve al anterior (que sigue en disco).
+        if (motorRamaAbrir$default == null && motorRama != null && motorRama.getArchivo().exists()
+                && !motorRama.getArchivo().getAbsolutePath().equals(file.getAbsolutePath())) {
+            MotorRama previo = null;
+            try {
+                File anterior = motorRama.getArchivo();
+                InfoGguf infoAnterior = Gguf.INSTANCE.leer(anterior);
+                PlanDeMemoria planAnterior = MotorRama.INSTANCE.planear(anterior, infoAnterior, mainActivity.ramTotalGb(), mainActivity.memoriaLibre(), mainActivity.ahorroRam);
+                if (planAnterior.getAlcanza()) {
+                    previo = MotorRama.INSTANCE.abrir(anterior, planAnterior, infoAnterior, Nucleo.configMotor());
+                }
+            } catch (Throwable unused2) {
+                previo = null;
+            }
+            if (previo != null) {
+                ar.rama.ai.descargas.GestorModelos.revertir(file);
+                Asistente asistente3 = Nucleo.asistente;
+                if (asistente3 != null) {
+                    asistente3.setMotor(previo);
+                }
+                MotorRama previoFinal = previo;
+                mainActivity.principal.post(() -> {
+                    Nucleo.cargandoModelo = false;
+                    Nucleo.motor = previoFinal;
+                    Nucleo.modeloEnPausa = false;
+                    mainActivity.burbujaRama("No pude abrir «" + file.getName() + "», así que sigo con **" + previoFinal.getNombre() + "**, que funcionaba. No borré ni reemplacé nada.");
+                    mainActivity.pintarEstadoModelo();
+                    mainActivity.precalentar();
+                });
+                return;
+            }
+        }
+        Asistente asistente2 = Nucleo.asistente;
         if (asistente2 != null) {
             asistente2.setMotor(motorRamaAbrir$default);
         }
@@ -2078,20 +2297,26 @@ public final class MainActivity extends Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void cargarModelo$lambda$133$lambda$131(MainActivity mainActivity, MotorRama motorRama, File file, PlanDeMemoria planDeMemoria) {
-        mainActivity.cargandoModelo = false;
-        mainActivity.motor = motorRama;
+        Nucleo.cargandoModelo = false;
+        Nucleo.motor = motorRama;
         mainActivity.burbujaRama(mainActivity.faltaMemoria(file, planDeMemoria));
         mainActivity.pintarEstadoModelo();
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void cargarModelo$lambda$133$lambda$132(MainActivity mainActivity, MotorRama motorRama, File file, PlanDeMemoria planDeMemoria, boolean z) {
-        mainActivity.cargandoModelo = false;
-        mainActivity.motor = motorRama;
-        mainActivity.modeloEnPausa = false;
+        Nucleo.cargandoModelo = false;
+        Nucleo.motor = motorRama;
+        Nucleo.modeloEnPausa = false;
         if (motorRama == null) {
-            mainActivity.burbujaRama("No pude cargar «" + file.getName() + "». Puede que el archivo esté incompleto, que no sea un GGUF o que al teléfono le falte memoria para esta edición.");
+            // Gestor de modelos: si había una versión anterior de este archivo, vuelve.
+            if (ar.rama.ai.descargas.GestorModelos.revertir(file)) {
+                mainActivity.burbujaRama("La versión nueva de «" + file.getName() + "» no abrió, así que restauré la anterior, que funcionaba. Tocá **Modelo** para cargarla.");
+            } else {
+                mainActivity.burbujaRama("No pude cargar «" + file.getName() + "». Puede que el archivo esté incompleto, que no sea un GGUF o que al teléfono le falte memoria para esta edición.");
+            }
         } else {
+            ar.rama.ai.descargas.GestorModelos.confirmar(file);
             mainActivity.preferencias().edit().putString("modelo", file.getAbsolutePath()).apply();
             mainActivity.precalentar();
             if (planDeMemoria.getEnAhorro()) {
@@ -2234,19 +2459,19 @@ public final class MainActivity extends Activity {
     }
 
     final void quitarModelo(boolean borrarPreferencia) {
-        MotorRama motorRama = this.motor;
-        this.motor = null;
-        this.modeloEnPausa = false;
+        MotorRama motorRama = Nucleo.motor;
+        Nucleo.motor = null;
+        Nucleo.modeloEnPausa = false;
         if (borrarPreferencia) {
             preferencias().edit().remove("modelo").apply();
         }
-        this.trabajador.execute(new MainActivity$$ExternalSyntheticLambda73(this, motorRama));
+        Nucleo.trabajador.execute(new MainActivity$$ExternalSyntheticLambda73(this, motorRama));
         pintarEstadoModelo();
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void quitarModelo$lambda$138(MainActivity mainActivity, MotorRama motorRama) {
-        Asistente asistente = mainActivity.asistente;
+        Asistente asistente = Nucleo.asistente;
         if (asistente != null) {
             asistente.setMotor(null);
         }
@@ -2256,16 +2481,16 @@ public final class MainActivity extends Activity {
     }
 
     final boolean asegurarModelo(String pregunta) {
-        if (this.motor == null && this.modeloEnPausa) {
+        if (Nucleo.motor == null && Nucleo.modeloEnPausa) {
             String string = preferencias().getString("modelo", null);
             File file = string != null ? new File(string) : null;
             if (file == null || !file.exists()) {
-                this.modeloEnPausa = false;
+                Nucleo.modeloEnPausa = false;
             } else {
                 avisar("Recargando el modelo, que había soltado para liberar memoria…");
-                this.cargandoModelo = true;
+                Nucleo.cargandoModelo = true;
                 pintarEstadoModelo();
-                this.trabajador.execute(new MainActivity$$ExternalSyntheticLambda88(file, this, pregunta));
+                Nucleo.trabajador.execute(new MainActivity$$ExternalSyntheticLambda88(file, this, pregunta));
                 return false;
             }
         }
@@ -2279,12 +2504,12 @@ public final class MainActivity extends Activity {
         MotorRama motorRamaAbrir$default = null;
         if (planDeMemoriaPlanear.getAlcanza()) {
             try {
-                motorRamaAbrir$default = MotorRama.INSTANCE.abrir(file, planDeMemoriaPlanear, infoGgufLeer);
+                motorRamaAbrir$default = MotorRama.INSTANCE.abrir(file, planDeMemoriaPlanear, infoGgufLeer, Nucleo.configMotor());
             } catch (Throwable unused) {
             }
         }
         MotorRama motorRama = motorRamaAbrir$default;
-        Asistente asistente = mainActivity.asistente;
+        Asistente asistente = Nucleo.asistente;
         if (asistente != null) {
             asistente.setMotor(motorRama);
         }
@@ -2293,11 +2518,11 @@ public final class MainActivity extends Activity {
 
     /* JADX INFO: Access modifiers changed from: private */
     public static final void asegurarModelo$lambda$141$lambda$140(MainActivity mainActivity, MotorRama motorRama, String str, PlanDeMemoria planDeMemoria, File file) {
-        mainActivity.cargandoModelo = false;
-        mainActivity.motor = motorRama;
+        Nucleo.cargandoModelo = false;
+        Nucleo.motor = motorRama;
         mainActivity.pintarEstadoModelo();
         if (motorRama != null) {
-            mainActivity.modeloEnPausa = false;
+            Nucleo.modeloEnPausa = false;
             mainActivity.enviar(str);
             Unit unit = Unit.INSTANCE;
         } else if (planDeMemoria.getAlcanza()) {
@@ -2319,7 +2544,7 @@ public final class MainActivity extends Activity {
         String name3 = archivo.getName();
         Intrinsics.checkNotNullExpressionValue(name3, "getName(...)");
         Edicion edicionDeArchivo = catalogo.deArchivo(name3);
-        if (this.motor == null && !this.cargandoModelo) {
+        if (Nucleo.motor == null && !Nucleo.cargandoModelo) {
             StringBuilder sb = new StringBuilder("¡Listo! Terminó la descarga de **");
             if (edicionDeArchivo == null || (name2 = edicionDeArchivo.getNombre()) == null) {
                 name2 = archivo.getName();
@@ -2421,6 +2646,10 @@ public final class MainActivity extends Activity {
         if (codigo == PEDIDO_ARCHIVO) {
             procesarAdjunto(data);
         } else {
+            if (codigo == PEDIDO_ADAPTADOR) {
+                importarAdaptador(data);
+                return;
+            }
             if (codigo != PEDIDO_MODELO) {
                 return;
             }
@@ -2600,7 +2829,7 @@ public final class MainActivity extends Activity {
     }
 
     final void enSegundoPlano(String queHacia, Function0<Unit> tarea) {
-        this.trabajador.execute(new MainActivity$$ExternalSyntheticLambda34(tarea, this, queHacia));
+        Nucleo.trabajador.execute(new MainActivity$$ExternalSyntheticLambda34(tarea, this, queHacia));
     }
 
     /* JADX INFO: Access modifiers changed from: private */

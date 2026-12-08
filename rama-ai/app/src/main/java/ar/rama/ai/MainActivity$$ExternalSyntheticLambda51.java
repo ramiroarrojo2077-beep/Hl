@@ -10,6 +10,6 @@ public final /* synthetic */ class MainActivity$$ExternalSyntheticLambda51 imple
 
     @Override // kotlin.jvm.functions.Function0
     public final Object invoke() {
-        return Boolean.valueOf(this.f$0.cargandoModelo);
+        return Boolean.valueOf(ar.rama.ai.nucleo.Nucleo.cargandoModelo);
     }
 }

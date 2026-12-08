@@ -17,6 +17,13 @@ public final class Avisos {
     static final String CANAL_PROGRESO = "respondiendo";
     public static final int ID_LISTA = 8;
     public static final int ID_PROGRESO = 7;
+    public static final int ID_DESCARGAS = 9;
+    public static final int ID_TAREA = 10;
+    public static final int ID_INTERRUMPIDAS = 11;
+    public static final String CANAL_TAREAS = "tareas";
+    public static final String CANAL_AVISOS = "avisos-tareas";
+    public static final String EXTRA_CHAT = "ar.rama.ai.CHAT";
+    public static final String EXTRA_PANTALLA = "ar.rama.ai.PANTALLA";
     public static final Avisos INSTANCE = new Avisos();
 
     Avisos() {
@@ -44,6 +51,13 @@ public final class Avisos {
             NotificationChannel notificationChannel2 = new NotificationChannel(CANAL_LISTA, "Respuestas listas", 3);
             notificationChannel2.setDescription("Avisa cuando Rama terminó de responder y no estabas en la app.");
             notificationManagerGestor.createNotificationChannel(notificationChannel2);
+            NotificationChannel canalTareas = new NotificationChannel(CANAL_TAREAS, "Tareas en segundo plano", 2);
+            canalTareas.setDescription("Descargas de modelos, RAMA LEARNING y mantenimiento.");
+            canalTareas.setShowBadge(false);
+            notificationManagerGestor.createNotificationChannel(canalTareas);
+            NotificationChannel canalAvisos = new NotificationChannel(CANAL_AVISOS, "Avisos de tareas", 3);
+            canalAvisos.setDescription("Avisa cuando termina o falla una descarga u otra tarea larga.");
+            notificationManagerGestor.createNotificationChannel(canalAvisos);
         } catch (Exception unused) {
         }
     }
@@ -135,6 +149,67 @@ public final class Avisos {
             NotificationManager notificationManagerGestor = gestor(contexto);
             if (notificationManagerGestor != null) {
                 notificationManagerGestor.cancel(8);
+                for (android.service.notification.StatusBarNotification sbn : notificationManagerGestor.getActiveNotifications()) {
+                    if (sbn.getId() == ID_LISTA) {
+                        notificationManagerGestor.cancel(sbn.getTag(), sbn.getId());
+                    }
+                }
+            }
+        } catch (Exception unused) {
+        }
+    }
+
+    /** Abre la app directamente en [chatId] (la notificación de respuesta lista). */
+    public final PendingIntent abrirChat(Context contexto, String chatId) {
+        Intent intent = new Intent(contexto, MainActivity.class).addFlags(536870912).putExtra(EXTRA_CHAT, chatId).setAction("ar.rama.ai.CHAT/" + chatId);
+        return PendingIntent.getActivity(contexto, 100 + (chatId.hashCode() & 0xffff), intent, 201326592);
+    }
+
+    /** Abre la app en una pantalla del Centro RAMA ("actividad", "descargas", ...). */
+    public final PendingIntent abrirPantalla(Context contexto, String pantalla) {
+        Intent intent = new Intent(contexto, MainActivity.class).addFlags(536870912).putExtra(EXTRA_PANTALLA, pantalla).setAction("ar.rama.ai.PANTALLA/" + pantalla);
+        return PendingIntent.getActivity(contexto, 50 + (pantalla.hashCode() & 0xff), intent, 201326592);
+    }
+
+    /** "Respuesta lista" de un chat concreto: una notificación por chat (tag = id del chat). */
+    public final void listaDeChat(Context contexto, String pregunta, String respuesta, String chatId) {
+        if (!permitidas(contexto)) {
+            return;
+        }
+        crearCanales(contexto);
+        String plano = textoPlano(respuesta);
+        String largo = plano.length() <= 400 ? plano : StringsKt.trimEnd((CharSequence) StringsKt.take(plano, 399)).toString() + Typography.ellipsis;
+        String titulo = StringsKt.isBlank(pregunta) ? "Rama respondió" : "Rama respondió: " + recortar(pregunta, 50);
+        Notification n = new Notification.Builder(contexto, CANAL_LISTA).setSmallIcon(icono(contexto)).setColor(Colores.ACENTO)
+            .setContentTitle(titulo).setContentText(recortar(plano, 120)).setStyle(new Notification.BigTextStyle().bigText(largo))
+            .setAutoCancel(true).setCategory("msg").setContentIntent(abrirChat(contexto, chatId)).build();
+        try {
+            NotificationManager g = gestor(contexto);
+            if (g != null) {
+                g.notify(chatId, ID_LISTA, n);
+            }
+        } catch (Exception unused) {
+        }
+    }
+
+    public final void interrumpidas(Context contexto, int cuantas) {
+        aviso(contexto, ID_INTERRUMPIDAS, cuantas == 1 ? "Una respuesta quedó interrumpida" : cuantas + " respuestas quedaron interrumpidas",
+            "Android cerró la aplicación antes de que terminara. Guardé lo que alcancé a escribir en el chat.", "actividad");
+    }
+
+    /** Aviso simple de una tarea en segundo plano (descarga lista, error, mantenimiento…). */
+    public final void aviso(Context contexto, int id, String titulo, String texto, String pantalla) {
+        if (!permitidas(contexto)) {
+            return;
+        }
+        crearCanales(contexto);
+        Notification.Builder b = new Notification.Builder(contexto, CANAL_AVISOS).setSmallIcon(icono(contexto)).setColor(Colores.ACENTO)
+            .setContentTitle(titulo).setContentText(texto).setStyle(new Notification.BigTextStyle().bigText(texto)).setAutoCancel(true);
+        b.setContentIntent(pantalla != null ? abrirPantalla(contexto, pantalla) : abrirApp(contexto));
+        try {
+            NotificationManager g = gestor(contexto);
+            if (g != null) {
+                g.notify(id, b.build());
             }
         } catch (Exception unused) {
         }
