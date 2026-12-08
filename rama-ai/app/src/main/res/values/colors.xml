@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="acento">#ff4c7ee8</color>
+    <color name="fondo">#ff0f1115</color>
+    <color name="seleccion">#664c7ee8</color>
+    <color name="superficie">#ff171a20</color>
+</resources>
