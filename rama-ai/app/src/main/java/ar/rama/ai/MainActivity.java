@@ -557,8 +557,8 @@ public final class MainActivity extends Activity {
                 Intrinsics.throwUninitializedPropertyAccessException("subtitulo");
                 textView = null;
             }
-            textView.setText("no pude arrancar");
-            mainActivity.burbujaRama("Algo me está trabando el arranque: pasaron 8 segundos y todavía no cargué mi base de conocimiento. Probá cerrar y volver a abrir.");
+            textView.setText("sigo despertando…");
+            mainActivity.burbujaRama("Estoy tardando más de lo normal en cargar mi base de conocimiento (pasaron 8 segundos). Sigo intentando; si en un rato no respondo, cerrá y volvé a abrir la app.");
         }
     }
 

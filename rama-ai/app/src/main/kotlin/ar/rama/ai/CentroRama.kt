@@ -49,15 +49,55 @@ import java.util.concurrent.Executors
 class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
     private val principal = Handler(Looper.getMainLooper())
     private val fondo = Executors.newSingleThreadExecutor { r -> Thread(r, "rama-centro").apply { isDaemon = true } }
-    private val vista = FrameLayout(act)
+    // Nunca se reconstruye la pantalla con el dedo apoyado: si las vistas se rehacen
+    // entre el toque y la soltada, el botón no recibe el clic.
+    private var tocando = false
+    private var ultimoToque = 0L
+    private var pendiente = false
+    private var ultimaFirma = ""
+    private val vista = object : FrameLayout(act) {
+        override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> tocando = true
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { tocando = false; ultimoToque = System.currentTimeMillis() }
+            }
+            return super.dispatchTouchEvent(ev)
+        }
+    }
     private val contenido = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val pestanias = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
     private val scroll = ScrollView(act)
     private var actual = "actividad"
+    private var mensajeHasta = 0L
+    /** Aviso arriba de la sección; dura 6 s aunque la pantalla se refresque. */
     private var mensaje: String? = null
+        set(v) { field = v; mensajeHasta = 0L }
     private var busqueda = ""
-    private val refresco = Runnable { if (visible && (actual == "descargas" || actual == "actividad")) refrescar(); programarRefresco() }
-    private val alCambiar = Runnable { if (visible && (actual == "descargas" || actual == "actividad" || actual == "learning")) refrescar() }
+    private val pestaniasScroll by lazy { HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false } }
+    private val refresco = Runnable {
+        if (visible) {
+            val f = firma()
+            val vencioMensaje = mensaje != null && System.currentTimeMillis() > mensajeHasta
+            if (f != ultimaFirma || pendiente || vencioMensaje) refrescarSiConviene()
+        }
+        programarRefresco()
+    }
+    private val alCambiar = Runnable { if (visible && (actual == "descargas" || actual == "actividad" || actual == "learning")) refrescarSiConviene() }
+
+    /** Lo que cambia solo (sin que el usuario toque nada) en la sección abierta. */
+    private fun firma(): String = try {
+        when (actual) {
+            "descargas" -> GestorDescargas.lista(act).joinToString(";") { "${it.id}:${it.estado}:${it.bajados / (1L shl 20)}:${it.error}" } +
+                "|" + (GestorDescargas.hayRed(act)) + "|" + GestorDescargas.espacioLibre(act) / (1L shl 26)
+            "actividad" -> GestorTareas.listar(120).joinToString(";") { "${it.id}:${it.estado}:${(it.progreso * 100).toInt()}:${it.detalle}" }
+            else -> ultimaFirma
+        }
+    } catch (e: Exception) { ultimaFirma }
+
+    private fun refrescarSiConviene() {
+        if (tocando || System.currentTimeMillis() - ultimoToque < 700) { pendiente = true; return }
+        refrescar()
+    }
 
     val visible: Boolean get() = vista.visibility == View.VISIBLE
 
@@ -82,7 +122,7 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
             text = "Centro RAMA"; TemaKt.estilo(this, 19f, Colores.TEXTO, Peso.EXTRA, 1.0f); setPadding(dp(6f), 0, 0, 0)
         })
         columna.addView(cabecera)
-        val hs = HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false }
+        val hs = pestaniasScroll
         pestanias.setPadding(dp(14f), dp(4f), dp(14f), dp(10f))
         hs.addView(pestanias)
         columna.addView(hs)
@@ -125,10 +165,14 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
     }
 
     fun refrescar() {
+        pendiente = false
+        ultimaFirma = firma()
         pintarPestanias()
         val y = scroll.scrollY
         contenido.removeAllViews()
-        mensaje?.let { contenido.addView(aviso(it, Colores.ACENTO)); mensaje = null }
+        if (mensaje != null && mensajeHasta == 0L) mensajeHasta = System.currentTimeMillis() + 6000
+        if (mensaje != null && System.currentTimeMillis() > mensajeHasta) { mensaje = null; mensajeHasta = 0L }
+        mensaje?.let { contenido.addView(aviso(it, Colores.ACENTO)) }
         try {
             when (actual) {
                 "modelos" -> modelos()
@@ -144,7 +188,7 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
         scroll.post { scroll.scrollTo(0, y) }
     }
 
-    private fun ir(seccion: String) { actual = seccion; scroll.scrollTo(0, 0); refrescar() }
+    private fun ir(seccion: String) { actual = seccion; mensaje = null; mensajeHasta = 0L; scroll.scrollTo(0, 0); refrescar() }
 
     private fun pintarPestanias() {
         pestanias.removeAllViews()
@@ -159,6 +203,7 @@ class CentroRama(private val act: MainActivity, raiz: FrameLayout) {
                 setOnClickListener { ir(id) }
             }
             pestanias.addView(t, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8f) })
+            if (elegida) t.post { pestaniasScroll.smoothScrollTo((t.left - dp(24f)).coerceAtLeast(0), 0) }
         }
     }
 

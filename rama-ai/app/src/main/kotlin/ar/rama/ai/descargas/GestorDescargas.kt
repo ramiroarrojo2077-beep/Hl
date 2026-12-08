@@ -68,7 +68,7 @@ object GestorDescargas {
     private val pedidosPausa = ConcurrentHashMap.newKeySet<String>()
     private val pedidosCancelar = ConcurrentHashMap.newKeySet<String>()
     private val oyentes = CopyOnWriteArrayList<Runnable>()
-    private val principal = Handler(Looper.getMainLooper())
+    private val principal by lazy { Handler(Looper.getMainLooper()) }
     @Volatile private var avisoPendiente = false
     @Volatile private var base: BaseRama? = null
     @Volatile var actual: String? = null
@@ -448,12 +448,13 @@ object GestorDescargas {
         return EstadoDl.ERROR
     }
 
+    private val ES = java.util.Locale("es", "AR")
     @JvmStatic
     fun legible(b: Long): String = when {
         b < 0 -> "?"
-        b >= 1_000_000_000L -> String.format(java.util.Locale.ROOT, "%.2f GB", b / 1e9)
-        b >= 1_000_000L -> String.format(java.util.Locale.ROOT, "%.1f MB", b / 1e6)
-        b >= 1_000L -> String.format(java.util.Locale.ROOT, "%.0f KB", b / 1e3)
+        b >= 1_000_000_000L -> String.format(ES, "%.2f GB", b / 1e9)
+        b >= 1_000_000L -> String.format(ES, "%.1f MB", b / 1e6)
+        b >= 1_000L -> String.format(ES, "%.0f KB", b / 1e3)
         else -> "$b B"
     }
 

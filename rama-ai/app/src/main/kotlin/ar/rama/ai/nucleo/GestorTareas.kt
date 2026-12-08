@@ -170,7 +170,9 @@ object GestorTareas {
         if (resultado != null) cv.put("resultado", resultado)
         cv.put("error", error)
         if (progreso != null) cv.put("progreso", progreso)
-        db().update("tareas", cv, "id = ?", arrayOf(id.toString()))
+        // Una cancelación del usuario es definitiva: el trabajo que termina después no la pisa.
+        if (estado == EstadoTarea.CANCELADA) db().update("tareas", cv, "id = ?", arrayOf(id.toString()))
+        else db().update("tareas", cv, "id = ? AND estado != ?", arrayOf(id.toString(), EstadoTarea.CANCELADA.name))
         cancelaciones.remove(id); ultimaEscritura.remove(id)
         avisar()
     }

@@ -1,0 +1,74 @@
+# RAMA AI 4.2 — segundo plano, descargas, RAMA LEARNING y velocidad
+
+Actualización sobre la 4.1.0 (no es una app nueva). Se conservan el chat, los estilos,
+los niveles de pensamiento, la búsqueda web, los adjuntos, el catálogo, el ahorro de RAM,
+la importación de modelos y la identidad visual.
+
+## Arquitectura nueva
+
+| Pieza | Archivo | Qué hace |
+|---|---|---|
+| Núcleo de proceso | `nucleo/Nucleo.kt` | Motor, asistente e hilo `rama-motor` viven en el proceso, no en la Activity: el modelo no se recarga al rotar, cambiar de chat o volver a la app. |
+| Gestor de tareas | `nucleo/GestorTareas.kt` + `BaseRama.kt` (SQLite) | Tabla única de tareas: id, tipo, chat, modelo, estado, inicio/fin, progreso, detalle, resultado, error, cancelable. Las que quedan activas cuando muere el proceso pasan a «Interrumpida». |
+| Respuestas en segundo plano | `nucleo/Respuestas.kt`, `ServicioRama.java` | La respuesta sigue al salir de la app o cambiar de chat (servicio en primer plano). Guarda el texto parcial cada 1,5 s y la respuesta final en su chat; avisa con notificación y se cancela desde la app o la notificación. |
+| Descargas | `descargas/GestorDescargas.kt`, `ServicioDescargas.kt`, `Integridad.kt`, `GestorModelos.kt` | Descargas propias con HTTP Range (reanudables), cola, SHA-256, «sólo Wi-Fi», espera de red, servicio dataSync y notificación con Pausar/Cancelar. Las descargas en curso de la 4.1 (DownloadManager) se migran solas. |
+| Gestor de modelos | `descargas/GestorModelos.kt` | Una versión nueva se instala dejando la anterior como `.anterior`; sólo se borra cuando la nueva abre bien. Si no abre, vuelve la anterior. |
+| RAMA LEARNING | `aprendizaje/RamaLearning.kt`, `Vectorizador.kt`, `Adaptacion.kt` | Memoria local con búsqueda semántica, deduplicación y revisión; correcciones verificadas en fuentes; adaptadores LoRA aplicados en tiempo de ejecución. |
+| Mantenimiento | `nucleo/TrabajoMantenimiento.kt` | JobScheduler cada 6 h con controles de temperatura, batería, RAM, almacenamiento, CPU, horario y respuestas activas. |
+| Rendimiento | `nucleo/Rendimiento.kt`, `motor/BancoDePruebas.kt`, `motor/PerfilRespuesta.kt` | Medición real en el teléfono (TTFT, tok/s, reuso), calibración del motor y perfiles RÁPIDA / EQUILIBRADA / ANÁLISIS PROFUNDO. |
+| Centro RAMA | `CentroRama.kt` | Modelos, Descargas, RAMA LEARNING, Actividad RAMA, Rendimiento y Configuración (botón de chip en el encabezado y en Ajustes). |
+| Motor nativo | `cpp/rama_llama.cpp`, `cpp/CMakeLists.txt` | llama.cpp b13085 con reuso de prefijo, caché de prefijo en disco, métricas nativas, LoRA y variantes de CPU elegidas al arrancar. |
+
+## RAMA LEARNING: qué hace y qué NO
+
+- Aprende **guardando memoria local**: lo que pedís recordar («recordá que…»), lo que contás de vos y tus correcciones. Se usa como contexto en cada pregunta parecida.
+- Lo que detecta solo queda **para revisar** (no se usa hasta que lo aprobás), salvo que actives «Guardar sin revisar».
+- Las correcciones **no se toman como verdad**: se buscan en la web y Wikipedia y se puntúa el respaldo (coincidencia de términos, cantidad de fuentes y que las cifras aparezcan). Quedan «Respaldada», «Dudosa» o «Sin respaldo», y vos decidís.
+- **No modifica los pesos del modelo.** Puede aplicar un adaptador LoRA (.gguf) aparte, que se quita cuando quieras. Entrenar un LoRA en el teléfono no está disponible: llama.cpp no trae entrenamiento para Android y pediría más RAM de la que hay. Se puede exportar el dataset (JSONL) para entrenarlo en una PC.
+- Todo está en la base privada de la app. La única salida a internet es la verificación de correcciones, que se puede apagar.
+
+## Velocidad: mediciones
+
+Banco reproducible (`motor/BancoDePruebas.kt`): conversación fija de 8 turnos, Qwen3-1.7B Q4_K_M (RAMA LIVIANO), 96 tokens por respuesta y semilla fija. Medido en la PC con el mismo motor nativo (x86_64, 4 hilos).
+
+| Configuración | TTFT promedio | Tokens de prompt evaluados por turno | Reuso de caché KV | Tiempo total |
+|---|---|---|---|---|
+| 4.1 (antes) | 2238 ms | 298 | 58 % | 64,0 s |
+| + historial estable | 1261 ms | 172 | 74 % | 55,0 s |
+| + reuso del bloque de pensamiento vacío (4.2) | **734 ms (−67 %)** | **101** | **85 %** | **48,1 s (−25 %)** |
+
+- **Caché de prefijo en disco:** el prompt de sistema (363 tokens) se carga en 33 ms en lugar de evaluarse. La primera respuesta después de abrir el modelo pasa a TTFT de 144 ms.
+- **Calibración por teléfono:** «Rendimiento → Calibrar» prueba lote 512, todos los núcleos y caché KV F16, y sólo aplica una variante si mejora al menos 5 % en ese teléfono. En la PC, lote 512 quedó dentro del ruido y KV F16 dio +28 % de velocidad de prompt a cambio de más RAM, por eso no es la opción por defecto.
+- La velocidad de generación (tok/s) depende del procesador y no cambia: se ganó en no re-evaluar el contexto.
+
+## Pruebas realizadas
+
+| Prueba | Dónde | Resultado |
+|---|---|---|
+| Compilación Kotlin + Java + dex + APK firmado | build local | OK (`tools/build.sh`) |
+| Lógica pura: vectorizador, detección, clasificación, puntaje de respaldo, tabla SHA-256 de las 4 ediciones y todas sus fuentes | JVM (`tools/pruebas/correr.sh`) | 47/47 |
+| HTTP real del descargador: redirecciones, tamaño y SHA-256 publicados, reanudación con Range, archivo GGUF, fuente inexistente | JVM con red | 6/6 |
+| Arranque, detección del modelo instalado, carga del motor (backend de CPU elegido) y Centro RAMA | Emulador Android 14 | OK |
+| Descarga sin red → «Esperando conexión» con servicio en primer plano y notificación; Pausar | Emulador | OK |
+| Respuesta en segundo plano con la app cerrada | Emulador | ver informe |
+
+Las pruebas encontraron y corrigieron:
+- dos fuentes del catálogo heredadas de la 4.1 que ya no existen (HTTP 404);
+- el refresco del Centro RAMA, que podía perder toques;
+- un estado «Cancelada» que podía quedar pisado.
+
+## Límites de Android
+
+- **Respuestas en segundo plano:** usan un servicio en primer plano con notificación. Si el sistema igual mata la app (poca RAM, ahorro agresivo de algunos fabricantes), al volver se guarda lo que alcanzó a escribir y la tarea queda «Interrumpida» con «Reintentar».
+- **Descargas:** el servicio dataSync está limitado a unas 6 h por día en Android 15 o superior. Si Android no deja iniciarlo desde segundo plano, la descarga se retoma al abrir la app.
+- **Mantenimiento:** JobScheduler decide cuándo corre (puede demorarse horas). Sólo corre si se cumplen las condiciones.
+- **Fabricantes:** conviene excluir a RAMA de la optimización de batería.
+
+## Compilar
+
+```
+LLAMA_DIR=/ruta/llama.cpp-b13085 tools/nativo.sh                 # arm64-v8a
+LLAMA_DIR=/ruta/llama.cpp-b13085 ABI=x86_64 tools/nativo.sh      # opcional (emulador, Chromebook)
+KOTLIN_HOME=/ruta/kotlinc tools/build.sh                         # build/RamaAI-4.2.0.apk
+KOTLIN_HOME=/ruta/kotlinc tools/pruebas/correr.sh                # pruebas JVM
+```
