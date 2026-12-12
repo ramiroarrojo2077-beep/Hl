@@ -142,8 +142,11 @@ object VisionRama {
     class Resultado(val texto: String?, val error: String?)
 
     /**
-     * Mira [imagen] y escribe lo que ve. [pagina] = es una página de documento (se
-     * transcribe el texto). [alTexto] recibe el texto acumulado mientras se escribe.
+     * Mira [imagen] y responde. [pagina] = es una página de documento (se transcribe el
+     * texto). Con [pedido] responde sólo esa pregunta sobre la imagen (sin describirla
+     * entera ni dar datos del archivo); sin pedido, cuenta lo que se ve.
+     * Va sólo la pregunta, sin la charla previa: probado con el modelo real, la charla hace que
+     * repita la respuesta anterior en vez de mirar. [alTexto] recibe el texto acumulado mientras se escribe.
      */
     @JvmStatic
     fun mirar(ctx: Context, imagen: Bitmap, pagina: Boolean, pedido: String?, alTexto: (String) -> Unit, sigue: () -> Boolean): Resultado {
@@ -153,18 +156,11 @@ object VisionRama {
                 val b = escalar(imagen, LADO_MAX)
                 val rgb = aRgb(b)
                 val marcador = Llama.nativeMarcadorImagen()
-                val pregunta = when {
-                    pagina -> "Es una página de un documento. Transcribí todo el texto tal cual aparece, en orden, respetando títulos, listas y tablas. " +
-                        "Si hay gráficos o fotos, describilos en una línea."
-                    else -> "Decime qué hay en esta imagen: qué se ve, dónde parece ser y qué está pasando. Nombrá los objetos, animales, lugares y " +
-                        "detalles importantes, y transcribí textualmente todo el texto que se pueda leer (carteles, pantallas, papeles, etiquetas). Sé concreto."
-                } + (pedido?.takeIf { it.isNotBlank() }?.let { "\nAdemás tené en cuenta esta pregunta: $it" } ?: "")
-                val prompt = "<|im_start|>system\nSos RAMA VISIÓN. Mirás imágenes y contás con precisión lo que hay, en español. " +
-                    "No inventes nada que no se vea; si algo no se distingue, decilo. No digas quién es una persona por su cara.<|im_end|>\n" +
-                    "<|im_start|>user\n$marcador\n$pregunta<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+                val prompt = armarPrompt(marcador, pagina, pedido)
                 val sb = StringBuilder()
+                val pregunta = !pagina && !pedido.isNullOrBlank()
                 val n = Llama.nativeGenerarConImagen(handle, prompt, rgb, b.width, b.height, if (pagina) TOKENS_PAGINA else TOKENS_FOTO,
-                    0.3f, 0.9f, 20, System.nanoTime() and 0xFFFFFFFFL) { t ->
+                    if (pregunta) 0.1f else 0.3f, 0.9f, 20, System.nanoTime() and 0xFFFFFFFFL) { t ->
                     sb.append(t)
                     alTexto(sb.toString())
                     sigue()
@@ -180,6 +176,34 @@ object VisionRama {
                 programarCierre()
             }
         }
+    }
+
+    /** El prompt de visión (Qwen, sin razonar). Separado para poder probarlo. */
+    @JvmStatic
+    fun armarPrompt(marcador: String, pagina: Boolean, pedido: String?): String {
+        val p = pedido?.trim()?.takeIf { it.isNotEmpty() }
+        val sistema: String
+        val usuario: String
+        if (pagina) {
+            sistema = "Sos RAMA VISIÓN. Leés páginas de documentos y transcribís su texto con precisión, en español."
+            usuario = "Es una página de un documento. Transcribí todo el texto tal cual aparece, en orden, respetando títulos, listas y tablas. " +
+                "Si hay gráficos o fotos, describilos en una línea."
+        } else if (p == null) {
+            sistema = "Sos RAMA VISIÓN. Mirás imágenes y contás con precisión lo que hay, en español. " +
+                "No inventes nada que no se vea; si algo no se distingue, decilo. No digas quién es una persona por su cara."
+            usuario = "Decime qué hay en esta imagen: qué se ve, dónde parece ser y qué está pasando. Nombrá lo importante y transcribí " +
+                "el texto que se pueda leer (carteles, pantallas, papeles, etiquetas). Sé concreto."
+        } else {
+            // Probado con el modelo real: la instrucción corta después de la pregunta es lo que
+            // más evita que describa todo o invente (precios, horarios) lo que no se ve.
+            sistema = "Sos RAMA VISIÓN. Contestás en español preguntas sobre la imagen que te mandan, mirando con atención. " +
+                "No inventes: si la imagen no muestra la respuesta, decilo. No digas quién es una persona por su cara."
+            usuario = p +
+                "\n\n(Contestá sólo eso, directo, según lo que se ve en la imagen. Si no se ve, decí que en la imagen no aparece. " +
+                "No hables de la cámara ni del archivo.)"
+        }
+        return "<|im_start|>system\n$sistema<|im_end|>\n<|im_start|>user\n$marcador\n$usuario<|im_end|>\n" +
+            "<|im_start|>assistant\n<think>\n\n</think>\n\n"
     }
 
     // ------------------------------------------------------------ imágenes

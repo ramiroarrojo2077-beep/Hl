@@ -127,6 +127,13 @@ public final class MainActivity extends Activity {
     TextView tostada;
     long ultimaEtapa;
     Adjunto ultimoAdjunto;
+    /** El adjunto que va a salir con el próximo mensaje (se muestra arriba de la caja de texto). */
+    Adjunto adjuntoPendiente;
+    /** Hay un adjunto leyéndose para la caja de texto. */
+    boolean leyendoAdjunto;
+    /** Para descartar una lectura vieja si se quitó o cambió el adjunto mientras se leía. */
+    int lecturaAdjunto;
+    LinearLayout zonaAdjunto;
     /** Respuesta en segundo plano que esta pantalla está mostrando (null = ninguna). */
     Respuestas.EnCurso tareaVisible;
     NivelPensar nivel = NivelPensar.Companion.getPREDETERMINADO();
@@ -1013,6 +1020,13 @@ public final class MainActivity extends Activity {
         linearLayout.setOrientation(1);
         LinearLayout linearLayout2 = linearLayout;
         linearLayout.setPadding(TemaKt.dp(linearLayout2, 12.0f), 0, TemaKt.dp(linearLayout2, 12.0f), TemaKt.dp(linearLayout2, 12.0f));
+        LinearLayout zona = new LinearLayout(mainActivity);
+        zona.setOrientation(1);
+        zona.setVisibility(8);
+        this.zonaAdjunto = zona;
+        LinearLayout.LayoutParams lpZona = new LinearLayout.LayoutParams(-1, -2);
+        lpZona.bottomMargin = TemaKt.dp(mainActivity, 6.0f);
+        linearLayout.addView(zona, lpZona);
         LinearLayout linearLayout3 = new LinearLayout(mainActivity);
         linearLayout3.setOrientation(0);
         linearLayout3.setGravity(80);
@@ -1136,7 +1150,7 @@ public final class MainActivity extends Activity {
         }
         Editable text = editText.getText();
         Intrinsics.checkNotNullExpressionValue(text, "getText(...)");
-        boolean z = !StringsKt.isBlank(text);
+        boolean z = !StringsKt.isBlank(text) || this.adjuntoPendiente != null;
         ImageView imageView6 = this.botonEnviar;
         if (imageView6 == null) {
             Intrinsics.throwUninitializedPropertyAccessException("botonEnviar");
@@ -1837,11 +1851,19 @@ public final class MainActivity extends Activity {
 
     final void enviar(String texto) {
         String string = StringsKt.trim((CharSequence) texto).toString();
-        if (string.length() == 0) {
+        Adjunto pendiente = this.adjuntoPendiente;
+        if (string.length() == 0 && pendiente == null) {
+            if (this.leyendoAdjunto) {
+                avisar("Esperá un segundo: todavía estoy leyendo el archivo.");
+            }
             return;
         }
         if (this.generando) {
             avisar("Esperá que termine, o tocá el botón rojo para detener.");
+            return;
+        }
+        if (this.leyendoAdjunto && pendiente == null) {
+            avisar("Esperá un segundo: todavía estoy leyendo el archivo.");
             return;
         }
         Asistente asistente = Nucleo.asistente;
@@ -1849,15 +1871,117 @@ public final class MainActivity extends Activity {
             avisar("Dame un segundo, todavía me estoy despertando.");
             return;
         }
-        if (asegurarModelo(string)) {
-            EditText editText = this.entrada;
-            if (editText == null) {
-                Intrinsics.throwUninitializedPropertyAccessException("entrada");
-                editText = null;
-            }
-            editText.setText("");
+        if (pendiente != null) {
+            enviarConAdjunto(pendiente, string.length() == 0 ? AdjuntosRama.preguntaPorDefecto(pendiente) : string);
+            return;
+        }
+        // Seguimiento sobre la última foto: se vuelve a mirar para contestar.
+        Adjunto ultimo = this.ultimoAdjunto;
+        if (ultimo != null && "imagen".equals(ultimo.getTipo()) && ultimo.uri != null && ar.rama.ai.vision.VisionRama.instalada(this)
+                && AdjuntosRama.preguntaPorLaFoto(string, this.historial.size() - ultimo.enMensaje)) {
+            limpiarEntrada();
             quitarBienvenida();
             burbujaUsuario(string);
+            iniciarVision(string, string, ultimo);
+            return;
+        }
+        if (asegurarModelo(string)) {
+            limpiarEntrada();
+            quitarBienvenida();
+            burbujaUsuario(string);
+            lanzarRespuesta(string);
+        }
+    }
+
+    private void limpiarEntrada() {
+        EditText editText = this.entrada;
+        if (editText != null) {
+            editText.setText("");
+        }
+    }
+
+    /** Manda la pregunta junto con el adjunto que estaba esperando en la caja de texto. */
+    private void enviarConAdjunto(Adjunto adj, String pregunta) {
+        boolean esImagen = "imagen".equals(adj.getTipo());
+        boolean pdfSinTexto = "pdf".equals(adj.getTipo()) && adj.contenido == null;
+        // Una pregunta por los datos de la foto (cámara, fecha…) la contesta el modelo principal con el EXIF.
+        boolean conVision = esImagen && !Asistente.PREGUNTA_POR_DATOS.containsMatchIn(ar.rama.ai.motor.Texto.INSTANCE.normalizar(pregunta));
+        String marcado = Asistente.MARCA_ADJUNTO + adj.getNombre() + "\n" + pregunta;
+        // Si hay que recargar el modelo, asegurarModelo vuelve a llamar a enviar: el adjunto sigue esperando.
+        if (!conVision && !asegurarModelo(pregunta)) {
+            return;
+        }
+        quitarAdjuntoPendiente(false);
+        limpiarEntrada();
+        quitarBienvenida();
+        adj.recien = true;
+        adj.enMensaje = this.historial.size();
+        this.ultimoAdjunto = adj;
+        tarjetaAdjunto(adj);
+        burbujaUsuario(pregunta);
+        if (conVision) {
+            iniciarVision(marcado, pregunta, adj);
+            return;
+        }
+        if (pdfSinTexto) {
+            VistaRespuesta lectura = nuevaRespuesta(null);
+            lectura.mostrarPuntos();
+            AdjuntosRama.leerPaginas(this, adj, lectura, () -> {
+                if (this.lista != null) {
+                    this.lista.removeView(lectura.getVista());
+                }
+                lanzarRespuesta(marcado);
+            });
+            return;
+        }
+        lanzarRespuesta(marcado);
+    }
+
+    /** Respuesta de RAMA VISIÓN a una pregunta sobre una foto. */
+    private void iniciarVision(String paraElChat, String pregunta, Adjunto adj) {
+        this.historial.add(new Mensaje("user", paraElChat));
+        guardarChat();
+        VistaRespuesta vista = nuevaRespuesta(null);
+        vista.mostrarPuntos();
+        AdjuntosRama.responderSobreImagen(this, adj, pregunta, vista);
+    }
+
+    /** RAMA VISIÓN está trabajando para este chat: el botón pasa a "detener". */
+    final void empezarVision() {
+        this.generando = true;
+        this.detener = false;
+        pintarBotonEnviar();
+    }
+
+    final void salirDeVision() {
+        if (this.generando && this.tareaVisible == null) {
+            this.generando = false;
+            pintarBotonEnviar();
+        }
+    }
+
+    /** Guarda la respuesta de visión en su chat (aunque ya se esté viendo otro). */
+    final void terminarVision(String chat, String texto) {
+        if (chat.equals(this.chatActual)) {
+            this.historial.add(new Mensaje("assistant", texto));
+            salirDeVision();
+            guardarChat();
+            return;
+        }
+        try {
+            Conversaciones c = this.conversaciones;
+            if (c != null) {
+                ArrayList<Mensaje> mensajes = new ArrayList<>(c.cargar(chat));
+                mensajes.add(new Mensaje("assistant", texto));
+                c.guardar(chat, mensajes, null);
+            }
+        } catch (Exception e) {
+        }
+    }
+
+    /** Burbuja de respuesta + pedido al motor. La burbuja del usuario ya está puesta. */
+    private void lanzarRespuesta(String string) {
+        {
             NivelPensar nivelPensar = this.nivel;
             VistaRespuesta vistaRespuestaNuevaRespuesta = nuevaRespuesta(nivelPensar);
             TarjetaPensar tarjetaPensarAgregarTarjeta = this.mostrarRazonamiento ? vistaRespuestaNuevaRespuesta.agregarTarjeta(nivelPensar, new MainActivity$$ExternalSyntheticLambda2(this)) : null;
@@ -2012,6 +2136,9 @@ public final class MainActivity extends Activity {
         Respuestas.EnCurso enCurso = this.tareaVisible;
         if (enCurso != null) {
             Respuestas.cancelar(enCurso);
+        } else {
+            // Lo que estaba haciendo era RAMA VISIÓN (mirar una foto o leer páginas).
+            ar.rama.ai.vision.VisionRama.cancelar();
         }
         avisar("Deteniendo…");
     }
@@ -2847,74 +2974,90 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /**
+     * Lo adjuntado (galería, cámara, archivo o compartido desde otra app) no se manda solo:
+     * queda arriba de la caja de texto, como parte del próximo mensaje, para escribir qué se
+     * quiere saber y mandarlo junto.
+     */
     final void procesarAdjunto(Uri uri) {
-        quitarBienvenida();
-        TextView textView = new TextView(this);
-        textView.setText("Leyendo el archivo…");
-        TemaKt.estilo(textView, 13.5f, Colores.TEXTO_2, Peso.MEDIO, 1.0f);
-        TextView textView2 = textView;
-        TemaKt.relleno(textView2, TemaKt.dp(textView2, 14.0f), TemaKt.dp(textView2, 11.0f));
-        textView.setBackground(TemaKt.redondeado$default(Colores.SUPERFICIE, TemaKt.dp(textView2, 12.0f), Colores.BORDE, TemaKt.dp(textView2, 1.0f), null, 16, null));
-        LinearLayout linearLayout = this.lista;
-        if (linearLayout == null) {
-            Intrinsics.throwUninitializedPropertyAccessException("lista");
-            linearLayout = null;
-        }
-        linearLayout.addView(textView2, VistasKt.lp$default(-2, -2, 0.0f, new MainActivity$$ExternalSyntheticLambda32(this), 4, null));
-        alFinal();
-        enSegundoPlano("leyendo el archivo", new MainActivity$$ExternalSyntheticLambda33(this, uri, textView));
-    }
-
-    /* JADX INFO: Access modifiers changed from: private */
-    public static final Unit procesarAdjunto$lambda$150(MainActivity mainActivity, LinearLayout.LayoutParams lp) {
-        Intrinsics.checkNotNullParameter(lp, "$this$lp");
-        lp.gravity = 8388613;
-        lp.topMargin = TemaKt.dp(mainActivity, 10.0f);
-        return Unit.INSTANCE;
-    }
-
-    /* JADX INFO: Access modifiers changed from: private */
-    public static final Unit procesarAdjunto$lambda$153(MainActivity mainActivity, Uri uri, TextView textView) {
-        Adjunto adjuntoAnalizar;
+        int turno = ++this.lecturaAdjunto;
+        this.leyendoAdjunto = true;
+        this.adjuntoPendiente = null;
+        String nombre;
         try {
-            adjuntoAnalizar = AnalizadorAdjuntos.INSTANCE.analizar(mainActivity, uri);
-        } catch (Exception unused) {
-            adjuntoAnalizar = null;
+            nombre = AnalizadorAdjuntos.INSTANCE.nombreYTamanio(this, uri).getFirst();
+        } catch (Exception e) {
+            nombre = "Archivo";
         }
-        final Adjunto analizado = adjuntoAnalizar;
-        mainActivity.principal.post(() -> procesarAdjunto$lambda$153$lambda$152(mainActivity, textView, analizado, uri));
-        return Unit.INSTANCE;
+        mostrarChipAdjunto(null, nombre);
+        pintarBotonEnviar();
+        Thread hilo = new Thread(() -> {
+            Adjunto leido;
+            try {
+                leido = AnalizadorAdjuntos.INSTANCE.analizar(this, uri);
+            } catch (Throwable t) {
+                leido = null;
+            }
+            final Adjunto adjunto = leido;
+            this.principal.post(() -> alLeerAdjunto(turno, adjunto, uri));
+        }, "rama-adjunto");
+        hilo.start();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static final void procesarAdjunto$lambda$153$lambda$152(MainActivity mainActivity, TextView textView, Adjunto adjunto, Uri uri) {
-        LinearLayout linearLayout = mainActivity.lista;
-        if (linearLayout == null) {
-            Intrinsics.throwUninitializedPropertyAccessException("lista");
-            linearLayout = null;
-        }
-        linearLayout.removeView(textView);
-        if (adjunto == null) {
-            mainActivity.burbujaRama("No pude leer ese archivo. Puede que la app que lo comparte no me dé acceso.");
+    private void alLeerAdjunto(int turno, Adjunto adjunto, Uri uri) {
+        if (turno != this.lecturaAdjunto) {
             return;
         }
-        mainActivity.ultimoAdjunto = adjunto;
-        mainActivity.tarjetaAdjunto(adjunto);
-        VistaRespuesta vistaRespuestaBurbujaRama = mainActivity.burbujaRama(adjunto.getResumen());
-        if (!adjunto.getDatos().isEmpty()) {
-            vistaRespuestaBurbujaRama.getPie().addView(mainActivity.fichaDatos(adjunto.getDatos()), VistasKt.lp$default(-1, -2, 0.0f, new MainActivity$$ExternalSyntheticLambda18(mainActivity), 4, null));
+        this.leyendoAdjunto = false;
+        if (adjunto == null) {
+            quitarAdjuntoPendiente(true);
+            avisar("No pude leer ese archivo. Puede que la app que lo comparte no me dé acceso.");
+            return;
         }
-        mainActivity.historial.add(new Mensaje("assistant", adjunto.getResumen()));
-        mainActivity.guardarChat();
-        mainActivity.avisar("Preguntame lo que quieras sobre el archivo.");
-        AdjuntosRama.completar(mainActivity, adjunto, uri, vistaRespuestaBurbujaRama);
+        adjunto.uri = uri;
+        this.adjuntoPendiente = adjunto;
+        mostrarChipAdjunto(adjunto, adjunto.getNombre());
+        EditText editText = this.entrada;
+        if (editText != null) {
+            editText.setHint(AdjuntosRama.pista(adjunto));
+            editText.requestFocus();
+            try {
+                ((android.view.inputmethod.InputMethodManager) getSystemService("input_method")).showSoftInput(editText, 0);
+            } catch (Exception e) {
+            }
+        }
+        pintarBotonEnviar();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static final Unit procesarAdjunto$lambda$153$lambda$152$lambda$151(MainActivity mainActivity, LinearLayout.LayoutParams lp) {
-        Intrinsics.checkNotNullParameter(lp, "$this$lp");
-        lp.topMargin = TemaKt.dp(mainActivity, 8.0f);
-        return Unit.INSTANCE;
+    private void mostrarChipAdjunto(Adjunto adjunto, String nombre) {
+        LinearLayout zona = this.zonaAdjunto;
+        if (zona == null) {
+            return;
+        }
+        zona.removeAllViews();
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        zona.addView(AdjuntosRama.chip(this, adjunto, nombre, () -> {
+            quitarAdjuntoPendiente(true);
+            return Unit.INSTANCE;
+        }), lp);
+        zona.setVisibility(0);
+    }
+
+    /** Saca el adjunto de la caja de texto (con la X, o porque ya salió con el mensaje). */
+    final void quitarAdjuntoPendiente(boolean conLaX) {
+        this.lecturaAdjunto++;
+        this.leyendoAdjunto = false;
+        this.adjuntoPendiente = null;
+        LinearLayout zona = this.zonaAdjunto;
+        if (zona != null) {
+            zona.removeAllViews();
+            zona.setVisibility(8);
+        }
+        EditText editText = this.entrada;
+        if (editText != null) {
+            editText.setHint("Preguntale a Rama…");
+        }
+        pintarBotonEnviar();
     }
 
     final void tarjetaAdjunto(Adjunto adjunto) {

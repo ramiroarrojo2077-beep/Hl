@@ -44,7 +44,9 @@ class Asistente @JvmOverloads constructor(
         }
     }
 
-    fun responder(pregunta: String, historial: List<Mensaje>, adjunto: Adjunto?, ajustes: AjustesRama, oyente: OyenteRama): RespuestaRama {
+    fun responder(preguntaConMarca: String, historial: List<Mensaje>, adjunto: Adjunto?, ajustes: AjustesRama, oyente: OyenteRama): RespuestaRama {
+        // «📎 archivo» va arriba del mensaje sólo para mostrarlo en el chat: no es parte de la pregunta.
+        val pregunta = sinMarcaDeAdjunto(preguntaConMarca)
         cancelado = false
         val pasos = ArrayList<PasoRama>()
         fun paso(tipo: TipoPaso, titulo: String, detalle: String) {
@@ -179,7 +181,7 @@ class Asistente @JvmOverloads constructor(
         if (!recuerdos.isNullOrEmpty()) paso(TipoPaso.BASE, "RAMA LEARNING",
             if (recuerdos.contains("CONOCIMIENTO GUARDADO")) "uso lo que aprendí de la web y guardé en el teléfono" else "uso recuerdos verificados que guardaste")
         val contexto = listOfNotNull(recuerdos?.takeIf { it.isNotEmpty() },
-            armarContexto(dato, local, if (usaAdjunto) adjunto else null, fuentes, paginas, (m.contexto * 3 / 2).coerceIn(2000, 24000)).takeIf { it.isNotEmpty() }).joinToString("\n\n")
+            armarContexto(dato, local, if (usaAdjunto) adjunto else null, fuentes, paginas, (m.contexto * 3 / 2).coerceIn(2000, 24000), plano).takeIf { it.isNotEmpty() }).joinToString("\n\n")
         val pedido = (if (m.piensaConThink && nivel.piensa) Identidad.INSTANCE.pedidoDelNivel(nivel) else null) ?: ""
         val sinFuentes = contexto.isEmpty() && esFactual(plano)
         var armado = armarPrompt(m, sistema, historial, contexto, pregunta, pedido, sinFuentes, maxRespuesta,
@@ -286,17 +288,23 @@ class Asistente @JvmOverloads constructor(
     class Armado(val prompt: String, val presupuesto: Int)
 
     fun armarContexto(dato: String?, local: List<String>, adjunto: Adjunto?, fuentes: List<Resultado>, paginas: Map<String, String>,
-                      maxContenido: Int = 6000): String {
+                      maxContenido: Int = 6000, plano: String = ""): String {
         val sb = StringBuilder()
         if (dato != null) sb.append("DATO VERIFICADO (calculado por una herramienta exacta):\n").append(dato).append("\n\n")
         if (adjunto != null) {
-            sb.append("ARCHIVO ADJUNTO «").append(adjunto.nombre).append("» (").append(adjunto.tipo).append("):\n")
-            for ((k, v) in adjunto.datos) sb.append("- ").append(k).append(": ").append(v).append('\n')
-            sb.append(adjunto.resumen.take(1500)).append("\n\n")
+            // Los datos técnicos (cámara, fecha, resolución…) sólo si se preguntan: si no, el modelo
+            // los repite en vez de contestar lo que se le preguntó.
+            val tecnicos = !plano.isEmpty() && PREGUNTA_POR_DATOS.containsMatchIn(plano)
+            val esImagen = adjunto.tipo == "imagen"
+            sb.append("ARCHIVO ADJUNTO «").append(adjunto.nombre).append("» (").append(adjunto.tipo).append("). ")
+                .append("Respondé exactamente lo que el usuario pregunta sobre él; no lo describas entero ni des datos técnicos que no pidió.\n")
+            if (tecnicos || plano.isEmpty()) for ((k, v) in adjunto.datos) sb.append("- ").append(k).append(": ").append(v).append('\n')
+            if (!esImagen || tecnicos || plano.isEmpty()) sb.append(adjunto.resumen.take(1500)).append("\n")
+            sb.append('\n')
             val contenido = adjunto.contenido
             if (!contenido.isNullOrBlank()) {
                 sb.append(when (adjunto.tipo) {
-                    "imagen" -> "LO QUE SE VE EN LA IMAGEN (RAMA VISIÓN la miró; usalo como si la vieras):\n"
+                    "imagen" -> "LO QUE RAMA VISIÓN YA VIO EN LA IMAGEN (usalo como si la vieras):\n"
                     "pdf", "documento" -> "TEXTO DEL DOCUMENTO:\n"
                     else -> "CONTENIDO DEL ARCHIVO:\n"
                 })
@@ -405,6 +413,19 @@ class Asistente @JvmOverloads constructor(
         @JvmField val CLIMA = Regex("\\b(clima|pronostico|temperatura|llueve|llover|lluvia|hace frio|hace calor)\\b")
         @JvmField val NOTICIAS = Regex("\\b(noticia|noticias|novedades|ultimo momento|que paso|que esta pasando|actualidad)\\b")
         @JvmField val PREGUNTA_POR_ADJUNTO = Regex("\\b(archivo|foto|fotito|imagen|captura|pdf|video|adjunt\\w*|documento|planilla|hoja|diapositiva\\w*|codigo|texto|esto|esta|este|eso|ahi|que (dice|hay|ves|se ve|aparece)|lo que te (mande|pase))\\b")
+        /** La pregunta pide datos técnicos del archivo (cámara, fecha, tamaño…). Sobre texto normalizado. */
+        @JvmField val PREGUNTA_POR_DATOS = Regex("\\b(camara|celular|telefono|movil|con que (la )?(saco|sacaron|tomo|tomaron)|que (celu|celular|telefono|camara)|exif|metadato\\w*|resolucion|pixeles|megapixel\\w*|cuando (la |lo )?(saco|sacaron|tomo|tomaron|hizo|hicieron|creo|crearon)|fecha|gps|coordenadas|cuanto pesa|peso del|tamano del archivo|que formato|duracion|cuantas paginas|fps)\\b")
+
+        /** Saca el «📎 nombre» con el que se muestra un mensaje que llevó un adjunto. */
+        @JvmStatic
+        fun sinMarcaDeAdjunto(texto: String): String {
+            if (!texto.startsWith(MARCA_ADJUNTO)) return texto
+            val i = texto.indexOf('\n')
+            return if (i < 0) "" else texto.substring(i + 1).trim()
+        }
+
+        const val MARCA_ADJUNTO = "📎 "
+
         @JvmField val MULETILLAS = Regex("(?i)^\\s*(rama[,\\s]+)?((por favor|porfa)\\s+)?(busca(me)?|buscar|googlea(me)?|investiga|fijate|decime|contame|me (podes|podrias) decir|quiero saber|sabes|necesito saber)\\b( (en|por) (internet|la web|google))?( (si|que|sobre|acerca de))?")
 
         /**

@@ -113,103 +113,226 @@ object AdjuntosRama {
         return false
     }
 
-    // ------------------------------------------------------------ mirar / leer
+    // ------------------------------------------------------------ adjunto en el mensaje
 
-    /** Después de mostrar el adjunto: lo mira (foto) o lee sus páginas (PDF sin texto). */
+    /**
+     * La ficha del adjunto que va a salir con el próximo mensaje (arriba de la caja de texto):
+     * miniatura, nombre, tipo y una X para sacarlo. [adj] null = todavía lo estoy leyendo.
+     */
     @JvmStatic
-    fun completar(a: MainActivity, adj: Adjunto, uri: Uri, vista: VistaRespuesta) {
-        val esImagen = adj.tipo == "imagen"
-        val esPdfSinTexto = adj.tipo == "pdf" && adj.contenido == null
-        if (!esImagen && !esPdfSinTexto) return
-        if (VisionRama.instalada(a)) mirar(a, adj, uri, vista)
-        else ofrecerVision(a, adj, uri, vista, esImagen)
+    fun chip(a: MainActivity, adj: Adjunto?, nombre: String, alQuitar: () -> Unit): android.view.View {
+        val fila = LinearLayout(a)
+        fila.orientation = LinearLayout.HORIZONTAL
+        fila.gravity = android.view.Gravity.CENTER_VERTICAL
+        fila.background = TemaKt.redondeado(Colores.SUPERFICIE, TemaKt.dp(a, 16f).toFloat(), Colores.BORDE, TemaKt.dp(a, 1f), null)
+        fila.setPadding(TemaKt.dp(a, 6f), TemaKt.dp(a, 6f), TemaKt.dp(a, 4f), TemaKt.dp(a, 6f))
+        val lado = TemaKt.dp(a, 48f)
+        val mini = adj?.miniatura
+        val icono = android.widget.ImageView(a)
+        if (mini != null) {
+            icono.setImageBitmap(mini)
+            icono.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            icono.clipToOutline = true
+            icono.outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: android.view.View, o: android.graphics.Outline) {
+                    o.setRoundRect(0, 0, v.width, v.height, TemaKt.dp(a, 11f).toFloat())
+                }
+            }
+        } else {
+            icono.setImageDrawable(Icono(Trazos.INSTANCE.documento(), Colores.TEXTO_2, 2f, false, null))
+            val r = TemaKt.dp(a, 13f)
+            icono.setPadding(r, r, r, r)
+            icono.background = TemaKt.redondeado(Colores.SUPERFICIE_ALTA, TemaKt.dp(a, 11f).toFloat(), 0, 0, null)
+        }
+        fila.addView(icono, LinearLayout.LayoutParams(lado, lado))
+        val textos = LinearLayout(a)
+        textos.orientation = LinearLayout.VERTICAL
+        val t1 = android.widget.TextView(a)
+        t1.text = nombre
+        TemaKt.estilo(t1, 13.5f, Colores.TEXTO, Peso.NEGRITA, 1.2f)
+        t1.maxLines = 1
+        t1.ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+        textos.addView(t1)
+        val t2 = android.widget.TextView(a)
+        t2.text = if (adj == null) "Leyendo…" else adj.tipo + " · " + AnalizadorAdjuntos.INSTANCE.pesoLegible(adj.tamanioBytes) +
+            " · escribí qué querés saber"
+        TemaKt.estilo(t2, 11.5f, Colores.TEXTO_3, Peso.MEDIO, 1.0f)
+        t2.maxLines = 1
+        t2.ellipsize = android.text.TextUtils.TruncateAt.END
+        textos.addView(t2)
+        fila.addView(textos, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = TemaKt.dp(a, 10f); rightMargin = TemaKt.dp(a, 6f) })
+        val x = VistasKt.botonIcono(a, Trazos.INSTANCE.cerrar(), "Quitar el adjunto", 34f, 16f, Colores.TEXTO_2, 0, 0, false) { alQuitar(); kotlin.Unit }
+        fila.addView(x, LinearLayout.LayoutParams(TemaKt.dp(a, 34f), TemaKt.dp(a, 34f)))
+        return fila
     }
 
-    private fun ofrecerVision(a: MainActivity, adj: Adjunto, uri: Uri, vista: VistaRespuesta, esImagen: Boolean) {
+    /** Lo que se pregunta si se manda el adjunto sin escribir nada. */
+    @JvmStatic
+    fun preguntaPorDefecto(adj: Adjunto): String = when (adj.tipo) {
+        "imagen" -> "¿Qué hay en esta imagen?"
+        "video" -> "¿Qué es este video?"
+        else -> "Resumime este archivo."
+    }
+
+    /** Pista de la caja de texto mientras hay un adjunto esperando. */
+    @JvmStatic
+    fun pista(adj: Adjunto): String = if (adj.tipo == "imagen") "¿Qué querés saber de la foto?" else "¿Qué querés saber del archivo?"
+
+    private val SOBRE_LA_FOTO = Regex("\\b(foto|fotito|fotografia|imagen|captura|pantallazo|se ve|ves|aparece|aparecen|sale|salen|hay en|hay ahi|en la foto|dibujo|cartel|color|colores|fondo|izquierda|derecha|arriba|abajo)\\b")
+    private val VAGA = Regex("\\b(esto|esta|este|eso|esa|ese|estos|estas|ahi|aca|cual|cuales|cuantos|cuantas|que dice|que es|quien|donde)\\b")
+
+    /**
+     * Una pregunta de seguimiento habla de la última foto (y hay que volver a mirarla):
+     * la nombra, o es vaga («¿y eso qué es?») y la foto se mandó hace poco.
+     */
+    @JvmStatic
+    fun preguntaPorLaFoto(texto: String, mensajesDesde: Int): Boolean {
+        val p = ar.rama.ai.motor.Texto.INSTANCE.normalizar(texto)
+        if (ar.rama.ai.motor.Asistente.PREGUNTA_POR_DATOS.containsMatchIn(p)) return false
+        if (SOBRE_LA_FOTO.containsMatchIn(p)) return true
+        return mensajesDesde <= 4 && VAGA.containsMatchIn(p)
+    }
+
+    /**
+     * Responde [pregunta] mirando la foto con RAMA VISIÓN, en [vista]. Lo que importa es la
+     * pregunta: no se describe la foto entera ni se dan datos del archivo.
+     */
+    @JvmStatic
+    fun responderSobreImagen(a: MainActivity, adj: Adjunto, pregunta: String, vista: VistaRespuesta) {
+        val uri = adj.uri
+        if (uri == null) {
+            terminar(a, vista, a.chatActual, "No tengo la foto a mano para mirarla de nuevo: mandámela otra vez.")
+            return
+        }
+        if (!VisionRama.instalada(a)) {
+            ofrecerVision(a, vista, true) { responderSobreImagen(a, adj, pregunta, vista) }
+            return
+        }
+        val chat = a.chatActual
+        a.empezarVision()
+        vista.mostrarPuntos()
+        var ultimo = 0L
+        a.enSegundoPlano("mirando la imagen") {
+            var r: VisionRama.Resultado
+            try {
+                val img = VisionRama.cargarImagen(a, uri)
+                r = if (img == null) VisionRama.Resultado(null, "no pude abrir la foto (puede que ya no esté o que la app que la compartió no me deje)")
+                else try {
+                    VisionRama.mirar(a, img, false, pregunta, { parcial ->
+                        val ahora = System.currentTimeMillis()
+                        if (ahora - ultimo > 250) {
+                            ultimo = ahora
+                            a.principal.post { vista.quitarPuntos(); vista.mostrarTexto(Markdown.INSTANCE.formatear(parcial, emptyList(), null), false); a.alFinal() }
+                        }
+                    }, { !a.detener && !a.isFinishing })
+                } finally { img.recycle() }
+            } catch (t: Throwable) {
+                r = VisionRama.Resultado(null, t.message ?: t.javaClass.simpleName)
+            }
+            val texto = r.texto
+            if (texto != null) synchronized(adj) {
+                // Lo que ya se vio queda para que el modelo principal también pueda usarlo.
+                adj.contenido = ((adj.contenido?.let { it + "\n\n" } ?: "") + "Pregunta: $pregunta\nRespuesta: $texto").takeLast(6000)
+            }
+            val fin = texto ?: if (a.detener) "(detenido)" else "No pude mirar la foto: ${r.error ?: "error"}."
+            a.principal.post { terminar(a, vista, chat, fin) }
+            kotlin.Unit
+        }
+    }
+
+    private fun terminar(a: MainActivity, vista: VistaRespuesta, chat: String, texto: String) {
+        vista.quitarPuntos()
+        vista.mostrarTexto(Markdown.INSTANCE.formatear(texto, emptyList(), null), false)
+        a.terminarVision(chat, texto)
+        a.alFinal()
+    }
+
+    /**
+     * PDF escaneado (sin texto que Android deje extraer): lee hasta [PAGINAS_PDF] páginas con
+     * RAMA VISIÓN y después [listo] sigue con la respuesta normal. [vista] muestra el avance.
+     */
+    @JvmStatic
+    fun leerPaginas(a: MainActivity, adj: Adjunto, vista: VistaRespuesta, listo: Runnable) {
+        val uri = adj.uri
+        if (uri == null) { listo.run(); return }
+        if (!VisionRama.instalada(a)) {
+            ofrecerVision(a, vista, false) { leerPaginas(a, adj, vista, listo) }
+            return
+        }
+        a.empezarVision()
+        vista.mostrarTexto(Markdown.INSTANCE.formatear("_Leyendo las páginas con RAMA VISIÓN…_", emptyList(), null), false)
+        a.enSegundoPlano("leyendo el documento") {
+            val texto = StringBuilder()
+            try {
+                val paginas = VisionRama.paginasPdf(a, uri, PAGINAS_PDF)
+                for ((n, img) in paginas.withIndex()) {
+                    if (a.detener) { img.recycle(); continue }
+                    a.principal.post {
+                        vista.mostrarTexto(Markdown.INSTANCE.formatear("_Leyendo la página ${n + 1} de ${paginas.size} con RAMA VISIÓN…_", emptyList(), null), false)
+                    }
+                    val r = try { VisionRama.mirar(a, img, true, null, { }, { !a.detener && !a.isFinishing }) } finally { img.recycle() }
+                    r.texto?.let { texto.append("— Página ${n + 1} —\n").append(it).append("\n\n") }
+                }
+            } catch (t: Throwable) {
+            }
+            val fin = texto.toString().trim()
+            if (fin.isNotEmpty()) adj.contenido = fin
+            a.principal.post {
+                a.salirDeVision()
+                if (a.detener) vista.mostrarTexto(Markdown.INSTANCE.formatear("(detenido)", emptyList(), null), false)
+                else listo.run()
+            }
+            kotlin.Unit
+        }
+    }
+
+    private fun ofrecerVision(a: MainActivity, vista: VistaRespuesta, esImagen: Boolean, alInstalar: () -> Unit) {
+        vista.quitarPuntos()
+        vista.mostrarTexto(Markdown.INSTANCE.formatear(
+            if (esImagen) "Para contestarte sobre la foto tengo que mirarla, y para eso necesito **RAMA VISIÓN**."
+            else "Este PDF no trae texto que Android me deje extraer (es escaneado): para leerlo necesito **RAMA VISIÓN**.",
+            emptyList(), null), false)
         val pie = vista.pie
         val estado = android.widget.TextView(a)
-        val enCurso = VisionRama.estado(a)
-        estado.text = enCurso ?: if (esImagen)
-            "Para ver qué hay en la foto (objetos, lugares, texto) necesito RAMA VISIÓN: un modelo de ${VisionRama.MODELO.parametros} " +
-                "que mira imágenes en el teléfono, sin internet. Pesa ${ar.rama.ai.descargas.GestorDescargas.legible(VisionRama.bytesTotales())}."
-        else "Este PDF no trae texto que Android me deje extraer (o es escaneado). Con RAMA VISIÓN leo sus páginas como si las mirara. " +
-            "Pesa ${ar.rama.ai.descargas.GestorDescargas.legible(VisionRama.bytesTotales())}."
+        estado.text = VisionRama.estado(a) ?: ("Es un modelo de ${VisionRama.MODELO.parametros} que mira imágenes en el teléfono, sin internet. " +
+            "Pesa ${ar.rama.ai.descargas.GestorDescargas.legible(VisionRama.bytesTotales())}. Cuando termine de bajar, te contesto solo.")
         TemaKt.estilo(estado, 12.5f, Colores.TEXTO_2, Peso.MEDIO, 1.3f)
         pie.addView(estado, LinearLayout.LayoutParams(-1, -2).apply { topMargin = TemaKt.dp(a, 10f) })
-        val accion = if (esImagen) "Mirar la foto" else "Leer las páginas"
         lateinit var boton: android.widget.TextView
-        boton = VistasKt.boton(a, if (VisionRama.descargando(a)) accion else "Descargar RAMA VISIÓN", Colores.ACENTO, null, false) {
+        var vigilando = false
+        fun listo() { pie.removeView(estado); pie.removeView(boton); alInstalar() }
+        val vigilar = object : Runnable {
+            override fun run() {
+                if (a.isFinishing || !boton.isAttachedToWindow) return
+                if (VisionRama.instalada(a)) { listo(); return }
+                if (!VisionRama.descargando(a)) {
+                    vigilando = false
+                    estado.text = VisionRama.estado(a) ?: "La descarga se detuvo."
+                    boton.text = "Descargar RAMA VISIÓN"
+                    return
+                }
+                VisionRama.estado(a)?.let { estado.text = "$it · cuando termine te contesto" }
+                a.principal.postDelayed(this, 3000)
+            }
+        }
+        fun vigilar() { if (!vigilando) { vigilando = true; a.principal.postDelayed(vigilar, 3000) } }
+        boton = VistasKt.boton(a, if (VisionRama.descargando(a)) "Bajando RAMA VISIÓN…" else "Descargar RAMA VISIÓN", Colores.ACENTO, null, false) {
             when {
-                VisionRama.instalada(a) -> { pie.removeView(estado); pie.removeView(boton); mirar(a, adj, uri, vista) }
-                VisionRama.descargando(a) -> a.avisar(VisionRama.estado(a) ?: "Bajando RAMA VISIÓN…")
+                VisionRama.instalada(a) -> listo()
+                VisionRama.descargando(a) -> { a.avisar(VisionRama.estado(a) ?: "Bajando RAMA VISIÓN…"); vigilar() }
                 else -> {
                     val error = VisionRama.descargar(a)
                     if (error != null) a.avisar("No pude empezar la descarga: $error")
                     else {
-                        estado.text = "Bajando RAMA VISIÓN… Cuando termine la miro sola. Podés seguir usando RAMA mientras tanto."
-                        boton.text = accion
-                        // Al terminar la descarga mira la foto sola (si la pantalla sigue abierta).
-                        val vigilar = object : Runnable {
-                            override fun run() {
-                                if (a.isFinishing || pie.parent == null && !boton.isAttachedToWindow) return
-                                if (VisionRama.instalada(a)) { pie.removeView(estado); pie.removeView(boton); mirar(a, adj, uri, vista); return }
-                                if (!VisionRama.descargando(a)) {
-                                    estado.text = VisionRama.estado(a) ?: "La descarga se detuvo."
-                                    boton.text = "Descargar RAMA VISIÓN"
-                                    return
-                                }
-                                VisionRama.estado(a)?.let { estado.text = it + " · cuando termine la miro sola" }
-                                a.principal.postDelayed(this, 3000)
-                            }
-                        }
-                        a.principal.postDelayed(vigilar, 3000)
+                        estado.text = "Bajando RAMA VISIÓN… Cuando termine te contesto solo. Podés seguir usando RAMA mientras tanto."
+                        boton.text = "Bajando RAMA VISIÓN…"
+                        vigilar()
                     }
                 }
             }
             kotlin.Unit
         }
         pie.addView(boton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = TemaKt.dp(a, 8f) })
-    }
-
-    private fun mirar(a: MainActivity, adj: Adjunto, uri: Uri, vista: VistaRespuesta) {
-        val esImagen = adj.tipo == "imagen"
-        val base = adj.resumen
-        val titulo = if (esImagen) "**Lo que veo:**" else "**Lo que dice:**"
-        vista.mostrarTexto(Markdown.INSTANCE.formatear("$base\n\n$titulo\n_Mirando con RAMA VISIÓN…_", emptyList(), null), false)
-        var ultimo = 0L
-        a.enSegundoPlano("mirando la imagen") {
-            val texto = StringBuilder()
-            var error: String? = null
-            val imagenes: List<Bitmap> = if (esImagen) listOfNotNull(VisionRama.cargarImagen(a, uri)) else VisionRama.paginasPdf(a, uri, PAGINAS_PDF)
-            if (imagenes.isEmpty()) error = "no pude abrir la imagen"
-            for ((n, img) in imagenes.withIndex()) {
-                val previo = texto.toString()
-                val encabezado = if (!esImagen && imagenes.size > 1) "— Página ${n + 1} —\n" else ""
-                val r = VisionRama.mirar(a, img, !esImagen, null, { parcial ->
-                    val ahora = System.currentTimeMillis()
-                    if (ahora - ultimo > 250) {
-                        ultimo = ahora
-                        val mostrar = previo + encabezado + parcial
-                        a.principal.post { vista.mostrarTexto(Markdown.INSTANCE.formatear("$base\n\n$titulo\n$mostrar", emptyList(), null), false); a.alFinal() }
-                    }
-                }, { !a.isFinishing })
-                img.recycle()
-                if (r.texto != null) texto.append(encabezado).append(r.texto).append("\n\n") else { error = r.error; break }
-            }
-            val fin = texto.toString().trim()
-            a.principal.post {
-                if (fin.isNotEmpty()) {
-                    adj.contenido = fin
-                    vista.mostrarTexto(Markdown.INSTANCE.formatear("$base\n\n$titulo\n$fin", emptyList(), null), false)
-                    a.historial.add(Mensaje("assistant", (if (esImagen) "Lo que veo en la imagen «${adj.nombre}»:\n" else "Lo que dice «${adj.nombre}»:\n") + fin))
-                    a.guardarChat()
-                    a.avisar(if (esImagen) "Ya miré la foto: preguntame lo que quieras." else "Ya leí el documento: preguntame lo que quieras.")
-                } else {
-                    vista.mostrarTexto(Markdown.INSTANCE.formatear("$base\n\n_No pude mirarla: ${error ?: "error"}._", emptyList(), null), false)
-                }
-                a.alFinal()
-            }
-            kotlin.Unit
-        }
+        if (VisionRama.descargando(a)) vigilar()
     }
 }

@@ -17,6 +17,10 @@ public final /* data */ class Adjunto {
     public volatile String contenido;
     /** Recién adjuntado: la próxima pregunta se refiere a él aunque no lo nombre. */
     public volatile boolean recien = true;
+    /** De dónde vino (para volver a mirar la foto en cada pregunta). */
+    public volatile android.net.Uri uri;
+    /** Cuántos mensajes tenía el chat cuando se mandó (para saber si una pregunta vaga se refiere a él). */
+    public volatile int enMensaje;
 
     public final String component1() {
         return this.nombre;
