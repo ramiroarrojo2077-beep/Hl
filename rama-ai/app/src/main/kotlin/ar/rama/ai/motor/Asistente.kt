@@ -103,21 +103,24 @@ class Asistente @JvmOverloads constructor(
             val fWeb: Future<List<Resultado>> = buscador.lanzar { buscador.web(consulta, nivel.resultadosWeb, 8) }
             val fWiki: Future<Resultado?>? = if (esFactual(plano) || nivel >= NivelPensar.ALTO) buscador.lanzar { buscador.wikipedia(consulta, 6) } else null
 
+            // Un solo plazo para todas las consultas: antes se esperaba cada una hasta 9 s
+            // por separado y con red lenta las esperas se sumaban.
+            val limite = System.currentTimeMillis() + ESPERA_RED * 1000
             var herramienta = false
-            esperar(fDolar)?.let {
+            esperar(fDolar, limite)?.let {
                 resultados.add(it); paso(TipoPaso.HERRAMIENTA, "Cotizaciones", "traje las cotizaciones actuales del dólar"); herramienta = true
             }
-            esperar(fClima)?.let {
+            esperar(fClima, limite)?.let {
                 resultados.add(it); paso(TipoPaso.HERRAMIENTA, "Clima", "pronóstico de Open-Meteo para «$lugar»"); herramienta = true
             }
-            esperar(fNoticias)?.takeIf { it.isNotEmpty() }?.let {
+            esperar(fNoticias, limite)?.takeIf { it.isNotEmpty() }?.let {
                 resultados.addAll(it); paso(TipoPaso.WEB, "Noticias", "${it.size} titulares recientes de Google Noticias")
             }
-            var web: List<Resultado> = esperar(fWeb) ?: emptyList()
+            var web: List<Resultado> = esperar(fWeb, limite) ?: emptyList()
             if (herramienta) web = web.take(3)
             resultados.addAll(web)
             if (!herramienta) {
-                esperar(fWiki)?.let { wiki ->
+                esperar(fWiki, limite)?.let { wiki ->
                     if (resultados.none { it.url == wiki.url }) resultados.add(0, wiki)
                     paso(TipoPaso.WEB, "Wikipedia", wiki.titulo)
                 }
@@ -207,10 +210,10 @@ class Asistente @JvmOverloads constructor(
         return RespuestaRama(texto, escrito.pensamiento.trim(), fuentes, respaldo, pasos, escrito.milisPensando, escrito.tokensPensados, !sigue(), true)
     }
 
-    private fun <T> esperar(f: Future<T>?): T? {
+    private fun <T> esperar(f: Future<T>?, limite: Long): T? {
         if (f == null) return null
         return try {
-            f.get(ESPERA_RED, TimeUnit.SECONDS)
+            f.get((limite - System.currentTimeMillis()).coerceAtLeast(1L), TimeUnit.MILLISECONDS)
         } catch (e: Exception) {
             f.cancel(true); null
         }

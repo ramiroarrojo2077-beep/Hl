@@ -153,6 +153,15 @@ Salida esperada:
     prueba("seguimiento vago viejo no", !ar.rama.ai.AdjuntosRama.preguntaPorLaFoto("¿y eso qué es?", 12))
     prueba("pregunta de otro tema no", !ar.rama.ai.AdjuntosRama.preguntaPorLaFoto("Explicame la fotosíntesis", 2))
     prueba("pregunta por la cámara va al EXIF, no a visión", !ar.rama.ai.AdjuntosRama.preguntaPorLaFoto("¿con qué cámara se sacó la foto?", 2))
+
+    println("== Dictado y velocidad")
+    prueba("dictado en caja vacía: mayúscula inicial", ar.rama.ai.VozRama.juntar("", "hola qué tal") == "Hola qué tal")
+    prueba("dictado se agrega a lo escrito", ar.rama.ai.VozRama.juntar("Mirá esto:", "es un perro") == "Mirá esto: es un perro")
+    prueba("dictado vacío no cambia nada", ar.rama.ai.VozRama.juntar("abc", "  ") == "abc")
+    val largo = "Primera oración bastante larga para la prueba. Segunda oración que también es larga. Tercera oración que no entra."
+    val r600 = ar.rama.ai.aprendizaje.ConocimientoOffline.recortar(largo, 90)
+    prueba("fragmento se corta en fin de oración ($r600)", r600 == "Primera oración bastante larga para la prueba. Segunda oración que también es larga.")
+    prueba("fragmento corto queda igual", ar.rama.ai.aprendizaje.ConocimientoOffline.recortar("corto", 600) == "corto")
     println("\n$total pruebas, $fallas fallas")
     if (fallas > 0) kotlin.system.exitProcess(1)
 }

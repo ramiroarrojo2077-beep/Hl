@@ -134,6 +134,8 @@ public final class MainActivity extends Activity {
     /** Para descartar una lectura vieja si se quitó o cambió el adjunto mientras se leía. */
     int lecturaAdjunto;
     LinearLayout zonaAdjunto;
+    /** Micrófono para dictar (ver VozRama). */
+    ImageView botonVoz;
     /** Respuesta en segundo plano que esta pantalla está mostrando (null = ninguna). */
     Respuestas.EnCurso tareaVisible;
     NivelPensar nivel = NivelPensar.Companion.getPREDETERMINADO();
@@ -377,7 +379,14 @@ public final class MainActivity extends Activity {
     @Override // android.app.Activity
     protected void onPause() {
         super.onPause();
+        VozRama.cancelar(this);
         guardarChat();
+    }
+
+    @Override // android.app.Activity
+    public void onRequestPermissionsResult(int codigo, String[] permisos, int[] resultados) {
+        super.onRequestPermissionsResult(codigo, permisos, resultados);
+        VozRama.alPermiso(this, codigo, resultados);
     }
 
     @Override // android.app.Activity
@@ -1049,6 +1058,12 @@ public final class MainActivity extends Activity {
         editText.addTextChangedListener(new MainActivity$construirBarraEntrada$2$2(this));
         this.entrada = editText;
         linearLayout3.addView(editText, VistasKt.lp$default(0, -2, 1.0f, null, 8, null));
+        ImageView voz = VistasKt.botonIcono(mainActivity, VozRama.microfono(), "Hablar (dictado)", 40.0f, 19.0f, Colores.TEXTO_2, 0, 0, false, () -> {
+            VozRama.alternar(this);
+            return Unit.INSTANCE;
+        });
+        this.botonVoz = voz;
+        linearLayout3.addView(voz, new LinearLayout.LayoutParams(TemaKt.dp(mainActivity, 40.0f), TemaKt.dp(mainActivity, 40.0f)));
         ImageView imageViewBotonIcono = VistasKt.botonIcono(mainActivity, Trazos.INSTANCE.globo(), "Búsqueda web", (Uuid.SIZE_BITS & 4) != 0 ? 42.0f : 40.0f, (Uuid.SIZE_BITS & 8) != 0 ? 20.0f : 19.0f, (Uuid.SIZE_BITS & 16) != 0 ? -5656646 : 0, (Uuid.SIZE_BITS & 32) != 0 ? -15263200 : 0, (Uuid.SIZE_BITS & 64) != 0 ? -14539218 : 0, (Uuid.SIZE_BITS & Uuid.SIZE_BITS) != 0 ? false : false, new MainActivity$$ExternalSyntheticLambda8(this));
         this.botonWeb = imageViewBotonIcono;
         if (imageViewBotonIcono == null) {
@@ -1853,6 +1868,10 @@ public final class MainActivity extends Activity {
         String string = StringsKt.trim((CharSequence) texto).toString();
         Adjunto pendiente = this.adjuntoPendiente;
         if (string.length() == 0 && pendiente == null) {
+            if (VozRama.escuchando()) {
+                VozRama.detener(this);
+                return;
+            }
             if (this.leyendoAdjunto) {
                 avisar("Esperá un segundo: todavía estoy leyendo el archivo.");
             }
@@ -1871,6 +1890,7 @@ public final class MainActivity extends Activity {
             avisar("Dame un segundo, todavía me estoy despertando.");
             return;
         }
+        VozRama.cancelar(this);
         if (pendiente != null) {
             enviarConAdjunto(pendiente, string.length() == 0 ? AdjuntosRama.preguntaPorDefecto(pendiente) : string);
             return;
@@ -2928,7 +2948,7 @@ public final class MainActivity extends Activity {
     @Deprecated(message = "startActivityForResult sigue siendo la vía simple en una Activity sin AndroidX")
     protected void onActivityResult(int codigo, int resultado, Intent datos) {
         super.onActivityResult(codigo, resultado, datos);
-        if (AdjuntosRama.alResultado(this, codigo, resultado, datos)) {
+        if (AdjuntosRama.alResultado(this, codigo, resultado, datos) || VozRama.alResultado(this, codigo, resultado, datos)) {
             return;
         }
         Uri data = datos != null ? datos.getData() : null;
@@ -3053,11 +3073,17 @@ public final class MainActivity extends Activity {
             zona.removeAllViews();
             zona.setVisibility(8);
         }
+        restaurarPista();
+        pintarBotonEnviar();
+    }
+
+    /** La pista de la caja de texto según haya o no un adjunto esperando. */
+    final void restaurarPista() {
         EditText editText = this.entrada;
         if (editText != null) {
-            editText.setHint("Preguntale a Rama…");
+            Adjunto adj = this.adjuntoPendiente;
+            editText.setHint(adj != null ? AdjuntosRama.pista(adj) : "Preguntale a Rama…");
         }
-        pintarBotonEnviar();
     }
 
     final void tarjetaAdjunto(Adjunto adjunto) {

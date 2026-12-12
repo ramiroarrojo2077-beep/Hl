@@ -248,12 +248,25 @@ object ConocimientoOffline {
     @JvmStatic
     fun buscar(consulta: String, maximo: Int, umbral: Float): List<Fragmento> {
         val v = Vectorizador.vector(consulta)
-        val l = ArrayList<Fragmento>()
-        db().query("conocimiento", arrayOf("id", "tema", "titulo", "url", "texto", "vector"), null, null, null, null, null).use { c ->
+        // Primero sólo los vectores (chicos): leer el texto de toda la base en cada pregunta
+        // tardaba más cuanto más aprendía. El texto se trae sólo de los mejores.
+        val puntajes = ArrayList<Pair<Long, Float>>()
+        db().query("conocimiento", arrayOf("id", "vector"), null, null, null, null, null).use { c ->
             while (c.moveToNext()) {
-                val vv = Vectorizador.deBytes(c.getBlob(5)) ?: continue
+                val vv = Vectorizador.deBytes(c.getBlob(1)) ?: continue
                 val s = Vectorizador.coseno(v, vv)
-                if (s >= umbral) l.add(Fragmento(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), s))
+                if (s >= umbral) puntajes.add(c.getLong(0) to s)
+            }
+        }
+        if (puntajes.isEmpty()) return emptyList()
+        val mejores = puntajes.sortedByDescending { it.second }.take(maximo * 3)
+        val porId = mejores.toMap()
+        val l = ArrayList<Fragmento>()
+        db().query("conocimiento", arrayOf("id", "tema", "titulo", "url", "texto"),
+            "id IN (${mejores.joinToString(",") { it.first.toString() }})", null, null, null, null).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                l.add(Fragmento(id, c.getString(1), c.getString(2), c.getString(3), c.getString(4), porId[id] ?: 0f))
             }
         }
         return l.sortedByDescending { it.similitud }.distinctBy { it.url + it.texto.take(80) }.take(maximo)
@@ -269,14 +282,30 @@ object ConocimientoOffline {
         if (!activoPara(claveDe(Nucleo.motor))) return null
         return try {
             val conRed = p().getBoolean("web", true) && redDisponible(Nucleo.app(), false)
-            val frags = if (conRed) buscar(pregunta, 1, 0.45f) else buscar(pregunta, 4, 0.2f)
+            // Todo lo que entra acá el modelo lo tiene que leer antes de la primera palabra (no
+            // queda en caché): pocos fragmentos y recortados, que en el teléfono son segundos.
+            val frags = if (conRed) buscar(pregunta, 1, 0.45f) else buscar(pregunta, 3, 0.25f)
             if (frags.isEmpty()) return null
             val ahora = System.currentTimeMillis()
             db().execSQL("UPDATE conocimiento SET usos = usos + 1, ultimo_uso = $ahora WHERE id IN (${frags.joinToString(",") { it.id.toString() }})")
             p().edit().putLong("offline-ultimo-uso", ahora).putInt("offline-usos", p().getInt("offline-usos", 0) + 1).apply()
             "CONOCIMIENTO GUARDADO EN EL TELÉFONO (RAMA lo buscó en la web antes; puede estar desactualizado, citá la fuente si lo usás):\n" +
-                frags.joinToString("\n\n") { "[${it.titulo} — ${ar.rama.ai.motor.Html.INSTANCE.dominio(it.url)}]\n${it.texto.take(900)}" }
+                frags.joinToString("\n\n") { "[${it.titulo} — ${ar.rama.ai.motor.Html.INSTANCE.dominio(it.url)}]\n${recortar(it.texto, LARGO_FRAGMENTO)}" }
         } catch (e: Exception) { null }
+    }
+
+    /** Largo máximo de cada fragmento que se le pasa al modelo. */
+    const val LARGO_FRAGMENTO = 600
+
+    /** Recorta en el último fin de oración (o espacio) antes de [maximo]. */
+    @JvmStatic
+    fun recortar(texto: String, maximo: Int): String {
+        if (texto.length <= maximo) return texto
+        val corte = texto.take(maximo)
+        val punto = corte.lastIndexOfAny(charArrayOf('.', '!', '?', '\n'))
+        if (punto >= maximo / 2) return corte.substring(0, punto + 1)
+        val espacio = corte.lastIndexOf(' ')
+        return (if (espacio >= maximo / 2) corte.substring(0, espacio) else corte) + "…"
     }
 
     // ------------------------------------------------------------ tamaño
