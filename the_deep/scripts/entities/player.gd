@@ -26,6 +26,16 @@ func _process(delta: float) -> void:
 	_bump_cd = maxf(0.0, _bump_cd - delta)
 	if world == null:
 		return
+	# burbujas del regulador: una exhalación cada pocos segundos (más seguido al nadar rápido)
+	if swim and visible:
+		_bubble_cd -= delta * (1.6 if running and moving else 1.0)
+		if _bubble_cd <= 0.0:
+			_bubble_cd = randf_range(1.8, 3.2)
+			var head := {"down": Vector2(8, 10), "up": Vector2(8, -2), "left": Vector2(2, 4), "right": Vector2(14, 4)}
+			var hp: Vector2 = head.get(facing, Vector2(8, 4))
+			world.spawn_bubble(position + hp)
+			if randf() < 0.5:
+				get_tree().create_timer(0.18).timeout.connect(func(): if is_instance_valid(world): world.spawn_bubble(position + hp + Vector2(randf_range(-2, 2), 0)))
 	if moving:
 		idle_time = 0.0
 		return

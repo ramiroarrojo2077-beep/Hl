@@ -7,6 +7,8 @@ signal step_finished(tile: Vector2i)
 
 const T := 16
 const DIR_ROW := {"down": 0, "up": 1, "left": 2, "right": 2}
+const SWIM_FRAMES := 4
+const SWIM_Y := -6.0   # al nadar el cuerpo flota un poco sobre su sombra
 
 var tile := Vector2i.ZERO
 var facing := "down"
@@ -20,6 +22,7 @@ var emote: Sprite2D
 var world  # World
 var _step_parity := false
 var _swim_t := 0.0
+var _float_t := 0.0
 var _move_tween: Tween
 var solid := true
 var char_id := ""
@@ -76,12 +79,24 @@ func face_toward(t: Vector2i) -> void:
 		face("down" if d.y > 0 else "up")
 
 
+## Ancho de cuadro de la hoja activa: las hojas de nado usan cuadros de 24 px (el buzo va horizontal).
+func _frame_w() -> int:
+	if swim and sheet_swim != sheet_dry:
+		return sheet_swim.get_width() / SWIM_FRAMES
+	return 16
+
+
 func _apply_frame(f: int) -> void:
 	if sprite == null:
 		return
 	sprite.texture = sheet_swim if swim else sheet_dry
 	var row: int = DIR_ROW[facing]
-	sprite.region_rect = Rect2(f * 16, row * 24, 16, 24)
+	if swim and sheet_swim != sheet_dry:
+		# nado: la hoja tiene su propio ciclo de 4 cuadros (patada y brazada); no hay pasos
+		f = int(_swim_t) % SWIM_FRAMES
+	var fw := _frame_w()
+	sprite.region_rect = Rect2(f * fw, row * 24, fw, 24)
+	sprite.position.x = -(fw - 16) / 2
 	sprite.flip_h = facing == "right"
 
 
@@ -104,8 +119,12 @@ func step(dir: String, dur: float, check := true) -> bool:
 	if _move_tween:
 		_move_tween.kill()
 	_move_tween = create_tween()
-	_move_tween.tween_property(self, "position", Vector2(target * T), dur)
-	_move_tween.parallel().tween_callback(_apply_frame.bind(0)).set_delay(dur * 0.55)
+	if swim:
+		# cada casilla es una brazada: arranca con impulso y se desliza hasta frenar
+		_move_tween.tween_property(self, "position", Vector2(target * T), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		_move_tween.tween_property(self, "position", Vector2(target * T), dur)
+		_move_tween.parallel().tween_callback(_apply_frame.bind(0)).set_delay(dur * 0.55)
 	_move_tween.tween_callback(_on_step_done)
 	return true
 
@@ -118,15 +137,17 @@ func _on_step_done() -> void:
 
 
 func _process(delta: float) -> void:
-	# Al nadar quieto, patea suavemente y flota un píxel arriba y abajo.
-	if swim and not moving and sprite:
-		_swim_t += delta
-		var k := int(_swim_t * 4.0) % 4
-		var f: int = [0, 1, 0, 2][k]
-		sprite.region_rect.position.x = f * 16
-		sprite.position.y = -9 - (1 if int(_swim_t * 2.0) % 2 == 0 else 0)
+	# Nado: patada y brazada continuas (rápidas al avanzar, lentas al mantenerse en el lugar)
+	# y flotación suave; la sombra queda en el fondo.
+	if swim and sprite and sheet_swim != sheet_dry:
+		_swim_t += delta * (8.0 if moving else 3.0)
+		sprite.region_rect.position.x = (int(_swim_t) % SWIM_FRAMES) * _frame_w()
+		_float_t += delta
+		sprite.position.y = SWIM_Y + roundf(sin(_float_t * 2.2) * 1.0)
+		shadow.scale = Vector2(1.0 - 0.08 * sin(_float_t * 2.2), 1.0)
 	elif sprite:
 		sprite.position.y = -9
+		shadow.scale = Vector2.ONE
 
 
 func show_emote(kind: String, dur := 1.2) -> void:

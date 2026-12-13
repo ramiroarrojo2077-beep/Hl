@@ -362,6 +362,206 @@ def draw_side(c, p, d, frame, oy, swim=False, blink=False):
         c.vline(6, 7 + oy, 9 + oy, OUT)
 
 
+# ----------------------------------------------------------------- nado (hoja de 4 cuadros de 24x24)
+SWIM_FRAMES = 4
+SWIM_W = 24
+GLASS = hexc("#9ce0f8")
+GLASS_LO = hexc("#5aa8d0")
+STRAP = hexc("#203040")
+TANK = hexc("#e8d048")
+TANK_LO = hexc("#a89020")
+TANK_HI = hexc("#f8f0a0")
+VALVE = hexc("#8890a0")
+FIN = hexc("#4a6070")
+FIN_HI = hexc("#7090a4")
+FIN_TIP = hexc("#f0c040")
+
+
+def _swim_pal(p):
+    return dict(suit=p["top"], suit_lo=p["top_lo"], suit_hi=p["top_hi"], legs=p["pants"], legs_lo=p["pants_lo"],
+                hair=p["hair"], hair_lo=p["hair_lo"], hair_hi=p["hair_hi"], skin=p["skin"], skin_lo=p["skin_lo"])
+
+
+def _fin_v(c, x0, y0, length, up, side):
+    """Aleta vista de frente/espalda: pala que se ensancha hacia la punta y se abre hacia afuera.
+
+    up=True crece hacia arriba; side=-1 aleta izquierda, +1 derecha (la punta se abre hacia ese lado).
+    """
+    widths = [2, 2, 3, 3, 4, 4, 4]
+    for i in range(length):
+        y = y0 - i if up else y0 + i
+        w = widths[min(i, len(widths) - 1)]
+        xa = x0 - (w - 1) // 2 + (side if i >= 3 else 0) - (1 if side > 0 and w == 4 else 0)
+        c.hline(xa, xa + w - 1, y, FIN)
+        if i == length - 1:
+            c.hline(xa, xa + w - 1, y, FIN_TIP)
+        elif w >= 3:
+            c.set(xa + w // 2, y, FIN_HI)
+
+
+def _fin_h(c, x0, y0, length, dy):
+    """Aleta de perfil hacia la derecha; dy inclina la punta (tijera)."""
+    for i in range(length):
+        x = x0 + i
+        y = y0 + round(dy * i / max(1, length - 1))
+        col = FIN_TIP if i == length - 1 else FIN
+        c.set(x, y, col)
+        if i >= 2:
+            c.set(x, y + (1 if dy >= 0 else -1), FIN_HI if i < length - 1 else FIN_TIP)
+
+
+def draw_swim(c, p, d, direction, frame):
+    """Buzo nadando boca abajo, visto desde arriba en 3/4 (cuadro de 24x24).
+
+    Ciclo de 4 cuadros: 0 brazada abierta + patada, 1 deslizamiento (brazos al frente),
+    2 brazada abierta + patada inversa, 3 deslizamiento. Cabeza grande como los sprites
+    de pie; aletas oscuras con punta amarilla para que la patada se lea. El perfil mira a la izquierda.
+    """
+    q = _swim_pal(p)
+    st = d["hair_style"]
+    kick = [1, 0, -1, 0][frame]
+    open_arms = frame in (0, 2)
+    H, Hl, Hh = q["hair"], q["hair_lo"], q["hair_hi"]
+    S, Sl = q["skin"], q["skin_lo"]
+    long_hair = st in ("long_wavy", "braid", "pigtails")
+
+    if direction == "left":
+        cy = 14
+        # aletas en tijera (atrás, a la derecha)
+        _fin_h(c, 17, cy - 1, 5, -1 - kick)
+        _fin_h(c, 17, cy + 1, 5, 1 - kick)
+        # piernas
+        c.hline(14, 16, cy - 1, q["legs"])
+        c.hline(14, 16, cy + 1, q["legs_lo"])
+        c.hline(14, 16, cy, q["legs_lo"])
+        # torso
+        c.rect(7, cy - 2, 8, 5, q["suit"])
+        c.hline(7, 14, cy + 2, q["suit_lo"])
+        c.hline(8, 13, cy - 2, q["suit_hi"])
+        # tanque sobre la espalda
+        c.rect(8, cy - 5, 7, 3, TANK)
+        c.hline(8, 14, cy - 5, TANK_HI)
+        c.hline(8, 14, cy - 3, TANK_LO)
+        c.rect(6, cy - 5, 2, 2, VALVE)
+        # pelo largo que flota hacia atrás
+        if long_hair:
+            w = [0, 1, 0, -1][frame]
+            c.hline(7, 11, cy - 6 + (1 if w > 0 else 0), H)
+            c.hline(11, 13, cy - 7 + (1 if w < 0 else 0), Hl)
+        # brazo: abierto = barrido hacia atrás bajo el cuerpo; deslizando = estirado al frente
+        if open_arms:
+            c.line(8, cy + 2, 12, cy + 4, q["suit_lo"])
+            c.set(13, cy + 4, S)
+        else:
+            c.hline(0, 6, cy + 2, q["suit"])
+            c.set(0, cy + 2, S)
+            c.set(1, cy + 2, S)
+        # cabeza: pelo arriba y atrás, máscara al frente con el ojo visible
+        c.ellipse(4.5, cy - 1.0, 3.8, 3.6, H)
+        c.hline(3, 6, cy - 4, Hh)
+        c.rect(1, cy - 1, 5, 3, S)
+        c.hline(1, 5, cy + 2, Sl)
+        c.rect(0, cy - 2, 4, 3, GLASS)
+        c.set(0, cy - 2, WHITE)
+        c.set(2, cy - 1, EYE)
+        c.hline(0, 3, cy, GLASS_LO)
+        c.vline(5, cy - 3, cy, STRAP)
+        c.set(1, cy + 2, VALVE)          # regulador
+        c.set(2, cy + 3, VALVE)
+        if st == "bun":
+            c.ellipse(7, cy - 4, 1.5, 1.3, H)
+    elif direction == "down":
+        # hacia la cámara: aletas arriba, cabeza abajo y por delante del cuerpo
+        _fin_v(c, 9, 6, 6 + kick, True, -1)
+        _fin_v(c, 14, 6, 6 - kick, True, 1)
+        c.rect(8, 6, 3, 2, q["legs"])
+        c.rect(13, 6, 3, 2, q["legs_lo"])
+        c.rect(6, 8, 12, 6, q["suit"])
+        c.vline(6, 8, 13, q["suit_lo"])
+        c.vline(17, 8, 13, q["suit_lo"])
+        c.rect(9, 7, 6, 6, TANK)
+        c.vline(9, 7, 12, TANK_LO)
+        c.hline(9, 14, 7, TANK_HI)
+        if long_hair:
+            w = [0, 1, 0, 1][frame]
+            c.rect(10, 10 - w, 4, 3, H)
+            c.hline(10, 13, 10 - w, Hh)
+        if open_arms:
+            # brazada: brazos abiertos a los lados, manos atrás
+            c.line(6, 13, 2, 11, q["suit"])
+            c.line(17, 13, 21, 11, q["suit"])
+            c.set(1, 10, S)
+            c.set(22, 10, S)
+        else:
+            # deslizamiento: brazos estirados hacia adelante junto a la cabeza
+            c.rect(5, 13, 2, 8, q["suit"])
+            c.rect(17, 13, 2, 8, q["suit"])
+            c.hline(5, 6, 21, S)
+            c.hline(17, 18, 21, S)
+        # cabeza
+        c.ellipse(11.5, 17.0, 5.0, 4.6, H)
+        c.hline(8, 15, 13, Hh)
+        c.rect(8, 17, 8, 4, S)
+        c.hline(7, 16, 16, STRAP)
+        c.rect(8, 17, 8, 3, GLASS)
+        c.hline(8, 9, 17, WHITE)
+        c.set(10, 18, EYE)
+        c.set(13, 18, EYE)
+        c.hline(8, 15, 19, GLASS_LO)
+        c.hline(9, 14, 21, Sl)
+        c.rect(11, 21, 2, 1, VALVE)      # regulador
+        if st == "bun":
+            c.ellipse(11.5, 12.5, 1.6, 1.3, H)
+    else:  # up: de espaldas, cabeza arriba, aletas abajo
+        if open_arms:
+            c.line(6, 10, 2, 12, q["suit"])
+            c.line(17, 10, 21, 12, q["suit"])
+            c.set(1, 13, S)
+            c.set(22, 13, S)
+        else:
+            c.rect(5, 1, 2, 9, q["suit"])
+            c.rect(17, 1, 2, 9, q["suit"])
+            c.hline(5, 6, 0, S)
+            c.hline(17, 18, 0, S)
+        c.rect(6, 9, 12, 7, q["suit"])
+        c.vline(6, 9, 15, q["suit_lo"])
+        c.vline(17, 9, 15, q["suit_lo"])
+        c.ellipse(11.5, 5.5, 5.0, 4.6, H)
+        c.hline(8, 15, 1, Hh)
+        c.hline(7, 16, 6, STRAP)
+        c.rect(9, 9, 6, 7, TANK)
+        c.vline(9, 9, 15, TANK_LO)
+        c.hline(9, 14, 9, TANK_HI)
+        c.rect(11, 8, 2, 1, VALVE)
+        if long_hair:
+            w = [0, 1, 0, 1][frame]
+            c.rect(10, 10, 4, 2 + w, H)
+            c.hline(10, 13, 11 + w, Hl)
+        if st == "bun":
+            c.ellipse(11.5, 2.0, 1.6, 1.3, H)
+        c.rect(8, 16, 3, 2, q["legs"])
+        c.rect(13, 16, 3, 2, q["legs_lo"])
+        _fin_v(c, 9, 18, 6 + kick, False, -1)
+        _fin_v(c, 14, 18, 6 - kick, False, 1)
+
+
+def make_swim_sheet(key, d):
+    p = pal(d)
+    s = Canvas(SWIM_W * SWIM_FRAMES, 72)
+    for row, direction in enumerate(("down", "up", "left")):
+        for f in range(SWIM_FRAMES):
+            c = Canvas(SWIM_W, 24)
+            draw_swim(c, p, d, direction, f)
+            if direction == "left":
+                # un píxel de margen a la izquierda para que la máscara conserve el contorno
+                m = Canvas(SWIM_W, 24)
+                m.blit(c, 1, 0)
+                c = m
+            s.blit(finish(c), f * SWIM_W, row * 24)
+    s.save(f"assets/sprites/chars/{key}_swim.png")
+    return s
+
+
 def finish(c):
     # pasada gráfica 2: luz suave desde arriba en cada pieza y contorno selectivo
     volume(c, hi=1.12, lo=0.8, skip=[OUT, EYE, WHITE], dither=False)
@@ -814,10 +1014,10 @@ def main():
     for key, d in CHARS.items():
         make_sheet(key, d)
         if key == "player":
-            make_sheet(key, d, swim=True)
+            make_swim_sheet(key, d)
         if key in ("tomi", "mara", "sena", "elias", "iris", "nara", "orin"):
             # compañeros que también bucean en escenas
-            make_sheet(key, d, swim=True)
+            make_swim_sheet(key, d)
         frames = []
         for e in EXPRESSIONS:
             for m in range(3):

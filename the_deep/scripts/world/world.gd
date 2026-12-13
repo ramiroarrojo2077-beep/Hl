@@ -52,7 +52,6 @@ var vents: Array[Vector2i] = []
 var _heart_t := 0.0
 var _hp_warned := false
 var _vent_snd := 0.0
-var _bubble_t := 0.0
 var _seen_t := 0.0
 var _shake := 0.0
 var _hurt_cd := 0.0
@@ -1345,11 +1344,7 @@ func _process(delta: float) -> void:
 					Game.mark_seen(c.species)
 		_check_pois()
 	_ambient_events(delta)
-	if meta.get("underwater", false):
-		_bubble_t -= delta
-		if _bubble_t <= 0.0:
-			_bubble_t = randf_range(1.2, 2.4) if not player.moving else randf_range(0.5, 1.0)
-			spawn_bubble(player.position + Vector2(randf_range(5, 11), -6))
+	# las burbujas del regulador las suelta el jugador (player.gd), desde la cabeza según hacia dónde mira
 
 
 # ------------------------------------------------------------------ eventos ambientales
