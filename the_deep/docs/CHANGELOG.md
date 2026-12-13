@@ -125,6 +125,8 @@ firma con la misma clave, así que se instala encima de v1.0 sin perder los guar
   (aviso, retroceso, la corriente te devolvía). Ahora te deja en agua quieta.
 - B16: el gesto o botón «atrás» de Android cerraba el juego de golpe. Ahora abre la pausa
   (o hace de B en menús).
+- B17: en los cardúmenes, si el líder rodeaba una roca, el pez de atrás chocaba con ella y
+  quedaba trabado lejos del grupo. Ahora sigue el rastro del líder hasta reincorporarse.
 - B11: alias de expresiones que podían mostrar un retrato equivocado.
 - B12: durante esta misma versión, la cápsula de descanso nueva de las Cuevas tapaba el pasillo
   a la zona sur (concha cantora, cámara secreta). Lo detectó el bot de misiones secundarias;

@@ -74,6 +74,7 @@ las 5 misiones secundarias y el submarino.
 | B14 | **Venía de v1.0; lo encontró el usuario.** Fotografiar varias veces al mismo ejemplar sumaba «registro 2, 3, 4…» sin fin y desbloqueaba la conducta en la ABYSSDEX sin buscar otros | `world.gd`, `game.gd` | Cada ejemplar cuenta una vez; el contador para en 3 (lo que pide la conducta); las partidas viejas se recortan al cargar |
 | B15 | **Venía de v1.0; lo encontró el usuario.** En Luma, la corriente frente a la salida al Bosque (cerrada hasta el cap. 2) empujaba hacia ella: aviso de Nara, paso atrás sobre la misma corriente, la corriente te devolvía… y quedabas atrapado | `world.gd` (`_step_back`) | Al rebotar en una salida cerrada, el jugador sale hasta el agua quieta más cercana (vale para cualquier mapa) |
 | B16 | **Venía de v1.0.** El botón o gesto «atrás» de Android cerraba la app al instante (opción por defecto de Godot); en el título no había autoguardado | `project.godot`, `controls.gd` | «Atrás» abre la pausa en el juego y hace de B en menús y escenas. Prueba en `title_touch` |
+| B17 | **Venía de v1.0** (ya seguían en línea recta al líder). Cardumen: el seguidor iba en línea recta a su lugar en la formación; si el líder rodeaba una roca, chocaba, rebotaba y quedaba trabado lejos (la prueba del bot falló una vez a 139 px) | `creature.gd` | El líder deja un rastro de posiciones; el rezagado lo sigue un 50 % más rápido hasta volver. Prueba nueva en `--creatures` (3 de 3 corridas) |
 
 ## 4. Qué puede causar errores
 
