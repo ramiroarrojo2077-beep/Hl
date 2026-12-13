@@ -24,7 +24,7 @@ func _ready() -> void:
 
 func new_game(player_name: String) -> void:
 	state = {
-		"version": 1,
+		"version": 2,
 		"player_name": player_name if player_name != "" else "Nami",
 		"map": "pelagia", "x": 14, "y": 12, "dir": "up",
 		"flags": {}, "vars": {},
@@ -91,11 +91,22 @@ func has_item(item: String, n: int = 1) -> bool:
 	return false
 
 
+## Adapta partidas guardadas con versiones anteriores del juego.
+func migrate_state() -> void:
+	var v := int(state.get("version", 1))
+	if v < 2:
+		# v1 no entregaba las aletas básicas: se dan a quien ya tiene su equipo inicial
+		if equipped("fins") == "" and count("aletas_basicas") == 0 and equipped("suit") != "":
+			give("aletas_basicas", 1, true)
+	state["version"] = 2
+
+
 func give(item: String, n: int = 1, silent: bool = false) -> void:
 	if not Data.items.has(item):
 		push_warning("Objeto desconocido: %s" % item)
 		return
 	var cap: int = int(Data.items[item].get("stack", 99))
+	var shown := n
 	var slot: String = Data.items[item].get("slot", "")
 	if slot != "" and state["equipment"].get(slot, "") == "":
 		# la primera pieza de cada tipo se equipa sola
@@ -107,7 +118,7 @@ func give(item: String, n: int = 1, silent: bool = false) -> void:
 		state["stats"]["materials"] = int(state["stats"]["materials"]) + n
 	inventory_changed.emit()
 	if not silent:
-		toast.emit("%s x%d" % [Data.item_name(item), n], item)
+		toast.emit("%s x%d" % [Data.item_name(item), shown], item)
 	check_quests()
 
 
@@ -170,7 +181,7 @@ func lamp_radius() -> float:
 
 
 func has_anchor_boots() -> bool:
-	return equipped("boots") != "" or has_item("botas_anclaje")
+	return has_item("botas_anclaje")
 
 
 func thermal_level() -> int:

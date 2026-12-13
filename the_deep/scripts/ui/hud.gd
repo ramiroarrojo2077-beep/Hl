@@ -20,6 +20,8 @@ var _t := 0.0
 var _scan_t := 0.0
 var _meta: Dictionary = {}
 var _banner_tw: Tween
+var saved_label: Label
+var _saved_tw: Tween
 
 
 func _ready() -> void:
@@ -66,8 +68,24 @@ func _ready() -> void:
 	bark_box.add_child(bark_name)
 	bark_text = UIKit.rich(Vector2(7, 15), Vector2(188, 24), false)
 	bark_box.add_child(bark_text)
+	saved_label = UIKit.label("Guardado automático", Vector2(0, 0), false)
+	UIKit.style_label(saved_label, false, UIKit.GOLD)
+	saved_label.modulate.a = 0.0
+	root.add_child(saved_label)
 	Game.toast.connect(func(t, i): toast(t, i))
 	Game.objective_changed.connect(_on_objective)
+
+
+## Indicador discreto de autoguardado (esquina inferior derecha).
+func show_saved() -> void:
+	var vs := root.get_viewport_rect().size
+	saved_label.position = Vector2(vs.x - saved_label.get_minimum_size().x - 4, vs.y - 14)
+	if _saved_tw:
+		_saved_tw.kill()
+	saved_label.modulate.a = 1.0
+	_saved_tw = create_tween()
+	_saved_tw.tween_interval(1.4)
+	_saved_tw.tween_property(saved_label, "modulate:a", 0.0, 0.6)
 
 
 func on_map_loaded(meta: Dictionary) -> void:

@@ -487,6 +487,13 @@
    "id": "pel_tanque",
    "cond": "flag:pro_reunion"
   },
+  "f": {
+   "kind": "item",
+   "item": "aletas_basicas",
+   "quiet": false,
+   "id": "pel_aletas",
+   "cond": "flag:pro_reunion"
+  },
   "e": {
    "kind": "item",
    "item": "camara",

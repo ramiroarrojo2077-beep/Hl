@@ -16,6 +16,8 @@ var sfx_volume := 0.8
 ## 0 automático, 1 siempre, 2 nunca
 var touch_mode := 0
 var screen_shake := true
+## autoguardado en momentos seguros
+var autosave := true
 
 const TEXT_CPS := [22.0, 40.0, 70.0, 9999.0]
 
@@ -40,6 +42,7 @@ func load_settings() -> void:
 	sfx_volume = cfg.get_value("audio", "sfx", sfx_volume)
 	touch_mode = cfg.get_value("input", "touch_mode", touch_mode)
 	screen_shake = cfg.get_value("video", "shake", screen_shake)
+	autosave = cfg.get_value("game", "autosave", autosave)
 
 
 func save_settings() -> void:
@@ -52,5 +55,6 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("input", "touch_mode", touch_mode)
 	cfg.set_value("video", "shake", screen_shake)
+	cfg.set_value("game", "autosave", autosave)
 	cfg.save(PATH)
 	changed.emit()

@@ -103,7 +103,7 @@
    "text": "En una esquina de la pantalla sigue el símbolo: *tres círculos rodeando un punto*."
   },
   {
-   "if": "flag:c2_completo",
+   "if": "quest:c2_bosque:done",
    "goto": "emblema"
   },
   {
@@ -146,7 +146,7 @@
  ],
  "pel_compu_archivo": [
   {
-   "if": "flag:elias_confeso",
+   "if": "flag:c6_completo",
    "goto": "luego"
   },
   {

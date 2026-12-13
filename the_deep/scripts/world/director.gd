@@ -308,6 +308,7 @@ func rest() -> void:
 	await get_tree().create_timer(1.2).timeout
 	await world.fade_in(0.5)
 	await _box().say({"text": "Descansaste. Oxígeno, energía y salud recuperados."})
+	world._autosave_due = true
 	await world.open_screen("res://scripts/ui/save_screen.gd", {"mode": "save"})
 
 

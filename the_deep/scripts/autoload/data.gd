@@ -104,13 +104,47 @@ func portrait_key(char_id: String) -> String:
 	return str(c.get("portrait", char_id))
 
 
+## Caídas a la fila neutral registradas en esta sesión: "retrato:expresión" -> usos.
+var expression_fallbacks: Dictionary = {}
+
+
+static func normalize_expression(expr: String) -> String:
+	var e := expr.strip_edges().to_lower().replace(" ", "_").replace("-", "_")
+	for pair in [["á", "a"], ["é", "e"], ["í", "i"], ["ó", "o"], ["ú", "u"], ["ü", "u"]]:
+		e = e.replace(pair[0], pair[1])
+	return e
+
+
+## Fila del retrato para una expresión, según el personaje:
+## 1) fila directa; 2) equivalencia del personaje; 3) equivalencia global (o su
+## equivalencia de personaje); 4) fila neutral del personaje. Nunca devuelve una fila
+## inexistente, así que el retrato nunca queda vacío. Las caídas se registran.
 func resolve_expression(char_id: String, expr: String) -> int:
 	var key := portrait_key(char_id)
 	var rows: Array = portrait_layout.get(key, ["normal"])
-	var e := expr.to_lower().replace(" ", "_")
+	var e := normalize_expression(expr)
+	if e == "":
+		return _neutral_row(key, rows)
 	if rows.has(e):
 		return rows.find(e)
-	var alias: String = expressions.get(e, "")
-	if alias != "" and rows.has(alias):
-		return rows.find(alias)
-	return 0
+	var per: Dictionary = expressions.get("characters", {}).get(key, {})
+	var a1: String = per.get(e, "")
+	if a1 != "" and rows.has(a1):
+		return rows.find(a1)
+	var g: String = expressions.get("global", {}).get(e, "")
+	if g != "":
+		if rows.has(g):
+			return rows.find(g)
+		var a2: String = per.get(g, "")
+		if a2 != "" and rows.has(a2):
+			return rows.find(a2)
+	var k := "%s:%s" % [key, e]
+	if not expression_fallbacks.has(k):
+		push_warning("Expresión sin equivalencia: %s → neutral" % k)
+	expression_fallbacks[k] = int(expression_fallbacks.get(k, 0)) + 1
+	return _neutral_row(key, rows)
+
+
+func _neutral_row(key: String, rows: Array) -> int:
+	var n: String = expressions.get("characters", {}).get(key, {}).get("_neutral", "normal")
+	return maxi(0, rows.find(n))

@@ -101,6 +101,8 @@ D("c6_reunion",
   R("tomi", "decidido", "Y tenemos un equipo que no piensa salir corriendo cuando algo se complica."),
   L("eco", "neutro", "NUEVA INFORMACIÓN RECIBIDA. SOLICITANDO DECISIÓN DE RESTAURACIÓN."),
   R("nara", "seria", "Vuelve a Pelagia. Antes de bajar al núcleo, hay algo que tengo que decirles a todos."),
+  DO("item_get:doc_eco"),
+  R("iris", "normal", "Te pasé los tres registros al escáner. Puedes releerlos desde la mochila, en Archivos."),
   DO("music_map", "objective:Volver a Pelagia y reunirte con el equipo en la sala central."))
 
 D("c6_confesion",

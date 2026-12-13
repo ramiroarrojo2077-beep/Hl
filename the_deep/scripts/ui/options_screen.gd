@@ -26,6 +26,7 @@ func build() -> void:
 		["Efectos", "sfx_volume", "vol", "Volumen de los efectos de sonido."],
 		["Controles táctiles", "touch_mode", ["Auto", "Siempre", "Nunca"], "Mostrar la cruceta y botones en pantalla."],
 		["Temblor de pantalla", "screen_shake", ["No", "Sí"], "Sacudidas en golpes y eventos."],
+		["Autoguardado", "autosave", ["No", "Sí"], "Guarda al cambiar de zona y tras eventos."],
 	]
 	list.moved.connect(func(_i): _upd())
 	_fill()

@@ -25,7 +25,7 @@ C = [
   "Estrella de mar robusta que se mueve tan lento que parece decoración.",
   "Se desplaza menos de un metro por hora. Los registros muestran que gira para mirar hacia la corriente.",
   "Puede regenerar un brazo perdido."),
- ("medulina","Medulina","jelly",(16,16),["luma","bosque"],"3-25 m",1,"drift",8,["#c8a8f8","#f0e0ff","#8868c8"],{"tentacles":4},
+ ("medulina","Medulina","jelly",(16,16),["luma","bosque","olvidada"],"3-25 m",1,"drift",8,["#c8a8f8","#f0e0ff","#8868c8"],{"tentacles":4},
   "Medusa pequeña y transparente que flota con las corrientes.",
   "No nada contra la corriente: se deja llevar. Las corrientes del arrecife la arrastran de un lado a otro.",
   "Su campana late al ritmo de una respiración lenta."),
@@ -49,7 +49,7 @@ C = [
   "Pulpo pequeño y curioso que cambia de color según su ánimo.",
   "Investiga a los buceadores. A veces te sigue unos pasos y luego pierde el interés.",
   "Puede abrir frascos y válvulas por curiosidad."),
- ("erizon","Erizón","urchin",(16,16),["bosque","cuevas"],"4-30 m",1,"static",0,["#6848a8","#9878d8","#382868"],{},
+ ("erizon","Erizón","urchin",(16,16),["bosque","cuevas","olvidada"],"4-30 m",1,"static",0,["#6848a8","#9878d8","#382868"],{},
   "Erizo de púas largas que tapiza las rocas del bosque.",
   "No se mueve, pero pincha. Rodealo con cuidado: tocarlo cuesta un poco de salud.",
   "Sus púas giran lentamente siguiendo las sombras."),
@@ -57,7 +57,7 @@ C = [
   "Caracol que habita una concha en espiral que suena cuando pasa la corriente.",
   "Su canto coincide con un fragmento de la señal profunda. Sólo se registró una vez, gracias a Peri.",
   "La concha produce tres notas que se repiten como un pulso."),
- ("babosin","Babosín","nudibranch",(16,16),["bosque","luma"],"3-15 m",2,"crawl",5,["#5878f8","#f8d848","#f8f8ff"],{},
+ ("babosin","Babosín","nudibranch",(16,16),["bosque","luma","olvidada"],"3-15 m",2,"crawl",5,["#5878f8","#f8d848","#f8f8ff"],{},
   "Babosa marina de colores brillantes que advierten: no soy sabrosa.",
   "Se desliza sobre las rocas buscando esponjas. Es lenta pero nunca se detiene.",
   "Sus colores varían entre individuos: no hay dos iguales."),
@@ -81,7 +81,7 @@ C = [
   "Medusa bioluminiscente que ilumina los pasadizos de las cuevas.",
   "Deriva lentamente. Su luz atrae a pequeños peces que la usan como faro.",
   "Emite luz propia: ilumina el entorno cercano."),
- ("morenita","Morenita","eel",(24,16),["cuevas","ciudad"],"10-40 m",2,"ambush",22,["#6a7a38","#c8c878","#3a4a18"],{"spots":True},
+ ("morenita","Morenita","eel",(24,16),["cuevas","ciudad","olvidada"],"10-40 m",2,"ambush",22,["#6a7a38","#c8c878","#3a4a18"],{"spots":True},
   "Morena que acecha desde grietas y salientes.",
   "Espera escondida y sale disparada si pasas muy cerca. Luego vuelve a su grieta.",
   "Abre y cierra la boca para respirar: no está enojada, sólo respira."),
@@ -161,7 +161,7 @@ C = [
   "Medusa de color rojo intenso con una corona de tentáculos.",
   "Cuando algo la toca, se ilumina en anillos de luz para asustar.",
   "El rojo es invisible en la profundidad: ahí abajo es negra."),
- ("marelux","Marelux","manta",(32,24),["nucleo","borde"],"? m",5,"event",14,["#48c8d8","#d8fff8","#1a5a78"],{"glow":True},
+ ("marelux","Marelux","manta",(32,24),["nucleo","borde","luma"],"? m",5,"event",14,["#48c8d8","#d8fff8","#1a5a78"],{"glow":True},
   "Criatura luminosa nunca descrita, ligada al Corazón de la Marea.",
   "Aparece después de la decisión final. Su presencia cambia según el destino de la red.",
   "Su cuerpo emite el mismo patrón de tres pulsos que la señal."),
@@ -179,7 +179,7 @@ for i, c in enumerate(C, 1):
 # condiciones de aparición de especies de evento
 out["mantaruina"]["cond"] = "flag:conducto_reparado"
 out["ballena"]["cond"] = "flag:eco_contacto"
-out["marelux"]["cond"] = "flag:final_visto"
+out["marelux"]["cond"] = "ending:A | ending:B | ending:C"
 out["caracola"]["cond"] = "never"
 json.dump(out, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("criaturas:", len(out))

@@ -873,6 +873,20 @@ for mid in maps:
     if mid != start and mid in seen and not graph.get(mid):
         warn(f"Mapa {mid}: no tiene salidas (warps de vuelta)")
 
+# matriz de expresiones canónicas por retrato (para detectar equivalencias pobres)
+CANON = ["normal", "feliz", "sorprendido", "preocupado", "enojado", "asustado", "triste", "serio",
+         "pensativo", "bromeando", "neutro", "alerta", "interferencia", "calido"]
+expr_matrix = []
+for key, rows in sorted(layout.items()):
+    cid = next((c for c, d in characters.items() if d.get("portrait", c) == key), key)
+    line = []
+    for e in CANON:
+        r, via = resolve_expr(cid, e)
+        line.append(f"{e}→{rows[r]}" + ("*" if via == "neutral" and e not in ("normal", "neutro") else ""))
+        if via == "neutral" and e not in ("normal", "neutro"):
+            warn(f"Retrato {key}: la expresión canónica '{e}' no tiene equivalencia")
+    expr_matrix.append(f"  {key}: " + ", ".join(line))
+
 # ------------------------------------------------------------------ informe
 fallback_lines = []
 for (key, e), wh in sorted(expr_fallbacks.items()):
@@ -888,6 +902,9 @@ report.append(f"Mapas: {len(maps)}  Diálogos: {len(dialogues)}  Especies: {len(
 report.append("")
 for n in notes:
     report.append("· " + n)
+report.append("")
+report.append("Expresiones canónicas por retrato (* = cae a neutral):")
+report += expr_matrix
 report.append("")
 report.append(f"ERRORES ({len(errors)})")
 report += ["  ✗ " + e for e in errors]

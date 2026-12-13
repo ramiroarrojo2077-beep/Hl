@@ -423,6 +423,17 @@
   },
   {
    "do": [
+    "item_get:doc_eco"
+   ]
+  },
+  {
+   "who": "iris",
+   "expr": "normal",
+   "text": "Te pasé los tres registros al escáner. Puedes releerlos desde la mochila, en Archivos.",
+   "radio": true
+  },
+  {
+   "do": [
     "music_map",
     "objective:Volver a Pelagia y reunirte con el equipo en la sala central."
    ]

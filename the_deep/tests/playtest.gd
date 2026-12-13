@@ -50,10 +50,10 @@ func _ready() -> void:
 			failures.append("falta el punto de control (correr antes con --full)")
 			_finish()
 			return
-		var fw := FileAccess.open(SaveSystem.slot_path(3), FileAccess.WRITE)
+		var fw := FileAccess.open(SaveSystem.slot_path(1), FileAccess.WRITE)
 		fw.store_string(ck)
 		fw.close()
-		main.start_game({"mode": "load", "slot": 3})
+		main.start_game({"mode": "load", "slot": 1})
 		world = main.world
 		await _frames(30)
 		await pump(10.0)
@@ -67,6 +67,7 @@ func _ready() -> void:
 			await run_late()
 		_finish()
 		return
+	test_expressions()
 	SaveSystem.current_slot = 2
 	main.start_game({"mode": "new", "name": "Bot", "slot": 2})
 	world = main.world
@@ -76,7 +77,29 @@ func _ready() -> void:
 	_finish()
 
 
+## Resolución de expresiones por personaje (F3).
+func test_expressions() -> void:
+	var eco: Array = Data.portrait_layout["eco"]
+	check(Data.resolve_expression("eco", "preocupado") == eco.find("alerta"), "ECO: preocupado → alerta")
+	check(Data.resolve_expression("eco", "feliz") == eco.find("calido"), "ECO: feliz → cálido")
+	check(Data.resolve_expression("eco", "Cálido") == eco.find("calido"), "ECO: acentos y mayúsculas")
+	check(Data.resolve_expression("eco", "neutro") == eco.find("neutro"), "ECO: neutro directo")
+	var std: Array = Data.portrait_layout["nara"]
+	check(Data.resolve_expression("nara", "más amable") == std.find("feliz"), "espacios y acentos → feliz")
+	check(Data.resolve_expression("tomi", "mirando el sonar") == std.find("serio"), "frase con espacios → serio")
+	check(Data.resolve_expression("iris", "calido") == std.find("feliz"), "expresión de ECO en humano → feliz")
+	var before := Data.expression_fallbacks.size()
+	var r := Data.resolve_expression("mara", "xyz_inventada")
+	check(r == std.find("normal"), "expresión desconocida → neutral")
+	check(Data.expression_fallbacks.size() == before + 1, "la caída queda registrada")
+	Data.expression_fallbacks.erase("mara:xyz_inventada")
+	for cid in Data.characters.keys():
+		check(UIKit.portrait_tex(cid, "inexistente") != null, "retrato nunca vacío: " + cid)
+
+
 func _finish() -> void:
+	if not Data.expression_fallbacks.is_empty():
+		note("caídas de expresión en la partida: " + str(Data.expression_fallbacks))
 	print("----- RESULTADO -----")
 	for l in log_lines:
 		print(l)
@@ -157,6 +180,48 @@ func run_prologue() -> void:
 	check(Game.flag("pro_regreso"), "cargar restaura las banderas")
 	var after := JSON.stringify([Game.state["flags"], Game.state["inventory"], Game.state["quests"], Game.state["equipment"], Game.state["map"]])
 	check(JSON.stringify(JSON.parse_string(after)) == JSON.stringify(JSON.parse_string(before)), "estado cargado idéntico")
+	await test_save_robustness()
+
+
+## Guardado resistente a cortes: copia .bak, archivo dañado, intercambio interrumpido,
+## autoguardado y que cargar no duplique recompensas.
+func test_save_robustness() -> void:
+	var p := SaveSystem.slot_path(2)
+	check(SaveSystem.save(2), "segundo guardado")
+	check(FileAccess.file_exists(p + ".bak"), "se conserva una copia .bak")
+	# archivo principal dañado (cierre a mitad de escritura)
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_string("{\"meta\": {\"name\": \"Bo")
+	f.close()
+	Game.state["flags"].erase("pro_regreso")
+	check(SaveSystem.load_slot(2), "carga con el principal dañado (usa .bak)")
+	check(Game.flag("pro_regreso"), "la copia .bak conserva el progreso")
+	# intercambio interrumpido: sólo queda la .bak
+	DirAccess.remove_absolute(p)
+	check(SaveSystem.has_slot(2), "la ranura sigue existiendo sólo con .bak")
+	check(SaveSystem.load_slot(2), "carga desde .bak tras un corte")
+	check(SaveSystem.save(2), "guardar de nuevo restaura el principal")
+	# cargar no duplica recompensas ni misiones
+	var inv_before := JSON.stringify(Game.state["inventory"])
+	var q_before := JSON.stringify(Game.state["quests"])
+	SaveSystem.load_slot(2)
+	Game.check_quests()
+	Game.complete_quest("p_senal")
+	check(JSON.stringify(Game.state["inventory"]) == inv_before, "cargar no duplica objetos")
+	check(JSON.stringify(Game.state["quests"]) == q_before, "cargar no repite misiones")
+	main.start_game({"mode": "load", "slot": 2})
+	world = main.world
+	await _frames(30)
+	# autoguardado en lugar seguro
+	check(world.try_autosave(true), "autoguardado en lugar seguro")
+	check(SaveSystem.has_slot(SaveSystem.AUTO), "existe la ranura de autoguardado")
+	check(SaveSystem.slot_info(SaveSystem.AUTO).get("location", "") != "", "el autoguardado tiene resumen")
+	# partida antigua (v1) sin aletas: la migración las entrega
+	Game.state["version"] = 1
+	Game.state["equipment"]["fins"] = ""
+	Game.state["inventory"].erase("aletas_basicas")
+	Game.migrate_state()
+	check(Game.equipped("fins") == "aletas_basicas", "migración v1→v2 entrega las aletas básicas")
 
 
 func test_menus() -> void:
@@ -686,9 +751,9 @@ func run_story() -> void:
 	check(Game.flag("eco_contacto"), "c5: contacto con ECO")
 	await shot("borde")
 	if failures.is_empty():
-		SaveSystem.save(3)
+		SaveSystem.save(1)
 		var fw := FileAccess.open(CKPT, FileAccess.WRITE)
-		fw.store_string(FileAccess.get_file_as_string(SaveSystem.slot_path(3)))
+		fw.store_string(FileAccess.get_file_as_string(SaveSystem.slot_path(1)))
 		fw.close()
 		note("punto de control guardado")
 	await run_late()

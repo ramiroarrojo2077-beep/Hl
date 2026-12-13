@@ -24,7 +24,7 @@ D("pel_radio",
 D("pel_sonar", N("El sonar principal dibuja el contorno del arrecife en verde. Todo parece tranquilo."))
 D("pel_sonar_simbolo",
   N("En una esquina de la pantalla sigue el símbolo: *tres círculos rodeando un punto*."),
-  IF("flag:c2_completo", "emblema"), END(),
+  IF("quest:c2_bosque:done", "emblema"), END(),
   LABEL("emblema"), N("Es el mismo diseño que el fragmento del emblema que te dio Mara."))
 D("pel_acuario",
   N("Un acuario con corales jóvenes. Una placa dice: «Vivero de Pelagia — No golpear el vidrio (esto va para ti, Tomi)»."))
@@ -36,7 +36,7 @@ D("pel_mesa",
 D("pel_compu_iris",
   N("La computadora de Iris muestra la ABYSSDEX: «Especies registradas en este sector: muy pocas. ¡AÚN!»."))
 D("pel_compu_archivo",
-  IF("flag:elias_confeso", "luego"),
+  IF("flag:c6_completo", "luego"),
   N("Archivos de mantenimiento ordenados por fecha. Las carpetas más viejas están protegidas con contraseña."), END(),
   LABEL("luego"), N("Elías desbloqueó las carpetas viejas. Hay planos de estaciones que ya no existen."))
 D("pel_estante_lab", N("Frascos con muestras de arena, conchas y una taza que dice «La ciencia no tiene horario de almuerzo»."))

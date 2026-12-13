@@ -55,11 +55,13 @@ var _dead := false
 var _poi_t := 0.0
 var _skip_current := false
 var pending_enter := false
+var _autosave_due := false
 ## Diálogo pedido desde un menú (p. ej. usar la radiobaliza); se reproduce al cerrarlo.
 var queued_dialogue := ""
 
 
 func _ready() -> void:
+	Game.quest_completed.connect(func(_id): _autosave_due = true)
 	map_root = Node2D.new()
 	map_root.name = "Map"
 	add_child(map_root)
@@ -643,6 +645,7 @@ func warp(to: String, t: Vector2i, dir: String, style := "fade") -> void:
 	if not director.busy:
 		await _check_on_enter()
 		check_watch()
+		try_autosave()
 	else:
 		pending_enter = true
 
@@ -653,6 +656,37 @@ func after_scene() -> void:
 		pending_enter = false
 		await _check_on_enter()
 	check_watch()
+	if _autosave_due:
+		try_autosave(true)
+
+
+## Autoguardado sólo en momentos seguros: sin escena, sin transición, con vida y
+## oxígeno suficientes. Si no es seguro ahora, queda pendiente para la próxima ocasión.
+func try_autosave(force := false) -> bool:
+	if director.busy or transitioning or _dead or Controls.locked > 0:
+		if force:
+			_autosave_due = true
+		return false
+	if float(Game.state["health"]) < 35.0:
+		return false
+	if meta.get("underwater", false) and float(Game.state["o2"]) < Game.o2_max() * 0.4:
+		return false
+	if not tile_walkable(player.tile):
+		return false
+	Game.state["x"] = player.tile.x
+	Game.state["y"] = player.tile.y
+	Game.state["dir"] = player.facing
+	if SaveSystem.autosave(force):
+		_autosave_due = false
+		hud.show_saved()
+		return true
+	return false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if is_inside_tree() and player != null:
+			try_autosave(true)
 
 
 ## Escenas que se disparan cuando se cumple una condición (tras diálogos, registros o pasos).
