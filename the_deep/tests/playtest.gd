@@ -944,11 +944,20 @@ func run_boss() -> void:
 	while c.modulate.a < 0.9 and fw < 120:
 		await _frames(1)
 		fw += 1
+	# las criaturas salvajes de la zona pueden cruzarse antes; se apartan solo para esta prueba
+	var aside := []
+	for o in world.creatures:
+		if o != c and is_instance_valid(o) and o.visible and o.center().distance_to(world.player.position + Vector2(8, 8)) < 96.0:
+			o.visible = false
+			aside.append(o)
 	c.position = world.player.position + Vector2(8 - 40, 8)
 	await tap("fire")
 	await _wait(0.5)
+	for o in aside:
+		if is_instance_valid(o):
+			o.visible = true
 	check(is_instance_valid(c) and c in world.creatures, "el arpón no lastima a la criatura")
-	check(is_instance_valid(c) and c._startle_t > 0.0, "la criatura se asusta y se aparta")
+	check(is_instance_valid(c) and c._startle_t > 0.0, "la criatura se asusta y se aparta (apartadas: %d)" % aside.size())
 	await _wait(0.8)
 	# engancha un recurso suelto a distancia
 	var item_p: Prop = null
