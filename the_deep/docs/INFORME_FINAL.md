@@ -46,6 +46,7 @@ Todos estos puntos se trabajaron (secciones 3 y 4).
 | B14 | Venía de v1.0: el mismo pez fotografiado varias veces sumaba registros sin fin | Corregido; lo encontró el usuario; prueba en `--creatures` |
 | B15 | Venía de v1.0: atrapado entre la corriente y la salida cerrada al Bosque en Luma | Corregido; lo encontró el usuario; prueba en `--explore` que reproduce el bucle |
 | B16 | Venía de v1.0: «atrás» de Android cerraba la app | Corregido: abre la pausa o hace de B |
+| B17 | Venía de v1.0: en un cardumen, el pez de atrás quedaba trabado contra una roca lejos del grupo | Corregido: sigue el rastro del líder; lo detectó el bot (falló una vez a 139 px) |
 | B12 | Regresión de esta versión: la cápsula de descanso nueva de las Cuevas tapaba el pasillo sur | Corregido; la detectó el bot. El validador ya revisa estos casos |
 
 También se corrigieron fallos encontrados durante el trabajo:
@@ -117,14 +118,14 @@ pantalla virtual (Xvfb).
 | Validador | Datos completos (diálogos, condiciones, mapas, warps, objetos, misiones, fuente, pasos) | 0 errores, 0 advertencias |
 | `check_scripts` | Compilación de todos los scripts | 0 fallos |
 | Bot por defecto | Prólogo, guardar/cargar, menús | OK (57 comprobaciones) |
-| `--creatures` | Comportamientos y reacciones | OK (22) |
-| `--explore` | Bitácoras, cámaras secretas, escondites, banco de trabajo, avisos de supervivencia | OK (44) |
+| `--creatures` | Comportamientos y reacciones, cardumen con rezagado | OK (27), en 3 corridas seguidas |
+| `--explore` | Bitácoras, cámaras secretas, escondites, banco de trabajo, avisos de supervivencia | OK (49) |
 | `--endings` | Cambios del mundo en A/B/C, misiones de posfinal, charlas | OK (30) |
 | `--full` | Historia completa del prólogo al capítulo 6, jugada por el bot | OK (104) |
 | `--from-c6` A / B / C | Capítulo 6, final y epílogo de cada final | OK (14 cada uno) |
-| `--side` | Las 5 misiones secundarias | OK (19), en 2 corridas seguidas |
+| `--side` | Las 5 misiones secundarias | OK (21) |
 | `--radio` | Submarino y radiobaliza | OK (7) |
-| Capturas 20:9 y 3:2 | Título, juego, controles táctiles (zurdo/grande, pequeño/tenue), zonas | Revisadas a ojo |
+| Capturas 20:9 y 3:2 | Título, juego, controles táctiles (zurdo/grande, pequeño/tenue), las 9 zonas con detalles, cáusticas y rayos | Revisadas a ojo |
 | Toque real simulado | `InputEventScreenTouch` sobre BOLSA | Abre la mochila |
 | `title_touch` | Partida nueva sólo con toques enviados como los de Android: título, menú, nombre, escenas del prólogo, cruceta, botón «atrás» | OK (15) |
 
