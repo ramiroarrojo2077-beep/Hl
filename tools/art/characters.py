@@ -9,7 +9,7 @@ Retratos: por cada expresión, 3 cuadros (base, hablando, parpadeo).
 import json
 import os
 
-from px import Canvas, hexc, shade, hue_shift_dark, mix, ROOT
+from px import Canvas, hexc, shade, hue_shift_dark, mix, ROOT, volume, selout
 
 OUT = hexc("#181828")
 EYE = hexc("#202030")
@@ -363,7 +363,10 @@ def draw_side(c, p, d, frame, oy, swim=False, blink=False):
 
 
 def finish(c):
+    # pasada gráfica 2: luz suave desde arriba en cada pieza y contorno selectivo
+    volume(c, hi=1.12, lo=0.8, skip=[OUT, EYE, WHITE], dither=False)
     c.outline(OUT)
+    selout(c, OUT, t=0.42, side_t=0.2)
     return c
 
 

@@ -7,7 +7,7 @@ import json
 import math
 import os
 
-from px import Canvas, hexc, shade, hue_shift_dark, mix, ROOT
+from px import Canvas, hexc, shade, hue_shift_dark, mix, ROOT, volume, selout
 
 EYE = hexc("#101018")
 WHITE = hexc("#ffffff")
@@ -18,7 +18,12 @@ def outline_col(c):
 
 
 def body_shade(cv, base, light):
-    """Brillo arriba y sombra abajo sobre los píxeles del color base."""
+    """Brillo arriba y sombra abajo sobre los píxeles del color base.
+
+    Desde la pasada gráfica 2 el volumen lo da `volume()` en draw() para todos los colores
+    (con los mismos tonos para el color base); esto queda sin efecto para no sombrear dos veces.
+    """
+    return
     hi = shade(base, 1.22)
     lo = hue_shift_dark(base, 0.7)
     pts = [(x, y) for y in range(cv.h) for x in range(cv.w) if cv.px[x, y][3] and cv.px[x, y][:3] == base[:3]]
@@ -530,12 +535,50 @@ ARCH = {
 }
 
 
+def scales(cv, body):
+    """Escamas sutiles: arcos de un tono más oscuro en el interior del cuerpo (no en el borde)."""
+    sc = shade(body, 0.86)
+    src = cv.copy()
+    for y in range(cv.h):
+        for x in range(cv.w):
+            if src.px[x, y][3] == 0 or src.px[x, y][:3] != body[:3]:
+                continue
+            if any(src.get(x + dx, y + dy)[:3] != body[:3] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (0, -2))):
+                continue
+            # baldosa de 4x3 con un arco en U, desplazada 2 px cada banda (escamas imbricadas)
+            u = (x + 2 * ((y // 3) % 2)) % 4
+            v = y % 3
+            if (v == 1 and u in (0, 3)) or (v == 2 and u in (1, 2)):
+                cv.set(x, y, sc)
+
+
+def translucent(cv):
+    """Campana de medusa translúcida: el interior deja ver el fondo; el borde queda opaco."""
+    src = cv.copy()
+    for y in range(cv.h):
+        for x in range(cv.w):
+            c = src.px[x, y]
+            if c[3] == 0:
+                continue
+            if all(src.get(x + dx, y + dy)[3] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                lu = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+                if 60 < lu < 245:
+                    cv.set(x, y, (c[0], c[1], c[2], 205))
+
+
 def draw(spec, f):
     w, h = spec["size"]
     cv = Canvas(w, h)
     cols = [hexc(x) for x in spec["colors"]]
     ARCH[spec["arch"]](cv, f, cols, spec.get("extra", {}))
-    cv.outline(outline_col(cols[2]))
+    if spec["arch"] == "fish" and cv.w >= 24:
+        scales(cv, cols[0])
+    volume(cv, skip=[EYE, WHITE])
+    if spec["arch"] in ("jelly", "combjelly"):
+        translucent(cv)
+    oc = outline_col(cols[2])
+    cv.outline(oc)
+    selout(cv, oc)
     return cv
 
 

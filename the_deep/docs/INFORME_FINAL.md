@@ -4,6 +4,9 @@ Este informe parte de la v1.0 (etiqueta `v1.0-respaldo`) y llega a la v1.1. No s
 11 mapas, 40 especies, 15 personajes, 45 objetos, 15 recetas, 20 misiones (antes 16),
 252 escenas de diálogo (antes 202) y 3 finales.
 
+v1.2 suma 3 centinelas, el arpón (47 objetos, 16 recetas, 262 escenas de diálogo) y una
+segunda pasada gráfica sobre criaturas, personajes y objetos.
+
 Documentos relacionados:
 - `docs/AUDITORIA.md`: la auditoría técnica completa.
 - `docs/CHANGELOG.md`: los cambios pensados para el jugador.
@@ -126,6 +129,9 @@ sin nadie adentro. El arpón espanta a los animales sin dañarlos.
   herramientas (`tools/art/combat.py`, `sfx.py`, `music.py`).
 - Migración de partidas v4 → v5 para que nadie quede trabado.
 - El validador revisa las arenas: tipo, condición, tamaño, casillas libres y recompensas.
+- Pasada gráfica 2 (mismo estilo): volumen con luz desde arriba en todas las criaturas,
+  escamas en peces grandes, medusas translúcidas, luz suave en personajes y contorno
+  selectivo en criaturas, personajes, objetos y centinelas. Revisado en capturas.
 
 ## 5. Pruebas y resultados
 
@@ -138,13 +144,13 @@ pantalla virtual (Xvfb).
 | `check_scripts` | Compilación de todos los scripts | 0 fallos |
 | Bot por defecto | Prólogo, guardar/cargar, menús | OK (57 comprobaciones) |
 | `--creatures` | Comportamientos y reacciones, cardumen con rezagado | OK (27), en 3 corridas seguidas |
-| `--explore` | Bitácoras, cámaras secretas, escondites, banco de trabajo, avisos de supervivencia | OK (49) |
+| `--explore` | Bitácoras, cámaras secretas, escondites, banco de trabajo, avisos de supervivencia | OK (49), 3 corridas seguidas tras corregir B18 |
 | `--endings` | Cambios del mundo en A/B/C, misiones de posfinal, charlas | OK (30) |
-| `--full` | Historia completa del prólogo al capítulo 6, jugada por el bot | OK (104) |
-| `--from-c6` A / B / C | Capítulo 6, final y epílogo de cada final | OK (14 cada uno) |
+| `--full` | Historia completa del prólogo al final, jugada por el bot, con los 3 centinelas | OK (109) |
+| `--from-c6` A / B / C | Capítulo 6 (con 2 centinelas), final y epílogo de cada final | OK (16 cada uno) |
 | `--side` | Las 5 misiones secundarias | OK (21) |
 | `--radio` | Submarino y radiobaliza | OK (7) |
-| `--boss` | Arpón (sale, vuelve, no daña criaturas, engancha recursos), los 3 centinelas jugados por el bot **sin trampa de salud**, escudo y sonar, segunda fase, salir de la arena, compuertas, migración v4 | ver abajo |
+| `--boss` | Arpón (sale, vuelve, no daña criaturas, engancha recursos), los 3 centinelas jugados por el bot **sin trampa de salud**, escudo y sonar, segunda fase, salir de la arena, compuertas, migración v4 | OK (31). Golpes recibidos por el bot: 5, 1-3 y 2 |
 | Capturas 20:9 y 3:2 | Título, juego, controles táctiles (zurdo/grande, pequeño/tenue), las 9 zonas con detalles, cáusticas y rayos | Revisadas a ojo |
 | Toque real simulado | `InputEventScreenTouch` sobre BOLSA | Abre la mochila |
 | `title_touch` | Partida nueva sólo con toques enviados como los de Android: título, menú, nombre, escenas del prólogo, cruceta, botón «atrás» | OK (15) |
@@ -169,6 +175,11 @@ También se corrigió una prueba de criaturas que fallaba al azar porque contaba
 efectos de la pantalla. Ahora busca la mancha de tinta concreta.
 
 ## 6. Limitaciones conocidas (lo que no se pudo probar o no está hecho)
+
+- **Centinelas:** la dificultad sólo la midió el bot, que esquiva leyendo la posición exacta de
+  cada descarga. Una persona con el dedo en una pantalla táctil puede encontrarlos más difíciles
+  o más fáciles; hace falta jugarlos de verdad para ajustar daño, velocidad y recarga.
+- **Arpón en táctil:** el botón ARPÓN se revisó en capturas (diestro y zurdo), no con un dedo.
 
 - **No se probó en un teléfono real.**
   - El APK se generó, se firmó y se verificó con apksig, pero no se instaló en ningún

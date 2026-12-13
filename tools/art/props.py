@@ -3,7 +3,7 @@ import json
 import math
 import os
 
-from px import Canvas, hexc, shade, hue_shift_dark, mix, ROOT
+from px import Canvas, hexc, shade, hue_shift_dark, mix, ROOT, selout
 
 OUT = hexc("#141420")
 METAL = hexc("#8a98a8")
@@ -26,6 +26,8 @@ def prop(name, w, h, frames=1, fps=0, solid=True, light=None):
 
 def fin(c):
     c.outline(OUT)
+    # pasada gráfica 2: contorno selectivo (luz desde arriba); el sombreado propio de cada pieza se respeta
+    selout(c, OUT, t=0.38, side_t=0.18)
     return c
 
 
