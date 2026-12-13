@@ -13,6 +13,10 @@ var full := false
 var cheat_air := false
 var map_graph := {}
 var from_c6 := false
+var ending := "a"
+var side := false
+var radio := false
+const CKPT := "user://bot_checkpoint_c6.json"
 
 
 func _ready() -> void:
@@ -21,6 +25,12 @@ func _ready() -> void:
 			shots_dir = a.substr(8)
 		if a == "--full":
 			full = true
+		if a.begins_with("--ending="):
+			ending = a.substr(9).to_lower()
+		if a == "--radio":
+			radio = true
+		if a == "--side":
+			side = true
 		if a == "--from-c6":
 			from_c6 = true
 	Settings.text_speed = 3
@@ -35,13 +45,26 @@ func _ready() -> void:
 		layer.queue_free()
 	if from_c6:
 		# punto de control guardado por una corrida --full anterior (ranura 3)
+		var ck := FileAccess.get_file_as_string(CKPT)
+		if ck == "":
+			failures.append("falta el punto de control (correr antes con --full)")
+			_finish()
+			return
+		var fw := FileAccess.open(SaveSystem.slot_path(3), FileAccess.WRITE)
+		fw.store_string(ck)
+		fw.close()
 		main.start_game({"mode": "load", "slot": 3})
 		world = main.world
 		await _frames(30)
 		await pump(10.0)
 		build_graph()
 		cheat_air = true
-		await run_late()
+		if radio:
+			await run_radio()
+		elif side:
+			await run_side()
+		else:
+			await run_late()
 		_finish()
 		return
 	SaveSystem.current_slot = 2
@@ -379,6 +402,8 @@ func shot(name: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	shot_n += 1
 	img.save_png("%s/%02d_%s.png" % [shots_dir, shot_n, name])
+	# volver a la fase de proceso: una pulsación simulada tras el dibujado se perdería
+	await get_tree().process_frame
 
 
 
@@ -474,7 +499,10 @@ func sub_travel(target: String) -> bool:
 	for hub in SUB_HUBS.keys():
 		if not Game.eval_cond(SUB_HUBS[hub][1]):
 			continue
-		var c := 2 + (route(hub, target).size() if hub != target else 0)
+		var r := route(hub, target)
+		if hub != target and r.is_empty():
+			continue
+		var c := 2 + r.size()
 		if c < best_cost:
 			best_cost = c
 			best = hub
@@ -492,7 +520,7 @@ func sub_travel(target: String) -> bool:
 			return false
 		if best == "pelagia":
 			return true
-	var u := find_marker("U")
+	var u := find_marker("U") + Vector2i(0, -1)
 	if not await approach(u):
 		return false
 	await face_and_a(u)
@@ -659,7 +687,10 @@ func run_story() -> void:
 	await shot("borde")
 	if failures.is_empty():
 		SaveSystem.save(3)
-		note("punto de control guardado (ranura 3)")
+		var fw := FileAccess.open(CKPT, FileAccess.WRITE)
+		fw.store_string(FileAccess.get_file_as_string(SaveSystem.slot_path(3)))
+		fw.close()
+		note("punto de control guardado")
 	await run_late()
 
 
@@ -700,11 +731,173 @@ func run_late() -> void:
 	await pump(60.0)
 	check(Game.flag("final_llegada"), "final: llegada al núcleo")
 	await shot("nucleo")
-	await interact_marker("a")
+	await interact_marker(ending)
 	await pump(240.0)
 	await _frames(60)
 	await pump(60.0)
-	check(Game.state.get("ending", "") == "A", "final: final A")
+	check(Game.state.get("ending", "") == ending.to_upper(), "final: final " + ending.to_upper())
 	check(world.map_id == "pelagia", "final: modo libre en Pelagia")
-	check(Game.quest_state("e_rutas") == "active", "final: misión de epílogo")
+	var epi: String = {"a": "e_rutas", "b": "e_seguimiento", "c": "e_natural"}[ending]
+	check(Game.quest_state(epi) == "active", "final: misión de epílogo " + epi)
 	await shot("epilogo")
+
+
+# ------------------------------------------------------------------ misiones secundarias
+## Desde el punto de control del capítulo 6: las cinco misiones de la biblia.
+func run_side() -> void:
+	# --- ofertas en Pelagia
+	await goto_map("pelagia")
+	await talk("iris")
+	await pump(20.0)
+	check(Game.quest_state("s_foto") == "active", "s_foto: aceptada")
+	await talk("elias")
+	await pump(20.0)
+	check(Game.quest_state("s_caja") == "active", "s_caja: aceptada")
+	# --- caja de Elías en la estación olvidada
+	await goto_map("olvidada")
+	await interact_marker("c")
+	await pump(20.0)
+	check(Game.has_item("caja_elias"), "s_caja: caja encontrada")
+	# --- ofertas en el refugio
+	await goto_map("refugio")
+	for who in ["peri", "abel", "mara"]:
+		await talk(who)
+		await pump(20.0)
+	check(Game.quest_state("s_concha") == "active", "s_concha: aceptada")
+	check(Game.quest_state("s_jardin") == "active" and Game.has_item("llave_valvula"), "s_jardin: aceptada con llave")
+	check(Game.quest_state("s_luces") == "active" and "baliza_portatil" in Game.state["recipes"], "s_luces: aceptada con receta")
+	# --- vivero y postes en el bosque
+	await goto_map("bosque")
+	for v in ["J", "u", "w"]:
+		await interact_marker(v)
+		await pump(15.0)
+	check(int(Game.get_var("valvulas", 0)) >= 3, "s_jardin: tres válvulas")
+	craft("baliza_portatil")
+	craft("baliza_portatil")
+	craft("baliza_portatil")
+	for pst in ["l", "n", "o"]:
+		await interact_marker(pst)
+		await pump(15.0)
+	check(Game.state["opened"].has("bosque:46:17"), "s_luces: atajo abierto")
+	# --- fotografía imposible en la pradera sur
+	var ok := await photo_still("dragoncillo", Vector2i(10, 25))
+	check(ok, "s_foto: dragoncillo registrado")
+	# --- concha cantora por el atajo nuevo
+	await goto_map("cuevas")
+	check(world.map_id == "cuevas", "s_luces: atajo bosque-cuevas transitable")
+	await interact_marker("q")
+	await pump(20.0)
+	await _frames(30)
+	await pump(20.0)
+	check(Game.has_item("concha_cantora"), "s_concha: concha encontrada")
+	check(Game.flag("concha_sonido"), "s_concha: la concha canta")
+	# --- entregas en el refugio
+	await goto_map("refugio")
+	for who in ["peri", "abel", "mara"]:
+		await talk(who)
+		await pump(20.0)
+	check(Game.quest_state("s_concha") == "done", "s_concha: completada")
+	check(Game.quest_state("s_jardin") == "done" and Game.has_item("semillas_coral"), "s_jardin: completada")
+	check(Game.quest_state("s_luces") == "done", "s_luces: completada")
+	# --- entregas en Pelagia
+	await goto_map("pelagia")
+	await talk("elias")
+	await pump(20.0)
+	check(Game.quest_state("s_caja") == "done" and Game.has_item("doc_elias"), "s_caja: completada")
+	await talk("iris")
+	await pump(20.0)
+	check(Game.quest_state("s_foto") == "done", "s_foto: completada")
+	check(Game.flag("deco_concha"), "s_concha: concha decorativa en Pelagia")
+	await shot("pelagia_deco")
+
+
+## Espera quieto cerca de 'spot' hasta que aparece la especie y la registra.
+func photo_still(species: String, spot: Vector2i) -> bool:
+	var p := path_to([spot])
+	if not p.is_empty():
+		await walk_path(p)
+	await settle()
+	for attempt in 4:
+		var t0 := Time.get_ticks_msec()
+		var found = null
+		while Time.get_ticks_msec() - t0 < 12000:
+			await _frames(5)
+			for c in world.creatures:
+				if is_instance_valid(c) and c.species == species and c.is_scannable():
+					found = c
+			if found != null:
+				break
+		if found == null:
+			note("no apareció " + species)
+			continue
+		var dv: Vector2 = found.center() - (world.player.position + Vector2(8, 4))
+		var d := ("right" if dv.x > 0 else "left") if absf(dv.x) > absf(dv.y) else ("down" if dv.y > 0 else "up")
+		if world.player.facing != d:
+			await tap(d)
+			await _frames(4)
+		await tap("a")
+		await _frames(80)
+		await pump(10.0)
+		if Game.species_known(species):
+			return true
+	return false
+
+
+## Usa la radiobaliza desde el menú real (START → MOCHILA → Herramientas → Usar) y el muelle de Pelagia.
+func run_radio() -> void:
+	await goto_map("luma")
+	check(world.map_id == "luma", "radio: en Luma")
+	await settle()
+	await tap("start")
+	await _frames(20)
+	var menu: Node = null
+	for c in world.ui.get_children():
+		if c.get("_entries") != null:
+			menu = c
+	check(menu != null, "radio: menú de pausa abierto")
+	if menu == null:
+		return
+	var mi := -1
+	for i in menu._entries.size():
+		if menu._entries[i][0] == "MOCHILA":
+			mi = i
+	while menu.list.index != mi:
+		await tap("down" if menu.list.index < mi else "up")
+		await _frames(6)
+	await tap("a")
+	await _frames(20)
+	var bag: Node = null
+	for c in world.ui.get_children():
+		if c.get("_ids") != null:
+			bag = c
+	check(bag != null, "radio: mochila abierta")
+	for k in 6:
+		if "radiobaliza" in bag._ids:
+			break
+		await tap("right")
+		await _frames(8)
+	var idx: int = bag._ids.find("radiobaliza")
+	check(idx >= 0, "radio: radiobaliza en Herramientas")
+	while bag.list.index != idx:
+		await tap("down")
+		await _frames(6)
+	await _frames(20)
+	await shot("bolsa_radiobaliza")
+	await tap("a")
+	await _frames(20)
+	await shot("bolsa_usar")
+	await tap("a")
+	await _frames(60)
+	await shot("radiobaliza_dialogo")
+	await pick("Volver")
+	await pump(30.0)
+	check(world.map_id == "pelagia", "radio: de vuelta en Pelagia")
+	check(not world.menu_open, "radio: menús cerrados")
+	var u := find_marker("U") + Vector2i(0, -1)
+	await approach(u)
+	await face_and_a(u)
+	await _frames(40)
+	await shot("muelle_submarino")
+	await pick("Borde azul")
+	await pump(30.0)
+	check(world.map_id == "borde", "radio: submarino al Borde azul")

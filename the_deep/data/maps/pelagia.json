@@ -528,7 +528,21 @@
    "kind": "prop",
    "sprite": "sub",
    "floor": "X",
-   "d": "pel_sub"
+   "d": "pel_sub",
+   "block": [
+    [
+     0,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ]
   }
  }
 }

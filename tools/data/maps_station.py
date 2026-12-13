@@ -20,9 +20,9 @@ PELAGIA = [
     "#....K.##............##..L...#",
     "#4....1##....j.......##......#",
     "###.#####XXXXXEEXXXXX##......#",
-    "#.....2##XXXXXXXXXXXX##......#",
+    "#.....2##XUXXXXXXXXXX##......#",
     "#B....7##XXXXXXXXXXXX##1...4.#",
-    "#......##XUXXXXXXXXXX##......#",
+    "#......##XXXXXXXXXXXX##......#",
     "##############################",
 ]
 
@@ -115,7 +115,7 @@ M("pelagia", PELAGIA,
             "d_if": [{"if": "!flag:pro_reunion", "d": "pel_esclusa_aun_no"},
                      {"if": "!flag:pro_salida", "d": "pel_esclusa_tomi"}]},
       "B": {"kind": "prop", "sprite": "bed", "block": [[0, -1]], "d": "pel_cama"},
-      "U": {"kind": "prop", "sprite": "sub", "floor": "X", "d": "pel_sub"},
+      "U": {"kind": "prop", "sprite": "sub", "floor": "X", "d": "pel_sub", "block": [[0, -1], [1, -1], [2, -1]]},
   })
 
 # ----------------------------------------------------------------- REFUGIO DEL BOSQUE (interior)
@@ -153,7 +153,8 @@ M("refugio", REFUGIO,
       "h": {"kind": "prop", "sprite": "shelf", "d": "ref_estante"},
       "Q": {"kind": "prop", "sprite": "aquarium", "d": "ref_acuario"},
       "R": {"kind": "prop", "sprite": "radio", "d": "ref_radio"},
-      "m": {"kind": "npc", "char": "mara", "face": "down", "talk": MARA_TALK},
+      "m": {"kind": "npc", "char": "mara", "face": "down", "talk": MARA_TALK,
+            "cond": "!quest:c4_ciudad:active | flag:c4_completo"},
       "p": {"kind": "npc", "char": "peri", "face": "down", "wander": 2, "talk": [
           {"if": "quest:s_concha:none", "d": "s_concha_ofrece"},
           {"if": "quest:s_concha:active & item:concha_cantora", "d": "s_concha_entrega"},

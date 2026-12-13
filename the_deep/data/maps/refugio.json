@@ -77,7 +77,8 @@
     {
      "d": "mara_refugio"
     }
-   ]
+   ],
+   "cond": "!quest:c4_ciudad:active | flag:c4_completo"
   },
   "p": {
    "kind": "npc",

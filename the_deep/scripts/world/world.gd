@@ -781,6 +781,7 @@ func _pickup(p: Prop) -> void:
 	else:
 		await _receive_item(item, n)
 	Game.check_quests()
+	check_watch()
 
 
 ## Pose de "objeto recibido" con texto, al estilo de los RPG portátiles.

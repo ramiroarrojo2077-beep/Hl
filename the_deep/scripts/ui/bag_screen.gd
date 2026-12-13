@@ -27,7 +27,7 @@ func build() -> void:
 	tb.add_child(dots)
 	var lf := UIKit.frame("menu", Rect2(64, 18, 176, 100))
 	body.add_child(lf)
-	list = ListView.new().setup(170, 7, 13, true, 0)
+	list = ListView.new().setup(170, 7, 13, true, 16)
 	list.position = Vector2(3, 5)
 	lf.add_child(list)
 	var icf := UIKit.frame("dark", Rect2(0, 18, 64, 100))
@@ -84,9 +84,9 @@ func _fill(keep := false) -> void:
 		elif int(def.get("stack", 99)) > 1:
 			right = "x%d" % Game.count(it)
 		_ids.append(it)
-		its.append({"text": "   " + def["name"], "right": right})
+		its.append({"text": def["name"], "right": right})
 	if its.is_empty():
-		its.append({"text": "   (vacío)", "color": UIKit.GREY})
+		its.append({"text": "(vacío)", "color": UIKit.GREY})
 	list.set_items(its, keep)
 	_update_icons()
 	_update_desc()
@@ -96,7 +96,7 @@ func _update_icons() -> void:
 	for i in list.rows:
 		var k: int = list.top + i
 		var ic: TextureRect = list._icons[i]
-		ic.position.x = 8
+		ic.position.x = 9
 		ic.texture = UIKit.icon_item(_ids[k]) if k < _ids.size() else null
 
 
