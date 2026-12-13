@@ -45,6 +45,7 @@ Todos estos puntos se trabajaron (secciones 3 y 4).
 | B13 | Venía de v1.0: sin controles táctiles en el título, el nombre, cargar y opciones; en el teléfono no se podía empezar | Corregido. Lo encontró el usuario; nueva prueba que empieza una partida sólo con toques |
 | B14 | Venía de v1.0: el mismo pez fotografiado varias veces sumaba registros sin fin | Corregido; lo encontró el usuario; prueba en `--creatures` |
 | B15 | Venía de v1.0: atrapado entre la corriente y la salida cerrada al Bosque en Luma | Corregido; lo encontró el usuario; prueba en `--explore` que reproduce el bucle |
+| B16 | Venía de v1.0: «atrás» de Android cerraba la app | Corregido: abre la pausa o hace de B |
 | B12 | Regresión de esta versión: la cápsula de descanso nueva de las Cuevas tapaba el pasillo sur | Corregido; la detectó el bot. El validador ya revisa estos casos |
 
 También se corrigieron fallos encontrados durante el trabajo:
@@ -118,7 +119,7 @@ pantalla virtual (Xvfb).
 | `--radio` | Submarino y radiobaliza | OK (7) |
 | Capturas 20:9 y 3:2 | Título, juego, controles táctiles (zurdo/grande, pequeño/tenue), zonas | Revisadas a ojo |
 | Toque real simulado | `InputEventScreenTouch` sobre BOLSA | Abre la mochila |
-| `title_touch` | Partida nueva sólo con toques enviados como los de Android (título → menú → nombre → juego) | OK (9) |
+| `title_touch` | Partida nueva sólo con toques enviados como los de Android: título, menú, nombre, escenas del prólogo, cruceta, botón «atrás» | OK (15) |
 
 Sobre la estabilidad del bot:
 

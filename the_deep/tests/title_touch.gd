@@ -32,6 +32,12 @@ func _ready() -> void:
 	await _touch(_center(tc.btn_a))
 	await _wait(0.4)
 	check(title._state == "menu", "título: A abre el menú")
+	# botón «atrás» de Android en el menú: lo cierra como B (antes cerraba la app)
+	_back()
+	await _wait(0.4)
+	check(title._state == "press", "atrás: cierra el menú del título sin salir")
+	await _touch(_center(tc.btn_a))
+	await _wait(0.4)
 	var idx: int = title._opts.find("Nueva partida")
 	for i in idx:
 		await _dpad(tc, Vector2(0, 1))
@@ -55,11 +61,35 @@ func _ready() -> void:
 	if main.world:
 		var wt = main.world.touch
 		check(wt.root.visible and wt.dpad.visible, "juego: controles táctiles visibles")
-		# el prólogo abre con diálogo: un toque fuera de los botones lo avanza
-		if main.world.dialogue.is_open():
-			await _touch(Vector2(120, 60))
-			await _wait(0.3)
-			check(true, "diálogo: toque para avanzar sin errores")
+		# el prólogo abre con escenas: se avanzan tocando la pantalla fuera de los botones
+		var w = main.world
+		var t1 := Time.get_ticks_msec()
+		var taps := 0
+		while Time.get_ticks_msec() - t1 < 90000:
+			if w.director.busy or w.dialogue.is_open():
+				if w.dialogue.is_choosing():
+					await _touch(_center(wt.btn_a))
+				else:
+					await _touch(Vector2(150, 60))
+				taps += 1
+				await _wait(0.25)
+			else:
+				await _wait(0.5)
+				if not w.director.busy and not w.transitioning:
+					break
+		print("toques en escenas: %d" % taps)
+		check(not w.director.busy, "escenas del prólogo avanzadas sólo con toques")
+		_back()
+		await _wait(0.5)
+		check(w.menu_open, "atrás en el juego: abre la pausa")
+		_back()
+		await _wait(0.5)
+		check(not w.menu_open, "atrás en la pausa: la cierra")
+		var t0p: Vector2i = w.player.tile
+		for i in 3:
+			await _dpad_hold(wt, Vector2(0, 1), 0.5)
+			await _dpad_hold(wt, Vector2(1, 0), 0.5)
+		check(w.player.tile != t0p, "cruceta táctil: el buzo se mueve (%s → %s)" % [t0p, w.player.tile])
 	_end()
 
 
@@ -70,6 +100,25 @@ func _end() -> void:
 
 func _center(c: Control) -> Vector2:
 	return c.position + c.size * c.scale / 2.0
+
+
+func _back() -> void:
+	get_tree().root.propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+
+
+## Mantiene el dedo en la cruceta un rato (caminar).
+func _dpad_hold(tc, dir: Vector2, secs: float) -> void:
+	var p: Vector2 = _center(tc.dpad) + dir * tc.dpad.size.x * tc.dpad.scale.x * 0.35
+	var ev := InputEventScreenTouch.new()
+	ev.index = 3
+	ev.position = get_tree().root.get_final_transform() * p
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _wait(secs)
+	var up := ev.duplicate()
+	up.pressed = false
+	Input.parse_input_event(up)
+	await _wait(0.1)
 
 
 func _dpad(tc, dir: Vector2) -> void:

@@ -72,6 +72,29 @@ func _input(event: InputEvent) -> void:
 		touch_active = true
 
 
+## Botón o gesto «atrás» de Android: no cierra el juego (se perdería lo no guardado).
+## En el juego abre la pausa; en menús, diálogos y el título hace de B.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		var w = get_tree().root.find_child("World", true, false) if get_tree() else null
+		var free_roam: bool = w != null and w.player != null and not w.menu_open and not w.director.busy and not w.transitioning
+		_tap("start" if free_roam else "b")
+
+
+## Pulsación completa por la cola de entrada (así cuenta como «recién pulsado» en el frame siguiente).
+func _tap(action: String) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var up := InputEventAction.new()
+	up.action = action
+	up.pressed = false
+	Input.parse_input_event(up)
+
+
 ## Dirección sostenida con prioridad a la última pulsada ("" si ninguna).
 func held_dir() -> String:
 	if locked > 0:
