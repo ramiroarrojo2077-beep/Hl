@@ -440,6 +440,9 @@ def map_dialogue_refs(mid, m):
         refs.append((wt.get("d", ""), f"Mapa {mid} watch {i + 1}"))
     for i, wt in enumerate(m.get("on_enter", [])):
         refs.append((wt.get("d", ""), f"Mapa {mid} on_enter {i + 1}"))
+    for i, bs in enumerate(m.get("bosses", [])):
+        for k in ("intro", "again", "outro"):
+            refs.append((bs.get(k, ""), f"Mapa {mid} centinela {bs.get('id', i + 1)} ({k})"))
     return refs
 
 
@@ -525,6 +528,33 @@ for mid, m in maps.items():
         check_cond(wt.get("if"), f"Mapa {mid} watch/on_enter {i + 1}")
         if wt.get("once"):
             flags_set.add(wt["once"])
+    # centinelas: tipo conocido, arena dentro del mapa, punto de aparición libre, recompensas reales
+    SENTINEL_KINDS = {"mantenimiento", "abisal", "nucleo"}
+    for i, bs in enumerate(m.get("bosses", [])):
+        w = f"Mapa {mid} centinela {bs.get('id', i + 1)}"
+        if bs.get("kind") not in SENTINEL_KINDS:
+            err(f"{w}: tipo de centinela desconocido '{bs.get('kind')}'")
+        check_cond(bs.get("if"), w)
+        if bs.get("id"):
+            flags_set.add(bs["id"])
+            flags_set.add("visto_" + bs["id"])
+        ax, ay, aw, ah = bs.get("area", [0, 0, 0, 0])
+        if ax < 0 or ay < 0 or ax + aw > W or ay + ah > H or aw < 5 or ah < 5:
+            err(f"{w}: arena fuera del mapa o demasiado chica {bs.get('area')}")
+        at = bs.get("at", [-1, -1])
+        if not (ax <= at[0] < ax + aw and ay <= at[1] < ay + ah):
+            err(f"{w}: aparece fuera de su arena {at}")
+        elif rows[at[1]][at[0]] in "#%X":
+            err(f"{w}: aparece dentro de un muro {at}")
+        free = sum(1 for yy in range(ay, ay + ah) for xx in range(ax, ax + aw)
+                   if 0 <= yy < H and 0 <= xx < W and rows[yy][xx] not in "#%X~+12345678")
+        if free < 30:
+            err(f"{w}: arena con muy poco espacio libre ({free} casillas)")
+        for it in bs.get("reward", {}):
+            if it not in items:
+                err(f"{w}: recompensa inexistente '{it}'")
+        if not bs.get("outro"):
+            warn(f"{w}: sin diálogo de cierre (la bandera la pone el código)")
     for i, sp in enumerate(m.get("spawns", [])):
         w = f"Mapa {mid} spawn {i + 1}"
         if sp.get("s") not in creatures:

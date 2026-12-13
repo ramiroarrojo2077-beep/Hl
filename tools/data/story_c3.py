@@ -6,6 +6,7 @@ Q("c3_estacion", "La estación olvidada", "main",
   [
       ("Reunirte con el equipo en la compuerta del jardín de coral (sureste de Luma).", "flag:c3_llegada"),
       ("Explorar la estación olvidada y encontrar sus registros.", "flag:c3_registro"),
+      ("Desactivar la unidad de contención del ala este, frente al pasaje a las cuevas.", "flag:centinela_1"),
   ], rewards=["recipe:lampara", "recipe:tanque_reforzado"], chapter="Capítulo 3")
 
 D("c3_llegada",
@@ -50,18 +51,49 @@ D("c3_registro",
   R("elias", "triste", "Esa es la orden. Mi firma está ahí, con las otras tres."),
   R("iris", "pensativa", "«Condición de revisión: campo vacío». Nadie escribió cómo terminar el aislamiento..."),
   R("nara", "seria", "Lee el registro completo cuando puedas. Está en tu bolsa, en la sección de archivos."),
+  DO("wait:0.3", "shake:2.0:0.7", "sfx:rumble"),
+  R("tomi", "sorprendido", "¿Sintieron eso? Algo se encendió en el ala este, justo frente al pasaje a las cuevas."),
+  R("elias", "serio", "Una unidad de contención. Con el protocolo instalamos máquinas para custodiar los accesos mientras durara el aislamiento."),
+  R("elias", "culpable", "Es sólo una máquina: no hay nadie dentro. Pero no va a dejar pasar a nadie mientras la orden siga activa."),
+  R("tomi", "serio", "Entonces hay que apagarla. Traje en el submarino un arpón de servicio: el equipo antiguo lo usaba para soltar amarras y desconectar equipos."),
+  R("iris", "normal", "Voy a llevártelo. Espérame ahí."),
+  DO("wait:0.6", "sfx:swim"),
+  N("Iris llega nadando por el pasillo central y te entrega un arpón con un carrete de cable."),
+  DO("item_get:arpon"),
+  R("tomi", "animado", "Botón *ARPÓN*: dispara hacia donde miras y el cable lo trae de vuelta. Apunta a la lente de la máquina."),
+  L("iris", "seria", "Y si te cruzas con algún animal, tranquilidad: el arpón sólo los asusta. No es para ellos."),
   R("tomi", "animado", "Y mira esto: el depósito tiene cristales y circuitos. Con eso te armo los planos de una *lámpara de profundidad*."),
   DO("recipe:lampara", "recipe:tanque_reforzado", "jingle:item",
      "toast:Recetas: Lámpara de profundidad, Tanque reforzado"),
   R("tomi", "normal", "Y de paso, un tanque reforzado. Lo vas a necesitar: más allá de esta estación todo es más profundo."),
   R("elias", "serio", "El registro menciona un nodo de distribución. Estaba en una ciudad construida sobre los conductos, al otro lado de las cuevas del este."),
   R("mara", "pensativa", "¿La ciudad de las corrientes? Conozco a su gente. Desconfían de Pelagia... Te esperaré allí."),
-  R("nara", "normal", "Volvemos a la estación con el submarino. Las cuevas son oscuras: no entres sin luz."),
+  R("nara", "normal", "Volvemos a la estación con el submarino. Apaga esa unidad y sigue hacia las cuevas. Son oscuras: no entres sin luz."),
   R("tomi", "feliz", "¡Espera! Te dejo una radiobaliza. Si la activas, el minisubmarino va a buscarte y te trae a Pelagia."),
   DO("item_get:radiobaliza"),
   R("tomi", "normal", "Y desde el muelle de la estación puedo llevarte a cualquier lugar que ya conozcas. Es un submarino pequeño, no un milagro."),
+  DO("refresh", "objective:Desactivar la unidad de contención del ala este, frente al pasaje a las cuevas."))
+
+# ---------------------------------------------------------------- centinela 1
+D("c3_centinela",
+  DO("sfx:alarm", "shake:2.0:0.6", "wait:0.3"),
+  N("Una máquina se descuelga del techo del ala inundada. Sus propulsores levantan sedimento y su lente se enciende."),
+  N("*UNIDAD DE CONTENCIÓN 2 — ACCESO RESTRINGIDO — PROTOCOLO DE AISLAMIENTO ACTIVO*"),
+  N("ARPÓN dispara hacia donde miras. Apunta a la lente; las rocas y los muros frenan sus descargas."))
+D("c3_centinela_otra",
+  DO("sfx:alarm", "shake:1.5:0.4"),
+  N("*UNIDAD DE CONTENCIÓN 2 — ACCESO RESTRINGIDO*"))
+D("c3_centinela_fin",
+  DO("flag:centinela_1", "wait:0.4"),
+  N("La unidad se apaga con un chasquido y se hunde entre chispas. El pasaje a las cuevas queda libre."),
+  R("tomi", "feliz", "¡Se apagó la señal de la máquina! Buen tiro."),
+  R("tomi", "animado", "Con los circuitos que soltó te armo los planos de un *arpón eléctrico*: pega el doble y deja a las máquinas aturdidas."),
+  DO("recipe:arpon_electrico", "jingle:item", "toast:Receta: Arpón eléctrico"),
+  R("elias", "pensativo", "Había más unidades como esa, cerca de los nodos de la red. Si alguna sigue encendida, ya sabes qué esperar."),
   DO("quest:done:c3_estacion", "refresh"),
-  DO("chapter:CAPÍTULO 4|La ciudad de las corrientes", "quest:start:c4_ciudad"))
+  IF("quest:c4_ciudad:started", "listo"),
+  DO("chapter:CAPÍTULO 4|La ciudad de las corrientes", "quest:start:c4_ciudad"),
+  LABEL("listo"))
 
 D("olv_terminal",
   N("«RED CORAZÓN DE LA MAREA — ESTACIÓN DE CONTROL 2». El resto de la pantalla está en negro."))
@@ -74,7 +106,10 @@ D("olv_caja", N("Una caja metálica con una etiqueta borrosa: «E. V. — person
 D("olv_cartel", N("«ALA ESTE — INUNDADA. USAR EQUIPO AUTÓNOMO.»"))
 D("olv_banco", DO("craft"))
 D("olv_pasaje_cerrado",
-  N("Un pasaje oscuro hacia el este. Mejor revisar primero la sala de control."))
+  IF("flag:c3_registro", "maquina"),
+  N("Un pasaje oscuro hacia el este. Mejor revisar primero la sala de control."), END(),
+  LABEL("maquina"),
+  N("La unidad de contención flota frente al pasaje. Mientras siga encendida, no te dejará pasar."))
 
 D("tomi_c3",
   L("tomi", "pensativo", "Una estación entera escondida bajo el arrecife... y yo cambiando filtros todo el año sin saberlo."))

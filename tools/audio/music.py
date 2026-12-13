@@ -205,6 +205,8 @@ def song(name, bpm, root, scale, progA, progB, style="bouncy", seed=1, lead_duty
 
 
 TRACKS = {
+    "centinela": dict(bpm=142, root=57, scale="phrygian", progA=[0, 1, 0, 6], progB=[5, 6, 1, 1], style="drive", seed=101,
+                      drums="drive", bass="drive", lead_duty=0.25, echo_amt=0.1),
     "title": dict(bpm=84, root=62, scale="minor", progA=[0, 5, 2, 6], progB=[3, 0, 4, 4], style="calm", seed=11, pad=True,
                   drums="soft", bass="walk", lead_duty=0.5, echo_amt=0.25),
     "pelagia": dict(bpm=104, root=60, scale="major", progA=[0, 5, 3, 4], progB=[3, 4, 2, 5], style="bouncy", seed=3,

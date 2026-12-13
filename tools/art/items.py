@@ -60,6 +60,9 @@ ITEMS = {
     "doc_bitacoras": ("Bitácoras de la red", "archivo", "Copia de las ocho grabaciones del equipo de mantenimiento.", {"key": True, "read": "doc_bitacoras"}),
     "doc_ciudad": ("Crónica de la ciudad", "archivo", "Historia de la ciudad de las corrientes.", {"key": True, "read": "doc_ciudad"}),
     "doc_eco": ("Registros de ECO", "archivo", "Los tres registros de memoria recuperados.", {"key": True, "read": "doc_eco"}),
+    # armas contra máquinas (al final para no mover los iconos anteriores)
+    "arpon": ("Arpón de servicio", "herramienta", "Arpón del antiguo equipo de mantenimiento, con cable de retorno. Desactiva máquinas y alcanza objetos lejanos. Botón ARPÓN. A las criaturas no las lastima: sólo las asusta.", {"key": True}),
+    "arpon_electrico": ("Arpón eléctrico", "herramienta", "Arpón con carga de cristal: hace el doble de daño a las máquinas y las aturde un instante. Botón ARPÓN.", {"key": True}),
 }
 
 RECIPES = {
@@ -78,6 +81,7 @@ RECIPES = {
     "aletas_turbo": {"out": "aletas_turbo", "n": 1, "in": {"fibra_alga": 4, "chatarra": 2, "perla": 2}, "unlock": "story"},
     "baliza_portatil": {"out": "baliza_portatil", "n": 1, "in": {"chatarra": 1, "cristal": 1}, "unlock": "story"},
     "pieza_conducto": {"out": "pieza_conducto", "n": 1, "in": {"chatarra": 3, "aleacion": 1, "circuito": 1}, "unlock": "story"},
+    "arpon_electrico": {"out": "arpon_electrico", "n": 1, "in": {"chatarra": 3, "circuito": 2, "cristal": 2}, "unlock": "story"},
 }
 
 
@@ -277,6 +281,19 @@ def icon(iid):
         for (x, y) in [(6, 9), (9, 8), (8, 11), (10, 11)]:
             c.set(x, y, hexc("#f888a8"))
         c.line(8, 6, 10, 2, hexc("#58c878"))
+    elif k in ("arpon", "arpon_electrico"):
+        # arpón en diagonal: empuñadura, vara, carrete de cable y punta
+        c.line(2, 14, 11, 5, M)
+        c.line(3, 14, 12, 5, MD)
+        c.rect(2, 12, 3, 3, hexc("#5a4838"))
+        c.ellipse(5.5, 10.5, 2, 2, hexc("#c8a868"))
+        c.set(5, 10, hexc("#f0e0b0"))
+        tip = hexc("#f8f080") if k == "arpon_electrico" else ML
+        c.poly([(10, 3), (14, 2), (13, 6)], tip)
+        c.set(12, 4, shade(tip, 0.7))
+        if k == "arpon_electrico":
+            for (x, y) in [(7, 6), (9, 9), (14, 8), (4, 8)]:
+                c.set(x, y, hexc("#78e8f8"))
     elif k.startswith("doc_"):
         c.rect(3, 2, 10, 12, hexc("#f0e8d0"))
         c.rect(3, 2, 10, 2, hexc("#d8c8a0"))

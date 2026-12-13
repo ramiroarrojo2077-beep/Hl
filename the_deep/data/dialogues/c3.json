@@ -180,6 +180,68 @@
    "radio": true
   },
   {
+   "do": [
+    "wait:0.3",
+    "shake:2.0:0.7",
+    "sfx:rumble"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "sorprendido",
+   "text": "¿Sintieron eso? Algo se encendió en el ala este, justo frente al pasaje a las cuevas.",
+   "radio": true
+  },
+  {
+   "who": "elias",
+   "expr": "serio",
+   "text": "Una unidad de contención. Con el protocolo instalamos máquinas para custodiar los accesos mientras durara el aislamiento.",
+   "radio": true
+  },
+  {
+   "who": "elias",
+   "expr": "culpable",
+   "text": "Es sólo una máquina: no hay nadie dentro. Pero no va a dejar pasar a nadie mientras la orden siga activa.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "serio",
+   "text": "Entonces hay que apagarla. Traje en el submarino un arpón de servicio: el equipo antiguo lo usaba para soltar amarras y desconectar equipos.",
+   "radio": true
+  },
+  {
+   "who": "iris",
+   "expr": "normal",
+   "text": "Voy a llevártelo. Espérame ahí.",
+   "radio": true
+  },
+  {
+   "do": [
+    "wait:0.6",
+    "sfx:swim"
+   ]
+  },
+  {
+   "text": "Iris llega nadando por el pasillo central y te entrega un arpón con un carrete de cable."
+  },
+  {
+   "do": [
+    "item_get:arpon"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "animado",
+   "text": "Botón *ARPÓN*: dispara hacia donde miras y el cable lo trae de vuelta. Apunta a la lente de la máquina.",
+   "radio": true
+  },
+  {
+   "who": "iris",
+   "expr": "seria",
+   "text": "Y si te cruzas con algún animal, tranquilidad: el arpón sólo los asusta. No es para ellos."
+  },
+  {
    "who": "tomi",
    "expr": "animado",
    "text": "Y mira esto: el depósito tiene cristales y circuitos. Con eso te armo los planos de una *lámpara de profundidad*.",
@@ -214,7 +276,7 @@
   {
    "who": "nara",
    "expr": "normal",
-   "text": "Volvemos a la estación con el submarino. Las cuevas son oscuras: no entres sin luz.",
+   "text": "Volvemos a la estación con el submarino. Apaga esa unidad y sigue hacia las cuevas. Son oscuras: no entres sin luz.",
    "radio": true
   },
   {
@@ -236,15 +298,93 @@
   },
   {
    "do": [
+    "refresh",
+    "objective:Desactivar la unidad de contención del ala este, frente al pasaje a las cuevas."
+   ]
+  }
+ ],
+ "c3_centinela": [
+  {
+   "do": [
+    "sfx:alarm",
+    "shake:2.0:0.6",
+    "wait:0.3"
+   ]
+  },
+  {
+   "text": "Una máquina se descuelga del techo del ala inundada. Sus propulsores levantan sedimento y su lente se enciende."
+  },
+  {
+   "text": "*UNIDAD DE CONTENCIÓN 2 — ACCESO RESTRINGIDO — PROTOCOLO DE AISLAMIENTO ACTIVO*"
+  },
+  {
+   "text": "ARPÓN dispara hacia donde miras. Apunta a la lente; las rocas y los muros frenan sus descargas."
+  }
+ ],
+ "c3_centinela_otra": [
+  {
+   "do": [
+    "sfx:alarm",
+    "shake:1.5:0.4"
+   ]
+  },
+  {
+   "text": "*UNIDAD DE CONTENCIÓN 2 — ACCESO RESTRINGIDO*"
+  }
+ ],
+ "c3_centinela_fin": [
+  {
+   "do": [
+    "flag:centinela_1",
+    "wait:0.4"
+   ]
+  },
+  {
+   "text": "La unidad se apaga con un chasquido y se hunde entre chispas. El pasaje a las cuevas queda libre."
+  },
+  {
+   "who": "tomi",
+   "expr": "feliz",
+   "text": "¡Se apagó la señal de la máquina! Buen tiro.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "animado",
+   "text": "Con los circuitos que soltó te armo los planos de un *arpón eléctrico*: pega el doble y deja a las máquinas aturdidas.",
+   "radio": true
+  },
+  {
+   "do": [
+    "recipe:arpon_electrico",
+    "jingle:item",
+    "toast:Receta: Arpón eléctrico"
+   ]
+  },
+  {
+   "who": "elias",
+   "expr": "pensativo",
+   "text": "Había más unidades como esa, cerca de los nodos de la red. Si alguna sigue encendida, ya sabes qué esperar.",
+   "radio": true
+  },
+  {
+   "do": [
     "quest:done:c3_estacion",
     "refresh"
    ]
+  },
+  {
+   "if": "quest:c4_ciudad:started",
+   "goto": "listo"
   },
   {
    "do": [
     "chapter:CAPÍTULO 4|La ciudad de las corrientes",
     "quest:start:c4_ciudad"
    ]
+  },
+  {
+   "label": "listo"
   }
  ],
  "olv_terminal": [
@@ -291,7 +431,20 @@
  ],
  "olv_pasaje_cerrado": [
   {
+   "if": "flag:c3_registro",
+   "goto": "maquina"
+  },
+  {
    "text": "Un pasaje oscuro hacia el este. Mejor revisar primero la sala de control."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "maquina"
+  },
+  {
+   "text": "La unidad de contención flota frente al pasaje. Mientras siga encendida, no te dejará pasar."
   }
  ],
  "tomi_c3": [

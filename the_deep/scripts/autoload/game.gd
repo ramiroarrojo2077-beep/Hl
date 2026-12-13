@@ -24,7 +24,7 @@ func _ready() -> void:
 
 func new_game(player_name: String) -> void:
 	state = {
-		"version": 4,
+		"version": 5,
 		"player_name": player_name if player_name != "" else "Nami",
 		"map": "pelagia", "x": 14, "y": 12, "dir": "up",
 		"flags": {}, "vars": {},
@@ -38,7 +38,7 @@ func new_game(player_name: String) -> void:
 		"explored": {},
 		"visited_maps": [],
 		"pois": {},
-		"stats": {"steps": 0, "deepest": 0, "crafted": 0, "chests": 0, "photos": 0, "blackouts": 0, "materials": 0, "distance_m": 0},
+		"stats": {"steps": 0, "deepest": 0, "crafted": 0, "chests": 0, "photos": 0, "blackouts": 0, "materials": 0, "distance_m": 0, "sentinels": 0, "harpoons": 0},
 		"playtime": 0.0,
 		"last_shelter": {"map": "pelagia", "x": 2, "y": 16},
 		"objective": "",
@@ -108,7 +108,24 @@ func migrate_state() -> void:
 		for sp in state["species"].keys():
 			var e: Dictionary = state["species"][sp]
 			e["scans"] = mini(int(e.get("scans", 0)), SCANS_FOR_BEHAVIOR)
-	state["version"] = 4
+	if v < 5:
+		# v4 no tenía arpón ni centinelas: quien ya leyó el registro de la estación recibe el arpón;
+		# los centinelas que quedaron atrás en la historia se dan por desactivados.
+		if flag("c3_registro") and count("arpon") == 0:
+			give("arpon", 1, true)
+		if "cuevas" in state.get("visited_maps", []):
+			state["flags"]["centinela_1"] = true
+			if not state["recipes"].has("arpon_electrico"):
+				state["recipes"].append("arpon_electrico")
+		if flag("nodo_3"):
+			state["flags"]["centinela_2"] = true
+		if flag("final_llegada") or str(state.get("ending", "")) != "":
+			state["flags"]["centinela_3"] = true
+		if not state["stats"].has("sentinels"):
+			state["stats"]["sentinels"] = 0
+		if not state["stats"].has("harpoons"):
+			state["stats"]["harpoons"] = 0
+	state["version"] = 5
 
 
 func give(item: String, n: int = 1, silent: bool = false) -> void:

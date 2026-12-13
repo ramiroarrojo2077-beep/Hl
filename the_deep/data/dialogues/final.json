@@ -1,11 +1,24 @@
 {
  "fosa_nucleo_cerrado": [
   {
+   "if": "quest:final:active & !flag:centinela_3",
+   "goto": "maquina"
+  },
+  {
    "text": "Una compuerta circular con el emblema del proyecto. Está sellada."
   },
   {
    "if": "quest:c6_memoria:active",
    "goto": "nodos"
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "maquina"
+  },
+  {
+   "text": "La unidad de contención del núcleo flota frente a la compuerta. No se abrirá mientras siga encendida."
   },
   {
    "end": true
@@ -23,6 +36,75 @@
  "fosa_cartel": [
   {
    "text": "Una boya de medición caída. Su placa dice: «PUNTO DE CONTROL 3 — PROFUNDIDAD 2000 M»."
+  }
+ ],
+ "final_centinela": [
+  {
+   "do": [
+    "sfx:alarm",
+    "shake:2.5:0.8",
+    "wait:0.3"
+   ]
+  },
+  {
+   "text": "Frente a la compuerta del núcleo, una máquina hexagonal se desprende de la pared. Lleva el emblema del proyecto en el centro."
+  },
+  {
+   "who": "eco",
+   "expr": "alerta",
+   "text": "UNIDAD DE CONTENCIÓN DEL NÚCLEO ACTIVA. SU ORDEN NO TIENE CONDICIÓN DE REVISIÓN."
+  },
+  {
+   "who": "eco",
+   "expr": "interferencia",
+   "text": "NO PUEDO DETENERLA."
+  },
+  {
+   "who": "elias",
+   "expr": "culpable",
+   "text": "La última unidad. La orden la mantiene encendida aunque ECO ya sepa la verdad.",
+   "radio": true
+  },
+  {
+   "who": "nara",
+   "expr": "firme",
+   "text": "Estamos en el submarino, junto a la compuerta. Sonar para el escudo, arpón para la lente. Te esperamos.",
+   "radio": true
+  }
+ ],
+ "final_centinela_otra": [
+  {
+   "do": [
+    "sfx:alarm",
+    "shake:1.5:0.4"
+   ]
+  },
+  {
+   "who": "eco",
+   "expr": "alerta",
+   "text": "UNIDAD DE CONTENCIÓN DEL NÚCLEO: REACTIVADA."
+  }
+ ],
+ "final_centinela_fin": [
+  {
+   "do": [
+    "flag:centinela_3",
+    "wait:0.5"
+   ]
+  },
+  {
+   "text": "La unidad se apaga. Las tres luces del emblema se extinguen una a una y la compuerta del núcleo deja de vibrar."
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "UNIDAD DE CONTENCIÓN DEL NÚCLEO: FUERA DE SERVICIO. ACCESO AL NÚCLEO ABIERTO."
+  },
+  {
+   "who": "nara",
+   "expr": "serena",
+   "text": "Ya no queda nada entre nosotros y el Corazón. Entremos juntos.",
+   "radio": true
   }
  ],
  "final_llegada": [

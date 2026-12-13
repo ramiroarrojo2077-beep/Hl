@@ -64,10 +64,10 @@
    "s": "morenita",
    "n": 1,
    "area": [
-    30,
+    3,
     14,
-    7,
-    9
+    5,
+    8
    ]
   },
   {
@@ -92,6 +92,30 @@
    "if": "quest:c3_estacion:active & !flag:c3_llegada",
    "once": "c3_llegada",
    "d": "c3_llegada"
+  }
+ ],
+ "bosses": [
+  {
+   "id": "centinela_1",
+   "kind": "mantenimiento",
+   "area": [
+    30,
+    14,
+    10,
+    9
+   ],
+   "at": [
+    33,
+    17
+   ],
+   "if": "flag:c3_registro",
+   "intro": "c3_centinela",
+   "again": "c3_centinela_otra",
+   "outro": "c3_centinela_fin",
+   "reward": {
+    "circuito": 2,
+    "chatarra": 3
+   }
   }
  ],
  "markers": {
@@ -242,7 +266,7 @@
    "to": "cuevas",
    "dir": "right",
    "style": "cave",
-   "req": "flag:c3_registro",
+   "req": "flag:c3_registro & flag:centinela_1",
    "fail": "olv_pasaje_cerrado",
    "tx": 2,
    "ty": 16

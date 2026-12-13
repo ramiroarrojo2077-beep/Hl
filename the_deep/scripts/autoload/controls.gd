@@ -11,11 +11,13 @@ const ACTIONS := {
 	"start": [KEY_ESCAPE, KEY_M, KEY_TAB],
 	"sonar": [KEY_C, KEY_F],
 	"bag": [KEY_I],
+	"fire": [KEY_R, KEY_V],
 }
 const PAD := {
 	"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN],
 	"left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT],
 	"a": [JOY_BUTTON_A], "b": [JOY_BUTTON_B], "start": [JOY_BUTTON_START], "sonar": [JOY_BUTTON_Y, JOY_BUTTON_X], "bag": [JOY_BUTTON_BACK],
+	"fire": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_SHOULDER],
 }
 
 var _dir_stack: Array[String] = []

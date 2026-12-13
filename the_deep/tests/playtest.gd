@@ -19,6 +19,9 @@ var radio := false
 var creatures_mode := false
 var explore_mode := false
 var endings_mode := false
+var boss_mode := false
+var cheat_hp := true          # con cheat_air: también repone la salud (se apaga para pelear de verdad)
+var boss_hits := 0
 const CKPT := "user://bot_checkpoint_c6.json"
 
 
@@ -42,6 +45,8 @@ func _ready() -> void:
 			explore_mode = true
 		if a == "--endings":
 			endings_mode = true
+		if a == "--boss":
+			boss_mode = true
 	Settings.text_speed = 3
 	Engine.max_fps = 60
 	main = load("res://scenes/main.tscn").instantiate()
@@ -62,6 +67,10 @@ func _ready() -> void:
 		return
 	if endings_mode:
 		await run_endings()
+		_finish()
+		return
+	if boss_mode:
+		await run_boss()
 		_finish()
 		return
 	if from_c6:
@@ -460,6 +469,11 @@ func test_blocked_current() -> void:
 		elif shown > 0:
 			await tap("left")  # como la persona: intenta alejarse de la salida
 		await _frames(5)
+	# dejar que termine el paso en curso (una corriente corta de la fila 17 lleva a agua quieta)
+	for i in 60:
+		if not world.player.moving and world.current_dir(world.player.tile) == "":
+			break
+		await _frames(5)
 	note("aviso mostrado %d veces; jugador en %s" % [shown, world.player.tile])
 	check(shown >= 1, "corriente: aparece el aviso de no alejarse")
 	check(shown <= 1, "corriente: el aviso no se repite en bucle")
@@ -733,6 +747,322 @@ func check(cond: bool, what: String) -> void:
 	else:
 		failures.append(what)
 		note("MAL " + what)
+
+
+# ------------------------------------------------------------------ arpón y centinelas
+## Casillas en línea recta (misma fila o columna) con el objetivo, a distancia entre rmin y rmax,
+## libres y con la línea despejada hasta él.
+func _line_spots(target: Vector2i, rmin: int, rmax: int, area := Rect2i()) -> Array:
+	var out := []
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		for r in range(1, rmax + 1):
+			var t: Vector2i = target + d * r
+			if not world.tile_walkable(t):
+				break
+			if r < rmin:
+				continue
+			if area.size.x > 0 and not area.has_point(t):
+				break
+			if world.is_passable(t, world.player) and world.current_dir(t) == "":
+				out.append(t)
+	return out
+
+
+func _boss_tile(s: Sentinel) -> Vector2i:
+	return Vector2i(floori(s.position.x / 16.0), floori(s.position.y / 16.0))
+
+
+## Paso de una casilla con la misma entrada que un jugador (mantener la dirección).
+func _step(d: String) -> void:
+	var t0: Vector2i = world.player.tile
+	Input.action_press(d)
+	var n := 0
+	while not world.player.moving and n < 14:
+		await _frames(1)
+		n += 1
+	Input.action_release(d)
+	n = 0
+	while world.player.moving and n < 40:
+		await _frames(1)
+		n += 1
+	if world.player.tile == t0:
+		await _frames(2)
+
+
+## ¿Viene una descarga hacia el jugador? Devuelve hacia dónde apartarse ("" si no hace falta).
+func _dodge_dir(area: Rect2i, s: Sentinel) -> String:
+	var pc: Vector2 = world.player.position + Vector2(8, 8)
+	var threat: Node2D = null
+	var best := INF
+	for o in world.fx_root.get_children():
+		if not ("vel" in o and o.has_method("fizzle")) or o._dying > 0.0:
+			continue
+		var rel: Vector2 = pc - o.position
+		if rel.length() > 54.0 or o.vel.dot(rel) <= 0.0:
+			continue
+		var side: float = absf(o.vel.normalized().cross(rel))
+		if side < 10.0 and rel.length() < best:
+			best = rel.length()
+			threat = o
+	if threat == null:
+		return ""
+	var v: Vector2 = threat.vel.normalized()
+	var opts := ["left", "right"] if absf(v.y) > absf(v.x) else ["up", "down"]
+	var away: Vector2 = pc - s.position
+	opts.sort_custom(func(a, b): return Vector2(Game.DIRS[a]).dot(away) > Vector2(Game.DIRS[b]).dot(away))
+	for d in opts:
+		var t: Vector2i = world.player.tile + Game.DIRS[d]
+		if world.is_passable(t, world.player) and area.has_point(t) and world.current_dir(t) == "":
+			return d
+	return ""
+
+
+## Pelea contra el centinela activo con las mismas entradas que un jugador: esquiva descargas,
+## apaga el escudo con el sonar, se alinea con la máquina y dispara el arpón.
+func fight_boss(max_s := 180.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	var hp_prev := float(Game.state["health"])
+	var area := Rect2i()
+	while (Time.get_ticks_msec() - t0) / 1000.0 < max_s:
+		var hp_now := float(Game.state["health"])
+		if hp_now < hp_prev - 0.5:
+			boss_hits += 1
+		hp_prev = hp_now
+		if world.director.busy or world.dialogue.is_open() or world.transitioning:
+			await pump(40.0)
+			if world.sentinels.is_empty():
+				return true
+			continue
+		if world.sentinels.is_empty():
+			await _frames(10)
+			if world.director.busy:
+				await pump(40.0)
+			return true
+		var s: Sentinel = world.sentinels[0]
+		if not is_instance_valid(s):
+			await _frames(5)
+			continue
+		var a: Array = world._boss_def.get("area", [0, 0, 0, 0])
+		area = Rect2i(int(a[0]), int(a[1]), int(a[2]), int(a[3]))
+		if s.state in ["down", "gone", "intro"] or world.player.moving:
+			await _frames(1)
+			continue
+		var dodge := _dodge_dir(area, s)
+		if dodge != "":
+			await _step(dodge)
+			continue
+		var pc: Vector2 = world.player.position + Vector2(8, 8)
+		if s.shielded and pc.distance_to(s.position) < 100.0 and world._sonar_cd <= 0.0:
+			await tap("sonar")
+			await _frames(3)
+			continue
+		var bt := _boss_tile(s)
+		var spots := _line_spots(bt, 2, 5, area)
+		if world.player.tile in spots:
+			var d := dir_of(bt - world.player.tile)
+			if world.player.facing != d:
+				await tap(d)
+				await _frames(2)
+			if not s.shielded:
+				await tap("fire")
+			await _frames(2)
+			continue
+		var path := path_to(spots) if not spots.is_empty() else []
+		if path.size() > 0 and area.has_point(path[0]):
+			await _step(dir_of(path[0] - world.player.tile))
+		else:
+			await _frames(4)
+	note("la pelea agotó el tiempo")
+	return false
+
+
+## Entra a la arena del centinela indicado, pasa la presentación y pelea.
+func boss_fight(id: String) -> bool:
+	var bs: Dictionary = {}
+	for b in world.meta.get("bosses", []):
+		if b["id"] == id:
+			bs = b
+	if bs.is_empty():
+		note("no hay centinela " + id + " en " + world.map_id)
+		return false
+	var a: Array = bs["area"]
+	var area := Rect2i(int(a[0]), int(a[1]), int(a[2]), int(a[3]))
+	var goals := []
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var t := Vector2i(x, y)
+			if world.is_passable(t, world.player) and world.char_at(t) != "0":
+				goals.append(t)
+	var path := path_to(goals)
+	if path.is_empty():
+		note("no hay camino a la arena de " + id)
+		return false
+	await walk_path(path)
+	await pump(40.0)
+	if world.sentinels.is_empty() and not Game.flag(id):
+		note("el centinela %s no apareció (cond=%s)" % [id, Game.eval_cond(str(bs.get("if", "")))])
+		return false
+	var won := await fight_boss()
+	await pump(40.0)
+	return won and Game.flag(id)
+
+
+func run_boss() -> void:
+	cheat_air = true
+	cheat_hp = false
+	# ---------------- estación olvidada: arpón y centinela 1
+	await _start_at("olvidada", ["pro_llegada", "pro_reunion", "pro_salida", "pro_tutorial_luma", "pro_senal",
+		"equipo_listo", "c3_llegada", "c3_compuerta"])
+	for q in ["p_senal", "c1_balizas", "c2_bosque"]:
+		Game.complete_quest(q)
+	Game.start_quest("c3_estacion")
+	world.load_map("olvidada", Vector2i(20, 12), "down")
+	await _frames(20)
+	await pump(10.0)
+	# el registro de la terminal entrega el arpón
+	await interact_marker("T")
+	await pump(60.0)
+	check(Game.has_item("arpon"), "arpón recibido en la estación olvidada")
+	check(Game.quest_state("c3_estacion") == "active" and Game.quest_step("c3_estacion") == 2, "c3 sigue activa: falta la unidad de contención")
+	check(not Game.eval_cond(str(world.meta["markers"]["K"]["req"])), "el pasaje a las cuevas sigue cerrado")
+	check(world.can_fire(), "se puede disparar bajo el agua")
+	# disparo: sale, llega a un muro y vuelve
+	await walk_to(Vector2i(20, 12))
+	await tap("left")
+	await _frames(4)
+	await tap("fire")
+	await _frames(6)
+	check(world._harpoon != null, "el arpón sale disparado")
+	await _wait(1.4)
+	check(world._harpoon == null, "el arpón vuelve con el cable")
+	# a las criaturas no les hace daño: se asustan
+	world._harpoon_cd = 0.0
+	var c := _spawn_c("babosin", Vector2(-40, 0))
+	await _frames(3)
+	c.position = world.player.position + Vector2(8 - 40, 8)
+	await tap("fire")
+	await _wait(0.5)
+	check(is_instance_valid(c) and c in world.creatures, "el arpón no lastima a la criatura")
+	check(is_instance_valid(c) and c._startle_t > 0.0, "la criatura se asusta y se aparta")
+	await _wait(0.8)
+	# engancha un recurso suelto a distancia
+	var item_p: Prop = null
+	var spots := []
+	for p in world.props:
+		if p.kind == "item" and p.visible and not p.is_done():
+			spots = _line_spots(p.tile, 2, 5)
+			if not spots.is_empty():
+				item_p = p
+				break
+	check(item_p != null, "hay un recurso suelto para enganchar")
+	if item_p:
+		var it: String = item_p.def.get("item", "")
+		var n0 := Game.count(it)
+		await walk_to(path_to(spots)[-1] if path_to(spots).size() > 0 else world.player.tile)
+		await settle()
+		var d := dir_of(item_p.tile - world.player.tile)
+		await tap(d)
+		await _frames(4)
+		world._harpoon_cd = 0.0
+		await tap("fire")
+		await _wait(1.2)
+		await pump(10.0)
+		check(Game.count(it) > n0, "el arpón trae el recurso (%s %d -> %d)" % [it, n0, Game.count(it)])
+	# centinela 1: aparece al entrar a su arena
+	await walk_to(Vector2i(33, 12))
+	await walk_to(Vector2i(33, 14))
+	await pump(40.0)
+	check(world.sentinels.size() == 1, "aparece el centinela de mantenimiento")
+	check(world.hud.boss_box.visible, "barra de vida del centinela visible")
+	# salir de la arena lo repara y lo devuelve a su puesto
+	await walk_to(Vector2i(33, 12))
+	await _frames(10)
+	check(world.sentinels.is_empty() and not world.hud.boss_box.visible, "al salir de la arena el centinela se retira")
+	Game.state["health"] = 100.0
+	boss_hits = 0
+	var won := await boss_fight("centinela_1")
+	check(won, "el bot desactiva el centinela de mantenimiento (golpes recibidos: %d, salud %.0f)" % [boss_hits, float(Game.state["health"])])
+	check(Game.quest_state("c3_estacion") == "done" and Game.quest_state("c4_ciudad") == "active", "c3 completa y c4 activa")
+	check(Game.state["recipes"].has("arpon_electrico"), "receta del arpón eléctrico")
+	check(Game.eval_cond(str(world.meta["markers"]["K"]["req"])), "el pasaje a las cuevas se abre")
+	check(int(Game.state["stats"].get("sentinels", 0)) == 1, "estadística de centinelas")
+	# vuelve a pisar la arena: ya no aparece
+	await walk_to(Vector2i(33, 15))
+	await _frames(20)
+	check(world.sentinels.is_empty(), "el centinela desactivado no vuelve")
+	# ---------------- la fosa: centinela abisal (escudo) con el arpón básico
+	cheat_hp = true
+	Game.state["flags"]["c6_completo"] = false
+	for q in ["c3_estacion", "c4_ciudad", "c5_borde"]:
+		Game.complete_quest(q)
+	Game.start_quest("c6_memoria")
+	for it in ["traje_abisal", "tanque_abisal", "modulo_termico", "botas_anclaje"]:
+		Game.give(it, 1, true)
+	Game.equip("traje_abisal")
+	Game.equip("tanque_abisal")
+	world.load_map("fosa", Vector2i(8, 14), "down")
+	await _frames(20)
+	await pump(10.0)
+	build_graph()
+	cheat_hp = false
+	Game.state["health"] = 100.0
+	boss_hits = 0
+	# el escudo desvía el arpón
+	await walk_to(Vector2i(8, 19))
+	await walk_to(Vector2i(8, 22))
+	await pump(40.0)
+	check(world.sentinels.size() == 1 and world.sentinels[0].shielded, "aparece el centinela abisal con escudo")
+	if world.sentinels.size() == 1:
+		var s2: Sentinel = world.sentinels[0]
+		var hp0 := s2.hp
+		s2.harpoon_hit(1, false)
+		check(s2.hp == hp0, "con escudo el arpón no le hace daño")
+		s2.sonar_pulse(s2.position)
+		check(not s2.shielded, "el pulso de sonar apaga el escudo")
+		s2.harpoon_hit(1, false)
+		check(s2.hp == hp0 - 1, "sin escudo el arpón le hace daño")
+	won = await fight_boss()
+	await pump(40.0)
+	check(won and Game.flag("centinela_2"), "el bot desactiva el centinela abisal (golpes recibidos: %d, salud %.0f)" % [boss_hits, float(Game.state["health"])])
+	await interact_marker("N")
+	await pump(40.0)
+	check(Game.flag("nodo_3"), "el nodo de la fosa se activa después")
+	# ---------------- centinela del núcleo con el arpón eléctrico (dos fases)
+	cheat_hp = true
+	Game.give("arpon_electrico", 1, true)
+	Game.complete_quest("c6_memoria")
+	Game.state["flags"]["c6_completo"] = true
+	Game.start_quest("final")
+	var zreq: String = str(world.meta["markers"]["Z"]["req"])
+	check(not Game.eval_cond(zreq), "la compuerta del núcleo sigue cerrada con el centinela")
+	cheat_hp = false
+	Game.state["health"] = 100.0
+	boss_hits = 0
+	# las lambdas capturan locales por valor: usar un arreglo compartido
+	var phase2 := [false]
+	var watcher := func():
+		for s3 in world.sentinels:
+			if is_instance_valid(s3) and s3.phase == 2:
+				phase2[0] = true
+	get_tree().process_frame.connect(watcher)
+	won = await boss_fight("centinela_3")
+	get_tree().process_frame.disconnect(watcher)
+	check(won, "el bot desactiva el centinela del núcleo (golpes recibidos: %d, salud %.0f)" % [boss_hits, float(Game.state["health"])])
+	check(phase2[0], "el centinela del núcleo pasa a su segunda fase")
+	check(Game.eval_cond(zreq), "la compuerta del núcleo se abre")
+	cheat_hp = true
+	await goto_map("nucleo")
+	await pump(60.0)
+	check(Game.flag("final_llegada"), "llegada al núcleo después del centinela")
+	# ---------------- partidas guardadas anteriores
+	Game.new_game("Bot")
+	Game.state["version"] = 4
+	Game.state["flags"]["c3_registro"] = true
+	Game.state["visited_maps"].append("cuevas")
+	Game.state["stats"].erase("sentinels")
+	Game.migrate_state()
+	check(Game.has_item("arpon") and Game.flag("centinela_1") and Game.state["recipes"].has("arpon_electrico"),
+		"una partida v4 ya pasada la estación recibe el arpón y no queda trabada")
 
 
 # ------------------------------------------------------------------ guion del prólogo
@@ -1101,7 +1431,8 @@ func _process(_d: float) -> void:
 	if cheat_air and Game.state.has("o2"):
 		Game.state["o2"] = Game.o2_max()
 		Game.state["energy"] = 100.0
-		Game.state["health"] = 100.0
+		if cheat_hp:
+			Game.state["health"] = 100.0
 
 
 func build_graph() -> void:
@@ -1345,8 +1676,11 @@ func run_story() -> void:
 	await pump(60.0)
 	check(Game.has_item("doc_protocolo"), "c3: protocolo de aislamiento")
 	check(Game.has_item("radiobaliza"), "c3: radiobaliza recibida")
+	check(Game.has_item("arpon"), "c3: arpón de servicio")
+	check(await boss_fight("centinela_1"), "c3: unidad de contención desactivada")
 	check(Game.quest_state("c4_ciudad") == "active", "c4: misión activa")
 	# ---------------- capítulo 4
+	craft("arpon_electrico")
 	craft("lampara")
 	await goto_map("cuevas")
 	check(world.map_id == "cuevas", "c4: en las cuevas")
@@ -1407,6 +1741,7 @@ func run_late() -> void:
 	await pump(40.0)
 	check(Game.flag("nodo_2"), "c6: nodo 2")
 	await goto_map("fosa")
+	check(await boss_fight("centinela_2"), "c6: centinela abisal desactivado")
 	await interact_marker("N")
 	await pump(60.0)
 	check(Game.flag("nodo_3"), "c6: nodo 3")
@@ -1416,6 +1751,8 @@ func run_late() -> void:
 	await pump(60.0)
 	check(Game.flag("c6_completo"), "c6: confesión y núcleo abierto")
 	# ---------------- final
+	await goto_map("fosa")
+	check(await boss_fight("centinela_3"), "final: centinela del núcleo desactivado")
 	await goto_map("nucleo")
 	await pump(60.0)
 	check(Game.flag("final_llegada"), "final: llegada al núcleo")

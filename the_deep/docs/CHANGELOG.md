@@ -1,5 +1,55 @@
 # THE DEEP — Changelog
 
+## v1.2 — Centinelas y arpón
+
+Partida de v1.1 compatible: se migra sola (v4 → v5) y se instala encima con la misma firma.
+
+### Arpón (nuevo)
+- **Arpón de servicio:** lo entrega Iris en la Estación olvidada (capítulo 3). Botón
+  **ARPÓN** en pantalla (aparece sólo bajo el agua con el arpón), teclas R/V o botones L/R del mando.
+- Dispara en la dirección en la que miras y vuelve por el cable. Sirve para:
+  - desactivar las máquinas de defensa (Centinelas);
+  - **enganchar recursos** sueltos a distancia (hasta ~6 casillas);
+  - asustar a una criatura que se acerca. **No lastima a los animales**: los espanta y se
+    apartan (la biblia: las criaturas no son enemigos; se observan y se registran).
+- **Arpón eléctrico** (receta al desactivar el primer centinela: chatarra 3, circuito 2,
+  cristal 2): doble daño y recarga más rápida.
+
+### Centinelas (jefes, nuevos)
+Unidades de contención del sistema de aislamiento: máquinas sin nadie adentro que siguen una
+orden vieja. ECO no las controla («su orden no tiene condición de revisión»).
+- **Centinela de mantenimiento** — Estación olvidada, ala este. Bloquea el pasaje a las
+  Cuevas hasta desactivarlo (cierra el capítulo 3).
+- **Centinela abisal** — Fosa, frente a la cámara del nodo 3. Tiene **escudo**: un pulso de
+  **SONAR** cerca lo apaga unos segundos.
+- **Centinela del núcleo** — Fosa, antecámara de la compuerta sur. Escudo y **segunda fase**
+  a media vida (descargas más rápidas, en espiral y abanico).
+- Cada uno avisa antes de disparar (se enciende en rojo); las descargas se esquivan y las
+  paredes y rocas cubren. Barra de vida arriba, música propia.
+- Si sales de la arena, el centinela vuelve a su puesto y se repara; puedes volver a intentar.
+  El autoguardado se pausa durante el combate.
+- En zonas oscuras el centinela y sus descargas brillan, para que se vean y se puedan esquivar.
+  La cámara se corre hacia el centinela para que no quede bajo la barra.
+
+### Gráficos (mismo estilo pixel art)
+- **Criaturas:** volumen con luz desde arriba en todos sus colores (antes sólo en el color
+  base), degradado tramado hacia el vientre, escamas imbricadas en los peces grandes y
+  campanas **translúcidas** en medusas y ctenóforos (se ve el fondo a través).
+- **Personajes:** luz suave sobre pelo, hombros y ropa.
+- **Contorno selectivo** en criaturas, personajes, objetos y centinelas: el borde de arriba
+  toma un tono oscuro del color que rodea y el de abajo queda oscuro. Las siluetas se suavizan
+  sin perder lectura contra el fondo. Mismas formas, tamaños y animaciones.
+
+### Corregido
+- **B18:** al rebotar en una salida cerrada (corriente de Luma), si una criatura se cruzaba
+  en el camino de vuelta o pulsabas una dirección mientras retrocedías, podías quedar otra vez
+  sobre la corriente y ver el aviso dos veces. Ahora recalcula el camino.
+
+### Partidas existentes
+- Una partida que ya pasó la Estación olvidada recibe el arpón; si ya llegaste a las Cuevas,
+  el primer centinela cuenta como desactivado y recibes la receta del arpón eléctrico. Lo mismo
+  con los de la Fosa si ya activaste el nodo 3 o llegaste al núcleo. Nadie queda trabado.
+
 ## v1.1 — Auditoría profunda y reconstrucción de sistemas
 
 Partida de v1.0 compatible: las partidas guardadas se migran solas (v1 → v3). El APK se

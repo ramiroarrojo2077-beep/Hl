@@ -108,6 +108,25 @@ También se corrigieron fallos encontrados durante el trabajo:
   del botón BOLSA.
 - **Validador de datos** (`tools/validate.py`), que corre antes de cada exportación.
 
+### v1.2: Centinelas y arpón
+
+El usuario pidió jefes que se pudieran pelear y armas (arpones). La biblia dice que las
+criaturas no son enemigos y pide evitar la violencia explícita, así que se eligió (con el
+usuario) que los jefes sean **máquinas**: unidades de contención del sistema de aislamiento,
+sin nadie adentro. El arpón espanta a los animales sin dañarlos.
+
+- `scripts/entities/sentinel.gd`: 3 tipos (mantenimiento, abisal con escudo, núcleo con
+  escudo y segunda fase), aviso antes de cada ataque, patrones de descargas, arena con salida
+  que reinicia el combate.
+- `scripts/fx/harpoon_bolt.gd`: arpón con cable que vuelve; daña centinelas, espanta criaturas,
+  engancha recursos.
+- Tres combates en la historia (cap. 3, cap. 6 y antes del núcleo), cada uno con diálogos de
+  entrada, de reintento y de cierre, y con recompensas.
+- Arte, efectos, 8 sonidos y una pista nueva («centinela»), generados con las mismas
+  herramientas (`tools/art/combat.py`, `sfx.py`, `music.py`).
+- Migración de partidas v4 → v5 para que nadie quede trabado.
+- El validador revisa las arenas: tipo, condición, tamaño, casillas libres y recompensas.
+
 ## 5. Pruebas y resultados
 
 Todas las pruebas se corrieron en este entorno, con Godot 4.4.1 en modo headless o con una
@@ -125,6 +144,7 @@ pantalla virtual (Xvfb).
 | `--from-c6` A / B / C | Capítulo 6, final y epílogo de cada final | OK (14 cada uno) |
 | `--side` | Las 5 misiones secundarias | OK (21) |
 | `--radio` | Submarino y radiobaliza | OK (7) |
+| `--boss` | Arpón (sale, vuelve, no daña criaturas, engancha recursos), los 3 centinelas jugados por el bot **sin trampa de salud**, escudo y sonar, segunda fase, salir de la arena, compuertas, migración v4 | ver abajo |
 | Capturas 20:9 y 3:2 | Título, juego, controles táctiles (zurdo/grande, pequeño/tenue), las 9 zonas con detalles, cáusticas y rayos | Revisadas a ojo |
 | Toque real simulado | `InputEventScreenTouch` sobre BOLSA | Abre la mochila |
 | `title_touch` | Partida nueva sólo con toques enviados como los de Android: título, menú, nombre, escenas del prólogo, cruceta, botón «atrás» | OK (15) |

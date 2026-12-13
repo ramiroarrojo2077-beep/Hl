@@ -397,5 +397,21 @@
   "key": true,
   "read": "doc_eco",
   "stack": 1
+ },
+ "arpon": {
+  "name": "Arpón de servicio",
+  "cat": "herramienta",
+  "desc": "Arpón del antiguo equipo de mantenimiento, con cable de retorno. Desactiva máquinas y alcanza objetos lejanos. Botón ARPÓN. A las criaturas no las lastima: sólo las asusta.",
+  "icon": 45,
+  "key": true,
+  "stack": 1
+ },
+ "arpon_electrico": {
+  "name": "Arpón eléctrico",
+  "cat": "herramienta",
+  "desc": "Arpón con carga de cristal: hace el doble de daño a las máquinas y las aturde un instante. Botón ARPÓN.",
+  "icon": 46,
+  "key": true,
+  "stack": 1
  }
 }

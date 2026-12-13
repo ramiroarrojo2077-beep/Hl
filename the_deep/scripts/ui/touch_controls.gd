@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Controles táctiles: cruceta, A, B, MENÚ, SONAR y MOCHILA. Multitáctil; pulsan acciones del InputMap.
+## Controles táctiles: cruceta, A, B, MENÚ, SONAR, MOCHILA y ARPÓN (cuando lo tienes). Multitáctil; pulsan acciones del InputMap.
 ## Durante un diálogo, tocar fuera de los botones avanza el texto (como A).
 ## Tamaño, opacidad, lado de la cruceta y altura se ajustan en Opciones. En los menús quedan
 ## más tenues y sin SONAR/MOCHILA, para no tapar el contenido (siguen sirviendo para navegar).
@@ -12,6 +12,7 @@ var btn_menu: TextureRect
 var btn_sonar: NinePatchRect
 var sonar_label: Label
 var btn_bag: NinePatchRect
+var btn_fire: NinePatchRect
 var _fingers := {}   # índice -> acción(es)
 var _dpad_finger := -1
 var _dpad_dir := ""
@@ -37,6 +38,9 @@ func _ready() -> void:
 	btn_bag = UIKit.frame("dark", Rect2(0, 0, 38, 14))
 	root.add_child(btn_bag)
 	btn_bag.add_child(UIKit.label("BOLSA", Vector2(7, 1), false))
+	btn_fire = UIKit.frame("dark", Rect2(0, 0, 38, 14))
+	root.add_child(btn_fire)
+	btn_fire.add_child(UIKit.label("ARPÓN", Vector2(5, 1), false))
 	refresh()
 
 
@@ -62,7 +66,7 @@ func refresh() -> void:
 	var k: float = Settings.TOUCH_SCALE[clampi(Settings.touch_size, 0, 2)]
 	var lift: float = [0.0, 18.0, 36.0][clampi(Settings.touch_height, 0, 2)]
 	var left := Settings.touch_hand == 0
-	for c in [dpad, btn_a, btn_b, btn_menu, btn_sonar, btn_bag]:
+	for c in [dpad, btn_a, btn_b, btn_menu, btn_sonar, btn_bag, btn_fire]:
 		c.scale = Vector2(k, k)
 	var dw := dpad.size.x * k
 	var dh := dpad.size.y * k
@@ -82,15 +86,18 @@ func refresh() -> void:
 	btn_sonar.position.y = maxf(btn_sonar.position.y, 30.0)
 	# BOLSA al lado de SONAR (hacia el centro) para no subir hasta las barras del HUD
 	btn_bag.position = Vector2(side_x - 41.0 * k if left else side_x + 41.0 * k, btn_sonar.position.y)
+	# ARPÓN junto a B, hacia el centro de la pantalla (el pulgar va de uno a otro)
+	btn_fire.position = Vector2(bx - 42.0 * k if left else bx + btn_b.size.x * k + 4.0 * k, btn_b.position.y + 8.0 * k)
 	var in_menu: bool = world != null and "menu_open" in world and world.menu_open
 	var alpha: float = Settings.TOUCH_ALPHA[clampi(Settings.touch_opacity, 0, 2)]
-	for c in [dpad, btn_a, btn_b, btn_menu, btn_sonar, btn_bag]:
+	for c in [dpad, btn_a, btn_b, btn_menu, btn_sonar, btn_bag, btn_fire]:
 		c.modulate.a = alpha * (0.55 if in_menu else 1.0)
 	if world and "map" in world and not world.map.is_empty():
 		btn_sonar.visible = not in_menu and Game.has_item("sonar") and world.meta.get("underwater", false)
 	else:
 		btn_sonar.visible = false
 	btn_bag.visible = not in_menu and world != null and "map" in world and not world.map.is_empty()
+	btn_fire.visible = not in_menu and world != null and world.has_method("can_fire") and not world.map.is_empty() and world.can_fire()
 	btn_menu.visible = not in_menu
 
 
@@ -140,6 +147,8 @@ func _press(idx: int, p: Vector2) -> void:
 		action = "sonar"
 	elif _hit(btn_bag, p, 3.0):
 		action = "bag"
+	elif _hit(btn_fire, p, 4.0):
+		action = "fire"
 	elif dlg and dlg.is_open():
 		action = "a"
 	if action != "":

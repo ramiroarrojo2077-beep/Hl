@@ -95,6 +95,10 @@
    {
     "text": "Explorar la estación olvidada y encontrar sus registros.",
     "auto": "flag:c3_registro"
+   },
+   {
+    "text": "Desactivar la unidad de contención del ala este, frente al pasaje a las cuevas.",
+    "auto": "flag:centinela_1"
    }
   ],
   "rewards": [

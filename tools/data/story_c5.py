@@ -91,6 +91,24 @@ for k, texto in NODOS.items():
       LABEL("ultimo"),
       CALL("c6_reunion"))
 
+# ---------------------------------------------------------------- centinela 2 (cámara del nodo de la fosa)
+D("fosa_centinela",
+  DO("sfx:alarm", "shake:2.0:0.6", "wait:0.3"),
+  N("Algo se despega del techo de la cámara: una esfera con aletas y un anillo de luces que gira cada vez más rápido."),
+  L("eco", "alerta", "UNIDAD DE CONTENCIÓN ABISAL ACTIVA. ORDEN VIGENTE: CUSTODIAR EL NODO DE LA FOSA."),
+  R("orin", "serio", "Tiene un escudo de resonancia. Un pulso de *SONAR* cerca debería apagarlo unos segundos."),
+  R("tomi", "decidido", "Sonar para el escudo, arpón para la lente. Y no te quedes quieto."))
+D("fosa_centinela_otra",
+  DO("sfx:alarm", "shake:1.5:0.4"),
+  L("eco", "alerta", "UNIDAD DE CONTENCIÓN ABISAL: REACTIVADA."))
+D("fosa_centinela_fin",
+  DO("flag:centinela_2", "wait:0.4"),
+  N("La esfera se apaga y se hunde despacio. Su anillo de luces parpadea una última vez."),
+  L("eco", "neutro", "UNIDAD DE CONTENCIÓN ABISAL: FUERA DE SERVICIO. NODO DE LA FOSA ACCESIBLE."),
+  R("iris", "aliviada", "Ya está. El nodo es todo tuyo."))
+D("fosa_nodo_protegido",
+  N("El nodo está rodeado por un campo de resonancia. Primero hay que apagar la unidad que lo custodia."))
+
 D("c6_reunion",
   DO("wait:0.5", "music:eco"),
   N("Los tres nodos laten al mismo tiempo. Por el comunicador, todo el equipo escucha en silencio."),

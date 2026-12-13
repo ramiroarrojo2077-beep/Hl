@@ -39,18 +39,18 @@
   },
   {
    "name": "Cápsula de descanso",
-   "x": 24,
+   "x": 25,
    "y": 31
   },
   {
    "name": "Cámara oculta",
-   "x": 20,
-   "y": 18
+   "x": 14,
+   "y": 32
   },
   {
    "name": "Baliza de supervisión",
-   "x": 21,
-   "y": 7,
+   "x": 20,
+   "y": 13,
    "if": "ending:B"
   }
  ],
@@ -100,6 +100,52 @@
    "visitor": true
   }
  ],
+ "bosses": [
+  {
+   "id": "centinela_2",
+   "kind": "abisal",
+   "area": [
+    3,
+    21,
+    13,
+    9
+   ],
+   "at": [
+    10,
+    24
+   ],
+   "if": "quest:c6_memoria:active & !flag:nodo_3",
+   "intro": "fosa_centinela",
+   "again": "fosa_centinela_otra",
+   "outro": "fosa_centinela_fin",
+   "reward": {
+    "biogel": 2,
+    "circuito": 2
+   }
+  },
+  {
+   "id": "centinela_3",
+   "kind": "nucleo",
+   "area": [
+    16,
+    29,
+    15,
+    9
+   ],
+   "at": [
+    23,
+    32
+   ],
+   "if": "quest:final:active",
+   "intro": "final_centinela",
+   "again": "final_centinela_otra",
+   "outro": "final_centinela_fin",
+   "reward": {
+    "aleacion": 2,
+    "perla": 2
+   }
+  }
+ ],
  "markers": {
   "W": {
    "kind": "warp",
@@ -127,6 +173,10 @@
      "d": "nodo_ya"
     },
     {
+     "if": "quest:c6_memoria:active & !flag:centinela_2",
+     "d": "fosa_nodo_protegido"
+    },
+    {
      "if": "quest:c6_memoria:active",
      "d": "c6_nodo_3"
     },
@@ -140,7 +190,7 @@
    "to": "nucleo",
    "dir": "down",
    "style": "dive",
-   "req": "flag:c6_completo",
+   "req": "flag:c6_completo & flag:centinela_3 | flag:c6_completo & !quest:final:active",
    "fail": "fosa_nucleo_cerrado",
    "tx": 15,
    "ty": 3
@@ -219,12 +269,12 @@
   {
    "kind": "sonic",
    "entrance": [
-    20,
-    15
+    17,
+    32
    ],
    "room": [
-    20,
-    18
+    14,
+    32
    ],
    "chest": "fosa_camara"
   }
@@ -246,5 +296,39 @@
    "if": "ending:C",
    "count": "fenomenos"
   }
- ]
+ ],
+ "ending_rows": {
+  "C": [
+   [
+    21,
+    34,
+    ">"
+   ],
+   [
+    22,
+    34,
+    ">"
+   ],
+   [
+    23,
+    34,
+    ">"
+   ],
+   [
+    24,
+    34,
+    ">"
+   ],
+   [
+    25,
+    34,
+    ">"
+   ],
+   [
+    26,
+    34,
+    ">"
+   ]
+  ]
+ }
 }

@@ -299,6 +299,54 @@ def _():
     return env(pulse(F(45), 0.6, 0.5, slide=0.08) * 0.5 + lp_fast(noise(0.6, 6), 10) * 0.3, 0.05, 0.1, 0.7, 0.3) * 0.5
 
 
+# ---------------------------------------------------------------- combate contra máquinas
+@sfx("harpoon")
+def _():
+    whoosh = env(lp_fast(noise(0.16, 1), 2), 0.002, 0.03, 0.5, 0.1) * 0.35
+    twang = decay(pulse(420, 0.14, 0.25, slide=0.6), 18) * 0.3
+    return mix([(0, whoosh, 1.0), (0, twang, 1.0)])
+
+
+@sfx("harpoon_back")
+def _():
+    return decay(env(pulse(300, 0.12, 0.5, slide=-0.4), 0.002, 0.02, 0.6, 0.05), 20) * 0.22
+
+
+@sfx("hit_metal")
+def _():
+    clank = sum(decay(pulse(f, 0.22, 0.5), 22) for f in (523, 789, 1210)) * 0.16
+    return mix([(0, clank, 1.0), (0, decay(noise(0.06, 1), 40), 0.3)])
+
+
+@sfx("shield_block")
+def _():
+    return mix([(0, decay(sine(1400, 0.25, slide=-0.3), 14), 0.35), (0, decay(tri(700, 0.2), 16), 0.25),
+                (0.04, decay(sine(1800, 0.2), 20), 0.2)])
+
+
+@sfx("shield_break")
+def _():
+    glass = sum(decay(sine(f, 0.5), 9) for f in (1568, 2093, 2637)) * 0.15
+    return mix([(0, glass, 1.0), (0, env(lp_fast(noise(0.35, 1), 3), 0.002, 0.05, 0.5, 0.2), 0.3)])
+
+
+@sfx("orb")
+def _():
+    return decay(env(pulse(F(76), 0.16, 0.125, slide=-0.5), 0.002, 0.02, 0.6, 0.06), 14) * 0.28
+
+
+@sfx("charge")
+def _():
+    return env(pulse(F(60), 0.5, 0.25, slide=1.0, vib=0.02, vib_rate=18), 0.02, 0.05, 0.8, 0.08) * 0.22
+
+
+@sfx("machine_down")
+def _():
+    boom = env(lp_fast(noise(1.1, 3), 6), 0.005, 0.15, 0.5, 0.7) * 0.6
+    fall = decay(pulse(220, 0.9, 0.5, slide=-0.85), 4) * 0.25
+    return mix([(0, boom, 1.0), (0, fall, 1.0), (0.25, decay(noise(0.3, 2), 10), 0.3)])
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     for name, fn in S.items():

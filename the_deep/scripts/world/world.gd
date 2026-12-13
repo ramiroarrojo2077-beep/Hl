@@ -63,6 +63,13 @@ var pending_enter := false
 var _autosave_due := false
 ## Diálogo pedido desde un menú (p. ej. usar la radiobaliza); se reproduce al cerrarlo.
 var queued_dialogue := ""
+# combate contra máquinas
+var sentinels: Array = []
+var _boss_def: Dictionary = {}
+var _boss_starting := false
+var _harpoon: Node2D = null
+var _boss_cam := Vector2.ZERO
+var _harpoon_cd := 0.0
 
 
 func _ready() -> void:
@@ -187,6 +194,11 @@ func load_map(id: String, at: Vector2i, dir: String) -> void:
 	props.clear()
 	creatures.clear()
 	occupancy.clear()
+	sentinels.clear()
+	_boss_def = {}
+	_harpoon = null
+	if hud:
+		hud.hide_boss()
 	follower = null
 	var bmap: Dictionary = map.duplicate()
 	bmap["rows"] = rows
@@ -596,6 +608,7 @@ func on_player_arrived(t: Vector2i) -> void:
 			player.forced_dir = cd
 			player.facing = cd
 			warn_cause("La corriente te arrastra. Con botas de anclaje podrías avanzar contra ella.", 30.0)
+	_check_boss_start(t)
 	# marcadores al pisar
 	var m := marker_at(t)
 	if m.get("kind", "") == "warp":
@@ -700,14 +713,25 @@ func _step_back() -> void:
 	player.forced_dir = ""
 	# Si el paso atrás cae sobre una corriente, esa corriente te devolvería a la salida cerrada
 	# una y otra vez (el jugador quedaba atrapado). Se sale hasta el agua quieta más cercana.
-	var path := _calm_path(player.tile, back)
-	if path.is_empty():
-		path = [back]
-	for d in path:
-		_skip_current = true
-		if not player.step(d, 0.2):
+	# Si una criatura se cruza a mitad de camino, el paso falla: se recalcula desde donde quedó
+	# (antes se cortaba y el jugador podía quedar otra vez sobre la corriente).
+	for attempt in 4:
+		var path := _calm_path(player.tile, back)
+		if path.is_empty():
+			if attempt == 0:
+				path = [back]
+			else:
+				break
+		var blocked := false
+		for d in path:
+			_skip_current = true
+			if not player.step(d, 0.2):
+				blocked = true
+				break
+			await player.step_finished
+		if not blocked or current_dir(player.tile) == "":
 			break
-		await player.step_finished
+		await get_tree().create_timer(0.15).timeout
 	_skip_current = false
 	player.forced_dir = ""
 	player.face(back)
@@ -780,7 +804,7 @@ func after_scene() -> void:
 ## Autoguardado sólo en momentos seguros: sin escena, sin transición, con vida y
 ## oxígeno suficientes. Si no es seguro ahora, queda pendiente para la próxima ocasión.
 func try_autosave(force := false) -> bool:
-	if director.busy or transitioning or _dead or Controls.locked > 0:
+	if director.busy or transitioning or _dead or Controls.locked > 0 or not sentinels.is_empty() or _boss_starting:
 		if force:
 			_autosave_due = true
 		return false
@@ -1075,6 +1099,9 @@ func use_sonar() -> void:
 	Game.state["energy"] = maxf(0.0, float(Game.state["energy"]) - 2.0)
 	var res := Game.has_item("sonar_res")
 	sonar_fx(player.position + Vector2(8, 8), 3 if res else 1)
+	for s in sentinels:
+		if is_instance_valid(s):
+			s.sonar_pulse(player.position + Vector2(8, 8))
 	_sonar_light = 1.0
 	var origin := player.tile
 	for p in props:
@@ -1113,6 +1140,125 @@ func sonar_fx(pos: Vector2, pulses := 1) -> void:
 		await get_tree().create_timer(0.42).timeout
 
 
+# ------------------------------------------------------------------ arpón y centinelas
+## El arpón que se usa: el eléctrico si ya se fabricó.
+func harpoon_item() -> String:
+	if Game.has_item("arpon_electrico"):
+		return "arpon_electrico"
+	if Game.has_item("arpon"):
+		return "arpon"
+	return ""
+
+
+func can_fire() -> bool:
+	return harpoon_item() != "" and meta.get("underwater", false)
+
+
+func fire_harpoon() -> void:
+	if not can_fire() or _harpoon != null or _harpoon_cd > 0.0:
+		return
+	var electric := harpoon_item() == "arpon_electrico"
+	_harpoon_cd = 0.45 if electric else 0.6
+	var b := preload("res://scripts/fx/harpoon_bolt.gd").new()
+	b.world = self
+	b.dir = Vector2(Game.DIRS[player.facing])
+	b.damage = 2 if electric else 1
+	b.electric = electric
+	b.position = player.position + Vector2(8, 8) + b.dir * 6.0
+	fx_root.add_child(b)
+	_harpoon = b
+	Audio.sfx("harpoon", randf_range(0.96, 1.04))
+	Game.state["stats"]["harpoons"] = int(Game.state["stats"].get("harpoons", 0)) + 1
+
+
+func harpoon_returned(b: Node2D) -> void:
+	if _harpoon == b:
+		_harpoon = null
+
+
+## El arpón enganchó un recurso suelto: se recoge como si lo hubieras tocado.
+func harpoon_grab(p: Prop) -> void:
+	_pickup(p)
+
+
+## Centinelas definidos en el JSON del mapa: "bosses": [{"id", "kind", "area": [x, y, w, h],
+## "at": [x, y], "if", "intro", "again", "outro", "reward": {item: n}}]. Al pisar su arena,
+## si la condición se cumple y su bandera no está activa, se enciende.
+func _check_boss_start(t: Vector2i) -> void:
+	if not sentinels.is_empty() or _boss_starting or director.busy:
+		return
+	for b in meta.get("bosses", []):
+		var a: Array = b["area"]
+		if not Rect2i(int(a[0]), int(a[1]), int(a[2]), int(a[3])).has_point(t):
+			continue
+		if Game.flag(str(b["id"])) or not Game.eval_cond(str(b.get("if", ""))):
+			continue
+		start_boss(b)
+		return
+
+
+func start_boss(b: Dictionary) -> void:
+	_boss_starting = true
+	var seen := "visto_" + str(b["id"])
+	var d: String = str(b.get("intro", "")) if not Game.flag(seen) else str(b.get("again", ""))
+	Game.set_flag(seen)
+	Audio.play_music("centinela")
+	if d != "":
+		await director.play_dialogue(d)
+	_boss_starting = false
+	if Game.flag(str(b["id"])) or map.is_empty():
+		return
+	var a: Array = b["area"]
+	var s := Sentinel.new()
+	var at: Array = b["at"]
+	s.setup(self, str(b["kind"]), str(b["id"]), Rect2i(int(a[0]), int(a[1]), int(a[2]), int(a[3])),
+		Vector2(int(at[0]) * T + 8, int(at[1]) * T + 8))
+	s.defeated.connect(_on_sentinel_defeated)
+	s.hp_changed.connect(func(x): hud.show_boss(x.def["name"], x.hp, x.max_hp))
+	entities.add_child(s)
+	sentinels.append(s)
+	_boss_def = b
+	hud.show_boss(s.def["name"], s.hp, s.max_hp)
+	shake(2.0, 0.6)
+
+
+## Si el jugador sale de la arena, la máquina vuelve a su sitio y se repara: hay que empezar de nuevo.
+func _check_boss_leave() -> void:
+	if sentinels.is_empty() or _boss_def.is_empty() or director.busy:
+		return
+	var a: Array = _boss_def["area"]
+	if Rect2i(int(a[0]), int(a[1]), int(a[2]), int(a[3])).has_point(player.tile):
+		return
+	for s in sentinels:
+		if is_instance_valid(s) and s.state != "down":
+			s.queue_free()
+	sentinels.clear()
+	for o in fx_root.get_children():
+		if o.has_method("fizzle"):
+			o.fizzle()
+	_boss_def = {}
+	hud.hide_boss()
+	Audio.play_music(_music_for_map())
+	hud.toast("El centinela vuelve a su puesto y se repara.")
+
+
+func _on_sentinel_defeated(s: Sentinel) -> void:
+	sentinels.erase(s)
+	var b := _boss_def
+	_boss_def = {}
+	hud.hide_boss()
+	Game.set_flag(s.id)
+	Game.state["stats"]["sentinels"] = int(Game.state["stats"].get("sentinels", 0)) + 1
+	Audio.play_music(_music_for_map())
+	var rw: Dictionary = b.get("reward", {})
+	for it in rw.keys():
+		Game.give(str(it), int(rw[it]))
+	if str(b.get("outro", "")) != "":
+		await director.play_dialogue(str(b["outro"]))
+	Game.check_quests()
+	try_autosave(true)
+
+
 # ------------------------------------------------------------------ supervivencia
 func _process(delta: float) -> void:
 	if map.is_empty():
@@ -1129,6 +1275,10 @@ func _process(delta: float) -> void:
 	if Controls.pressed("bag") and not input_blocked():
 		open_bag()
 		return
+	_harpoon_cd = maxf(0.0, _harpoon_cd - delta)
+	if Controls.pressed("fire") and not input_blocked():
+		fire_harpoon()
+	_check_boss_leave()
 	_survival(delta)
 	_seen_t -= delta
 	if _seen_t <= 0.0:
@@ -1462,6 +1612,17 @@ func view_size() -> Vector2:
 func _update_camera(snap: bool) -> void:
 	var vs := view_size()
 	var target := player.position + Vector2(8, 8) - vs / 2.0
+	# en combate la cámara se corre hacia el centinela (suave) para que no quede bajo la HUD
+	var want := Vector2.ZERO
+	if not sentinels.is_empty() and is_instance_valid(sentinels[0]):
+		want = (sentinels[0].position - (player.position + Vector2(8, 8))) * 0.45
+		want += Vector2(0, -10)
+		want = want.clamp(-vs * 0.28, vs * 0.28)
+	if snap:
+		_boss_cam = want
+	else:
+		_boss_cam = _boss_cam.lerp(want, clampf(get_process_delta_time() * 3.0, 0.0, 1.0))
+	target += _boss_cam.round()
 	var mwpx := mw * T
 	var mhpx := mh * T
 	if mwpx <= vs.x:
@@ -1523,6 +1684,13 @@ func _update_lights(delta: float) -> void:
 			var cl: Dictionary = c.light()
 			if not cl.is_empty():
 				cand.append(cl)
+	# centinelas y sus descargas brillan: en zonas oscuras tienen que poder verse y esquivarse
+	for sn in sentinels:
+		if is_instance_valid(sn):
+			cand.push_front(sn.light())
+	for f in fx_root.get_children():
+		if f.has_method("light"):
+			cand.push_front(f.light())
 	for l in cand:
 		var sp: Vector2 = l["pos"] - cam
 		var r: float = l["r"]

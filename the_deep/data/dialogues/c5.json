@@ -369,6 +369,75 @@
    "call": "c6_reunion"
   }
  ],
+ "fosa_centinela": [
+  {
+   "do": [
+    "sfx:alarm",
+    "shake:2.0:0.6",
+    "wait:0.3"
+   ]
+  },
+  {
+   "text": "Algo se despega del techo de la cámara: una esfera con aletas y un anillo de luces que gira cada vez más rápido."
+  },
+  {
+   "who": "eco",
+   "expr": "alerta",
+   "text": "UNIDAD DE CONTENCIÓN ABISAL ACTIVA. ORDEN VIGENTE: CUSTODIAR EL NODO DE LA FOSA."
+  },
+  {
+   "who": "orin",
+   "expr": "serio",
+   "text": "Tiene un escudo de resonancia. Un pulso de *SONAR* cerca debería apagarlo unos segundos.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "decidido",
+   "text": "Sonar para el escudo, arpón para la lente. Y no te quedes quieto.",
+   "radio": true
+  }
+ ],
+ "fosa_centinela_otra": [
+  {
+   "do": [
+    "sfx:alarm",
+    "shake:1.5:0.4"
+   ]
+  },
+  {
+   "who": "eco",
+   "expr": "alerta",
+   "text": "UNIDAD DE CONTENCIÓN ABISAL: REACTIVADA."
+  }
+ ],
+ "fosa_centinela_fin": [
+  {
+   "do": [
+    "flag:centinela_2",
+    "wait:0.4"
+   ]
+  },
+  {
+   "text": "La esfera se apaga y se hunde despacio. Su anillo de luces parpadea una última vez."
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "UNIDAD DE CONTENCIÓN ABISAL: FUERA DE SERVICIO. NODO DE LA FOSA ACCESIBLE."
+  },
+  {
+   "who": "iris",
+   "expr": "aliviada",
+   "text": "Ya está. El nodo es todo tuyo.",
+   "radio": true
+  }
+ ],
+ "fosa_nodo_protegido": [
+  {
+   "text": "El nodo está rodeado por un campo de resonancia. Primero hay que apagar la unidad que lo custodia."
+  }
+ ],
  "c6_reunion": [
   {
    "do": [

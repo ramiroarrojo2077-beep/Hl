@@ -22,6 +22,12 @@ var _meta: Dictionary = {}
 var _banner_tw: Tween
 var saved_label: Label
 var _saved_tw: Tween
+# barra del centinela (arriba, al centro)
+var boss_box: Control
+var boss_label: Label
+var _boss_hp := 0.0
+var _boss_shown_hp := 0.0
+var _boss_max := 1.0
 
 
 func _ready() -> void:
@@ -72,6 +78,15 @@ func _ready() -> void:
 	UIKit.style_label(saved_label, false, UIKit.GOLD)
 	saved_label.modulate.a = 0.0
 	root.add_child(saved_label)
+	boss_box = Control.new()
+	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_box.size = Vector2(104, 20)
+	boss_box.visible = false
+	boss_box.draw.connect(_draw_boss)
+	root.add_child(boss_box)
+	boss_label = UIKit.label("", Vector2(0, 0), false)
+	UIKit.style_label(boss_label, false, UIKit.GOLD)
+	boss_box.add_child(boss_label)
 	Game.toast.connect(func(t, i): toast(t, i))
 	Game.objective_changed.connect(_on_objective)
 
@@ -99,7 +114,8 @@ func refresh() -> void:
 	if not _meta.get("underwater", false):
 		depth_label.text = _meta.get("short", "Estación")
 	_place_depth()
-	depth_icon.visible = _meta.get("underwater", false)
+	depth_icon.visible = _meta.get("underwater", false) and not boss_box.visible
+	depth_label.visible = not boss_box.visible
 	bars.queue_redraw()
 
 
@@ -114,9 +130,50 @@ func _place_depth() -> void:
 	cam_icon.position.x = right - 8
 
 
+func show_boss(name: String, hp: float, max_hp: float) -> void:
+	if not boss_box.visible:
+		_boss_shown_hp = hp
+	boss_box.visible = true
+	# en 240 px el nombre largo pisaría la profundidad: se oculta durante el combate
+	depth_label.visible = false
+	depth_icon.visible = false
+	boss_label.text = name
+	_boss_hp = hp
+	_boss_max = maxf(1.0, max_hp)
+
+
+func hide_boss() -> void:
+	boss_box.visible = false
+	refresh()
+
+
+func _draw_boss() -> void:
+	var w := boss_box.size.x
+	var r := Rect2(Vector2(0, 11), Vector2(w, 6))
+	boss_box.draw_rect(r, Color(0.06, 0.06, 0.12, 0.92))
+	var inner := w - 2.0
+	var lag := clampf(_boss_shown_hp / _boss_max, 0.0, 1.0)
+	var f := clampf(_boss_hp / _boss_max, 0.0, 1.0)
+	boss_box.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(inner * lag, 4)), Color(1.0, 0.92, 0.7))
+	var c := Color(1.0, 0.36, 0.44)
+	boss_box.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(inner * f, 4)), c)
+	boss_box.draw_rect(Rect2(r.position + Vector2(1, 1), Vector2(inner * f, 1)), c.lightened(0.4))
+	# marcas cada 25 %
+	for k in range(1, 4):
+		var x := 1.0 + inner * k / 4.0
+		boss_box.draw_rect(Rect2(Vector2(x, 12), Vector2(1, 4)), Color(0.06, 0.06, 0.12, 0.6))
+	boss_box.draw_rect(r, Color(0.85, 0.92, 1.0, 0.85), false, 1.0)
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	_place_depth()
+	if boss_box.visible:
+		var sx := UIKit.screen().x
+		boss_box.position = Vector2(floorf((sx - boss_box.size.x) / 2.0), 3)
+		boss_label.position.x = floorf((boss_box.size.x - UIKit.text_width(boss_label.text)) / 2.0)
+		_boss_shown_hp = move_toward(_boss_shown_hp, _boss_hp, delta * _boss_max * 0.6)
+		boss_box.queue_redraw()
 	var w = get_parent()
 	var hide_all: bool = w.menu_open if w and "menu_open" in w else false
 	root.visible = Game.playing and not hide_all

@@ -142,5 +142,15 @@
    "circuito": 1
   },
   "unlock": "story"
+ },
+ "arpon_electrico": {
+  "out": "arpon_electrico",
+  "n": 1,
+  "in": {
+   "chatarra": 3,
+   "circuito": 2,
+   "cristal": 2
+  },
+  "unlock": "story"
  }
 }

@@ -232,3 +232,57 @@ def shade_shape(cv, base, light_dir=(-1, -1), hi=1.25, lo=0.62):
             out[(x, y)] = lo_c
     for (x, y), c in out.items():
         cv.set(x, y, c)
+
+
+def _luma(c):
+    return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+
+
+def volume(cv, hi=1.22, lo=0.7, skip=(), dither=True):
+    """Volumen con luz desde arriba (agua iluminada desde la superficie), sobre cualquier color.
+
+    - borde superior de la silueta: brillo; borde inferior: sombra con tinte azul;
+    - la fila sobre la sombra recibe un tramado a medio tono (degradado sin bandas);
+    - las líneas de 1 px de alto (aletas, tentáculos) no se tocan, para que no se pierdan;
+    - los ojos, el blanco y los tonos muy oscuros (contornos internos) se respetan.
+    """
+    src = cv.copy()
+    skip = {tuple(s[:3]) for s in skip}
+
+    def op(x, y):
+        return src.get(x, y)[3] > 0
+
+    for y in range(cv.h):
+        for x in range(cv.w):
+            c = src.px[x, y]
+            if c[3] == 0 or tuple(c[:3]) in skip:
+                continue
+            lu = _luma(c)
+            if lu < 38 or lu > 245:
+                continue
+            up, dn = op(x, y - 1), op(x, y + 1)
+            if not up and dn:
+                cv.set(x, y, shade(c, hi))
+            elif up and not dn:
+                cv.set(x, y, hue_shift_dark(c, lo))
+            elif dither and up and dn and not op(x, y + 2) and op(x, y - 2) and op(x, y - 3) and (x + y) % 2 == 0:
+                cv.set(x, y, hue_shift_dark(c, (1 + lo) / 2 + 0.05))
+
+
+def selout(cv, outline_c, t=0.5, side_t=0.25):
+    """Contorno selectivo: el contorno toma un tono oscuro del color que bordea donde le da
+    la luz (arriba y a la izquierda) y queda oscuro abajo y a la derecha. Suaviza la silueta
+    sin perder la lectura contra el fondo."""
+    src = cv.copy()
+    oc = tuple(outline_c[:3])
+    for y in range(cv.h):
+        for x in range(cv.w):
+            c = src.px[x, y]
+            if c[3] == 0 or tuple(c[:3]) != oc:
+                continue
+            below = src.get(x, y + 1)
+            right = src.get(x + 1, y)
+            if below[3] and tuple(below[:3]) != oc:
+                cv.set(x, y, mix(outline_c, hue_shift_dark(below, 0.5), t))
+            elif right[3] and tuple(right[:3]) != oc:
+                cv.set(x, y, mix(outline_c, hue_shift_dark(right, 0.5), side_t))

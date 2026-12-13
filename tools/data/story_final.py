@@ -9,12 +9,32 @@ Q("final", "El Corazón de la Marea", "main",
   ], chapter="Final")
 
 D("fosa_nucleo_cerrado",
+  IF("quest:final:active & !flag:centinela_3", "maquina"),
   N("Una compuerta circular con el emblema del proyecto. Está sellada."),
   IF("quest:c6_memoria:active", "nodos"), END(),
+  LABEL("maquina"),
+  N("La unidad de contención del núcleo flota frente a la compuerta. No se abrirá mientras siga encendida."), END(),
   LABEL("nodos"),
   R("orin", "serio", "Todavía no. Primero los nodos... y Nara quería hablar con todos en Pelagia."))
 D("fosa_cartel",
   N("Una boya de medición caída. Su placa dice: «PUNTO DE CONTROL 3 — PROFUNDIDAD 2000 M»."))
+
+# ---------------------------------------------------------------- centinela 3 (antesala del núcleo)
+D("final_centinela",
+  DO("sfx:alarm", "shake:2.5:0.8", "wait:0.3"),
+  N("Frente a la compuerta del núcleo, una máquina hexagonal se desprende de la pared. Lleva el emblema del proyecto en el centro."),
+  L("eco", "alerta", "UNIDAD DE CONTENCIÓN DEL NÚCLEO ACTIVA. SU ORDEN NO TIENE CONDICIÓN DE REVISIÓN."),
+  L("eco", "interferencia", "NO PUEDO DETENERLA."),
+  R("elias", "culpable", "La última unidad. La orden la mantiene encendida aunque ECO ya sepa la verdad."),
+  R("nara", "firme", "Estamos en el submarino, junto a la compuerta. Sonar para el escudo, arpón para la lente. Te esperamos."))
+D("final_centinela_otra",
+  DO("sfx:alarm", "shake:1.5:0.4"),
+  L("eco", "alerta", "UNIDAD DE CONTENCIÓN DEL NÚCLEO: REACTIVADA."))
+D("final_centinela_fin",
+  DO("flag:centinela_3", "wait:0.5"),
+  N("La unidad se apaga. Las tres luces del emblema se extinguen una a una y la compuerta del núcleo deja de vibrar."),
+  L("eco", "neutro", "UNIDAD DE CONTENCIÓN DEL NÚCLEO: FUERA DE SERVICIO. ACCESO AL NÚCLEO ABIERTO."),
+  R("nara", "serena", "Ya no queda nada entre nosotros y el Corazón. Entremos juntos."))
 
 D("final_llegada",
   DO("wait:0.4"),

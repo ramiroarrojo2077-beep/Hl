@@ -128,11 +128,11 @@ f = Canvas(44, 40, seed=808)
 f.path([(20, 1), (20, 8)], 2)
 f.blob(21, 11, 7, 4)
 f.path([(14, 13), (8, 13), (8, 22)], 2)
-f.blob(9, 25, 5, 4)                            # cámara del nodo 3
+f.blob(9, 25, 6, 4)                            # cámara del nodo 3 (arena del centinela abisal)
 f.path([(26, 14), (34, 14), (34, 24)], 2)
 f.blob(33, 27, 6, 4)
 f.path([(30, 30), (22, 30), (22, 36)], 2)      # hacia el núcleo
-f.blob(22, 35, 4, 2)
+f.blob(23, 33, 6, 3)                           # antesala del núcleo (arena del centinela del núcleo)
 f.texture(0.12, 0.05)
 f.scatter("1", 6, spacious=True)
 f.scatter("3", 5, spacious=True)
@@ -157,16 +157,24 @@ M("fosa", FOSA,
   pois=[{"name": "Cámara del nodo", "at": "N"}, {"name": "Puerta del núcleo", "at": "Z"}],
   spawns=[{"s": "rape", "n": 2}, {"s": "dragon", "n": 2}, {"s": "corona", "n": 3}, {"s": "lumiluz", "n": 4},
           {"s": "hacha", "n": 2}, {"s": "isopodo", "n": 2}, {"s": "dumbo", "n": 1}, {"s": "pepino", "n": 1}],
+  bosses=[{"id": "centinela_2", "kind": "abisal", "area": [3, 21, 13, 9], "at": [10, 24],
+           "if": "quest:c6_memoria:active & !flag:nodo_3", "intro": "fosa_centinela", "again": "fosa_centinela_otra",
+           "outro": "fosa_centinela_fin", "reward": {"biogel": 2, "circuito": 2}},
+          {"id": "centinela_3", "kind": "nucleo", "area": [16, 29, 15, 9], "at": [23, 32],
+           "if": "quest:final:active", "intro": "final_centinela", "again": "final_centinela_otra",
+           "outro": "final_centinela_fin", "reward": {"aleacion": 2, "perla": 2}}],
   markers={
       "W": {"kind": "warp", "to": "borde", "at": "F", "dy": -1, "dir": "up"},
       "A": {"kind": "spawn"},
       "N": {"kind": "prop", "sprite": "memory_node_off", "id": "nodo_3",
             "sprite_if": [{"if": "flag:nodo_3", "sprite": "memory_node"}],
             "talk": [{"if": "flag:nodo_3", "d": "nodo_ya"},
+                     {"if": "quest:c6_memoria:active & !flag:centinela_2", "d": "fosa_nodo_protegido"},
                      {"if": "quest:c6_memoria:active", "d": "c6_nodo_3"},
                      {"d": "nodo_inactivo"}]},
       "Z": {"kind": "warp", "to": "nucleo", "at": "A", "dy": 1, "dir": "down", "style": "dive",
-            "req": "flag:c6_completo", "fail": "fosa_nucleo_cerrado"},
+            "req": "flag:c6_completo & flag:centinela_3 | flag:c6_completo & !quest:final:active",
+            "fail": "fosa_nucleo_cerrado"},
       "B": {"kind": "spawn"},
       "P": {"kind": "prop", "sprite": "sign", "d": "fosa_cartel"},
       "x": {"kind": "chest", "item": "biogel", "n": 3},
