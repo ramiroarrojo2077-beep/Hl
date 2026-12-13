@@ -17,6 +17,9 @@ cd "$ROOT/tools/data"
 python3 make_maps.py
 python3 make_story.py
 
+# validación de datos: si hay errores no se exporta
+python3 "$ROOT/tools/validate.py"
+
 mkdir -p "$ROOT/build"
 cd "$ROOT/the_deep"
 "$GODOT" --headless --import >/dev/null 2>&1 || true
