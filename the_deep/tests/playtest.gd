@@ -939,7 +939,11 @@ func run_boss() -> void:
 	# a las criaturas no les hace daño: se asustan
 	world._harpoon_cd = 0.0
 	var c := _spawn_c("babosin", Vector2(-40, 0))
-	await _frames(3)
+	# la criatura aparece con un fundido: el arpón la ignora mientras es casi transparente
+	var fw := 0
+	while c.modulate.a < 0.9 and fw < 120:
+		await _frames(1)
+		fw += 1
 	c.position = world.player.position + Vector2(8 - 40, 8)
 	await tap("fire")
 	await _wait(0.5)
