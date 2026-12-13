@@ -650,6 +650,11 @@ for iid, it in items.items():
         if u["dialogue"] not in dialogues:
             err(f"Objeto {iid}: diálogo de uso inexistente '{u['dialogue']}'")
 
+# el motor arma "follow_<personaje>" al hablarle a quien te acompaña (world.gd, _spawn_follower)
+for did in dialogues:
+    if did.startswith("follow_"):
+        used_dialogues.add(did)
+
 reachable = set(used_dialogues) | called_dialogues
 for did, d in dialogues.items():
     for s in steps_of(d):

@@ -14,7 +14,8 @@ D("c1_inicio",
   N("Nara señala tres puntos en el mapa del arrecife."),
   L("nara", "seria", "Las balizas del arrecife están perdiendo sincronización. Necesito que recuperes sus módulos de memoria."),
   DO("face:tomi:player"),
-  L("tomi", "animado", "Yo te acompaño hasta la primera. Después tendrás que demostrar que puedes orientarte solo."),
+  L("tomi", "animado", "Yo te acompaño hasta la primera baliza. Esos paneles son viejos: tienen un cierre de presión que no figura en ningún manual."),
+  L("tomi", "serio", "Si lo abres mal, el agua entra y el módulo se arruina. Te muestro cómo se hace en la primera; las otras dos son tuyas."),
   DO("face:iris:player"),
   L("iris", "curiosa", "Observa también a las criaturas. Algunas están cambiando sus rutas de nado."),
   CH(None, None, "...", [("¿Es peligroso?", {"goto": "peligro"}), ("¿Qué lo está causando?", {"goto": "causa"})]),
@@ -45,7 +46,13 @@ D("tomi_c1",
 
 for b, lugar in (("a", "oeste"), ("b", "de la pradera"), ("c", "sur")):
     D(f"c1_baliza_{b}",
-      N(f"La baliza {lugar} parpadea sin ritmo. Abres el panel con cuidado..."),
+      IF("flag:c1_tomi_se_va | count:modulo_baliza>=1", "sola"),
+      L("tomi", "concentrado", "Mira: primero giras la traba media vuelta, esperas a que salgan las burbujas... y recién ahí tiras."),
+      N(f"Tomi libera el cierre de presión de la baliza {lugar}. Un hilo de burbujas escapa del panel."),
+      GOTO("abrir"),
+      LABEL("sola"),
+      N(f"La baliza {lugar} parpadea sin ritmo. Giras la traba, esperas las burbujas y abres el panel con cuidado..."),
+      LABEL("abrir"),
       DO("sfx:panel", f"flag:baliza_{b}", "refresh"),
       DO("item_get:modulo_baliza"),
       N("La luz de la baliza se apaga. Unos peces que nadaban alrededor se dispersan, desorientados."))
@@ -53,7 +60,7 @@ for b, lugar in (("a", "oeste"), ("b", "de la pradera"), ("c", "sur")):
 D("c1_tomi_se_va",
   DO("wait:0.3", "face:tomi:player"),
   L("tomi", "feliz", "¡Primer módulo! ¿Ves? Fácil."),
-  L("tomi", "normal", "Prometí acompañarte hasta la primera. Las otras dos son tuyas."),
+  L("tomi", "normal", "Ya viste cómo se abre el cierre. Prometí acompañarte hasta la primera: las otras dos son tuyas."),
   L("tomi", "bromeando", "Si te pierdes, sigue las balizas. Y si te quedas sin aire, vuelve a la esclusa. En ese orden no, al revés."),
   DO("emote:tomi:♪", "move_async:tomi:UUUU:0.3", "wait:1.1", "follower_off"))
 
@@ -78,3 +85,12 @@ D("c1_entrega",
 
 D("tomi_puerta",
   L("tomi", "pensativo", "Sigo pensando en esa compuerta. Una puerta que no figura en los planos siempre significa trabajo extra."))
+
+
+# Si le hablas a Tomi mientras te acompaña, recuerda por qué está ahí.
+D("follow_tomi",
+  IF("quest:c1_balizas:active", "c1"),
+  L("tomi", "contento", "Compañero de buceo: tú eliges el camino, yo vigilo tu tanque. Es la regla de la primera inmersión."),
+  END(),
+  LABEL("c1"),
+  L("tomi", "normal", "Hasta la primera baliza voy contigo: el cierre de presión de esos paneles tiene su truco. Después, a orientarte solo."))

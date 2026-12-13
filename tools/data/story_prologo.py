@@ -75,6 +75,9 @@ D("pro_salida",
   L("tomi", "serio", "Bajo el agua, el oxígeno baja con el tiempo. Mira la barra azul de arriba. Si se vacía, empiezas a perder salud."),
   L("tomi", "normal", "Las columnas de burbujas son respiraderos: quédate encima y recuperas aire. Y la esclusa siempre te trae de vuelta."),
   L("tomi", "feliz", "Para registrar una criatura, acércate y pulsa *A*. Si la cámara la tiene en foco, aparece un icono arriba a la derecha."),
+  # por qué Tomi baja contigo (lo pidió el usuario: que el compañero tenga un motivo dicho en voz alta)
+  L("tomi", "serio", "Y una regla de Pelagia que no se discute: nadie hace su primera inmersión sin compañero de buceo."),
+  L("tomi", "contento", "Hoy el tuyo soy yo. Tú vas delante y eliges el camino; yo voy detrás vigilando tu tanque."),
   CH("tomi", "pensativo", "¿Listo para tu primera inmersión?", [("¡Vamos!", {}), ("Un momento.", {"goto": "espera"})]),
   DO("flag:pro_salida", "quest:next:p_senal", "follower:tomi", "sfx:esclusa", "warp:luma:21:4:down:dive"),
   END(),
@@ -85,7 +88,8 @@ D("pro_salida",
 D("pro_tutorial_luma",
   DO("wait:0.4"),
   L("tomi", "feliz", "¡Bienvenido al Arrecife de Luma! Bueno, técnicamente es mi segunda casa."),
-  L("tomi", "normal", "Busquemos algo para tu primer registro. Algo pequeño, que no muerda. Idealmente."))
+  L("tomi", "normal", "Busquemos algo para tu primer registro. Algo pequeño, que no muerda. Idealmente."),
+  L("tomi", "bromeando", "Yo te sigo a un par de brazadas. Si me pierdes de vista, no te preocupes: el que se pierde soy yo."))
 
 D("luma_aun_no_volver",
   L("tomi", "bromeando", "¿Ya? ¡Si recién llegamos! Registremos al menos una criatura para Iris, o no nos deja entrar."))

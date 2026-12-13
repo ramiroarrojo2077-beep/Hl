@@ -23,7 +23,12 @@
   {
    "who": "tomi",
    "expr": "animado",
-   "text": "Yo te acompaño hasta la primera. Después tendrás que demostrar que puedes orientarte solo."
+   "text": "Yo te acompaño hasta la primera baliza. Esos paneles son viejos: tienen un cierre de presión que no figura en ningún manual."
+  },
+  {
+   "who": "tomi",
+   "expr": "serio",
+   "text": "Si lo abres mal, el agua entra y el módulo se arruina. Te muestro cómo se hace en la primera; las otras dos son tuyas."
   },
   {
    "do": [
@@ -152,7 +157,28 @@
  ],
  "c1_baliza_a": [
   {
-   "text": "La baliza oeste parpadea sin ritmo. Abres el panel con cuidado..."
+   "if": "flag:c1_tomi_se_va | count:modulo_baliza>=1",
+   "goto": "sola"
+  },
+  {
+   "who": "tomi",
+   "expr": "concentrado",
+   "text": "Mira: primero giras la traba media vuelta, esperas a que salgan las burbujas... y recién ahí tiras."
+  },
+  {
+   "text": "Tomi libera el cierre de presión de la baliza oeste. Un hilo de burbujas escapa del panel."
+  },
+  {
+   "goto": "abrir"
+  },
+  {
+   "label": "sola"
+  },
+  {
+   "text": "La baliza oeste parpadea sin ritmo. Giras la traba, esperas las burbujas y abres el panel con cuidado..."
+  },
+  {
+   "label": "abrir"
   },
   {
    "do": [
@@ -172,7 +198,28 @@
  ],
  "c1_baliza_b": [
   {
-   "text": "La baliza de la pradera parpadea sin ritmo. Abres el panel con cuidado..."
+   "if": "flag:c1_tomi_se_va | count:modulo_baliza>=1",
+   "goto": "sola"
+  },
+  {
+   "who": "tomi",
+   "expr": "concentrado",
+   "text": "Mira: primero giras la traba media vuelta, esperas a que salgan las burbujas... y recién ahí tiras."
+  },
+  {
+   "text": "Tomi libera el cierre de presión de la baliza de la pradera. Un hilo de burbujas escapa del panel."
+  },
+  {
+   "goto": "abrir"
+  },
+  {
+   "label": "sola"
+  },
+  {
+   "text": "La baliza de la pradera parpadea sin ritmo. Giras la traba, esperas las burbujas y abres el panel con cuidado..."
+  },
+  {
+   "label": "abrir"
   },
   {
    "do": [
@@ -192,7 +239,28 @@
  ],
  "c1_baliza_c": [
   {
-   "text": "La baliza sur parpadea sin ritmo. Abres el panel con cuidado..."
+   "if": "flag:c1_tomi_se_va | count:modulo_baliza>=1",
+   "goto": "sola"
+  },
+  {
+   "who": "tomi",
+   "expr": "concentrado",
+   "text": "Mira: primero giras la traba media vuelta, esperas a que salgan las burbujas... y recién ahí tiras."
+  },
+  {
+   "text": "Tomi libera el cierre de presión de la baliza sur. Un hilo de burbujas escapa del panel."
+  },
+  {
+   "goto": "abrir"
+  },
+  {
+   "label": "sola"
+  },
+  {
+   "text": "La baliza sur parpadea sin ritmo. Giras la traba, esperas las burbujas y abres el panel con cuidado..."
+  },
+  {
+   "label": "abrir"
   },
   {
    "do": [
@@ -225,7 +293,7 @@
   {
    "who": "tomi",
    "expr": "normal",
-   "text": "Prometí acompañarte hasta la primera. Las otras dos son tuyas."
+   "text": "Ya viste cómo se abre el cierre. Prometí acompañarte hasta la primera: las otras dos son tuyas."
   },
   {
    "who": "tomi",
@@ -331,6 +399,28 @@
    "who": "tomi",
    "expr": "pensativo",
    "text": "Sigo pensando en esa compuerta. Una puerta que no figura en los planos siempre significa trabajo extra."
+  }
+ ],
+ "follow_tomi": [
+  {
+   "if": "quest:c1_balizas:active",
+   "goto": "c1"
+  },
+  {
+   "who": "tomi",
+   "expr": "contento",
+   "text": "Compañero de buceo: tú eliges el camino, yo vigilo tu tanque. Es la regla de la primera inmersión."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "c1"
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Hasta la primera baliza voy contigo: el cierre de presión de esos paneles tiene su truco. Después, a orientarte solo."
   }
  ]
 }

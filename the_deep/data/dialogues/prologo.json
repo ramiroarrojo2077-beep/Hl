@@ -211,6 +211,16 @@
   },
   {
    "who": "tomi",
+   "expr": "serio",
+   "text": "Y una regla de Pelagia que no se discute: nadie hace su primera inmersión sin compañero de buceo."
+  },
+  {
+   "who": "tomi",
+   "expr": "contento",
+   "text": "Hoy el tuyo soy yo. Tú vas delante y eliges el camino; yo voy detrás vigilando tu tanque."
+  },
+  {
+   "who": "tomi",
    "expr": "pensativo",
    "text": "¿Listo para tu primera inmersión?",
    "choices": [
@@ -259,6 +269,11 @@
    "who": "tomi",
    "expr": "normal",
    "text": "Busquemos algo para tu primer registro. Algo pequeño, que no muerda. Idealmente."
+  },
+  {
+   "who": "tomi",
+   "expr": "bromeando",
+   "text": "Yo te sigo a un par de brazadas. Si me pierdes de vista, no te preocupes: el que se pierde soy yo."
   }
  ],
  "luma_aun_no_volver": [

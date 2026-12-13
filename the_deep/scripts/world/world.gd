@@ -69,6 +69,12 @@ var _boss_def: Dictionary = {}
 var _boss_starting := false
 var _harpoon: Node2D = null
 var _boss_cam := Vector2.ZERO
+var debug_cam = null
+var _f_trail: Array = []
+var _f_ptile := Vector2i.ZERO
+var _f_wait := 0.0
+var _f_idle := 0.0
+var _f_look := 0.0
 var _harpoon_cd := 0.0
 
 
@@ -367,6 +373,64 @@ func _spawn_follower(cid: String, at: Vector2i, dir: String) -> void:
 	n.place(back, dir)
 	follower = n
 	npcs[n.char_id] = n
+	_f_trail.clear()
+	_f_ptile = player.tile
+	_f_idle = 0.0
+	_f_look = 0.0
+
+
+## Quien te acompaña sigue tu rastro casilla por casilla, con una casilla libre entre los dos:
+## reacciona un instante después que tú, nada un poco más lento y acelera si se queda atrás.
+## Quieto, se detiene, mira alrededor y vuelve a mirarte.
+func _update_follower(delta: float) -> void:
+	if follower == null or not is_instance_valid(follower):
+		return
+	if player.tile != _f_ptile:
+		var dd := player.tile - _f_ptile
+		if absi(dd.x) + absi(dd.y) == 1:
+			_f_trail.append(_f_ptile)
+		else:
+			_f_trail.clear()
+		_f_ptile = player.tile
+	if director.busy or follower.moving:
+		return
+	var dist := absi(follower.tile.x - player.tile.x) + absi(follower.tile.y - player.tile.y)
+	if _f_trail.is_empty() and dist > 6:
+		# se separaron (salto, escena): vuelve a ponerse detrás
+		var back: Vector2i = player.tile - Game.DIRS[player.facing]
+		follower.place(back if tile_walkable(back) else player.tile, player.facing)
+		return
+	while not _f_trail.is_empty() and _f_trail[0] == follower.tile:
+		_f_trail.pop_front()
+	if _f_trail.size() >= 2:
+		_f_wait -= delta
+		if _f_wait > 0.0:
+			return
+		var nxt: Vector2i = _f_trail.pop_front()
+		var d := nxt - follower.tile
+		if absi(d.x) + absi(d.y) != 1:
+			follower.place(nxt, follower.facing)
+			return
+		var dir := "right" if d.x > 0 else ("left" if d.x < 0 else ("down" if d.y > 0 else "up"))
+		var base: float = player.RUN_TIME if player.running else (player.SWIM_TIME if player.swim else player.WALK_TIME)
+		var dur := base * (1.15 if _f_trail.size() <= 3 else 0.8)
+		follower.step(dir, dur, false)
+		_f_idle = 0.0
+		return
+	# esperando: reacción para el próximo arranque y, al rato, mirar alrededor
+	_f_wait = randf_range(0.1, 0.3)
+	_f_idle += delta
+	if _f_idle > 0.7 and _f_look <= 0.0:
+		follower.face_toward(player.tile)
+		_f_look = randf_range(2.5, 5.0)
+	elif _f_idle > 3.0:
+		_f_look -= delta
+		if _f_look <= 0.0:
+			follower.face(["up", "down", "left", "right"][randi() % 4])
+			_f_look = randf_range(1.2, 2.5)
+			get_tree().create_timer(1.0).timeout.connect(func():
+				if is_instance_valid(follower) and not follower.moving:
+					follower.face_toward(player.tile))
 
 
 func set_follower(cid: String) -> void:
@@ -568,15 +632,6 @@ func player_safe() -> bool:
 
 func on_player_moved(_forced: bool) -> void:
 	Game.state["stats"]["steps"] = int(Game.state["stats"]["steps"]) + 1
-	if follower:
-		var prev: Vector2i = player.tile - Game.DIRS[player.facing]
-		if follower.tile != prev and not follower.moving:
-			var d := prev - follower.tile
-			if absi(d.x) + absi(d.y) == 1:
-				var dir := "right" if d.x > 0 else ("left" if d.x < 0 else ("down" if d.y > 0 else "up"))
-				follower.step(dir, player.RUN_TIME if player.running else (player.SWIM_TIME if player.swim else player.WALK_TIME), false)
-			else:
-				follower.place(prev, player.facing)
 	if player.swim:
 		Audio.sfx("swim", randf_range(0.9, 1.1), -14.0)
 	else:
@@ -1269,6 +1324,7 @@ func _process(delta: float) -> void:
 	_hurt_cd = maxf(0.0, _hurt_cd - delta)
 	if not Game.playing or paused_world() or _dead:
 		return
+	_update_follower(delta)
 	if Controls.pressed("start") and not input_blocked():
 		open_menu()
 		return
@@ -1612,6 +1668,9 @@ func view_size() -> Vector2:
 func _update_camera(snap: bool) -> void:
 	var vs := view_size()
 	var target := player.position + Vector2(8, 8) - vs / 2.0
+	if debug_cam != null:   # sólo herramientas de captura (tests/map_shot.gd)
+		camera.position = debug_cam
+		return
 	# en combate la cámara se corre hacia el centinela (suave) para que no quede bajo la HUD
 	var want := Vector2.ZERO
 	if not sentinels.is_empty() and is_instance_valid(sentinels[0]):

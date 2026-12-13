@@ -1066,6 +1066,48 @@ func run_boss() -> void:
 
 
 # ------------------------------------------------------------------ guion del prólogo
+## Tomi acompaña la primera inmersión: no va pegado, no se pierde y se detiene a una casilla libre.
+func test_follower() -> void:
+	check(world.follower != null and world.follower.char_id == "tomi", "Tomi acompaña la primera inmersión")
+	if world.follower == null:
+		return
+	var goals := []
+	var pt: Vector2i = world.player.tile
+	for y in world.mh:
+		for x in world.mw:
+			var t := Vector2i(x, y)
+			var md := absi(x - pt.x) + absi(y - pt.y)
+			if md >= 7 and md <= 9 and world.is_passable(t, world.player) and world.char_at(t) == ".":
+				goals.append(t)
+	var path := path_to(goals)
+	if path.is_empty():
+		note("sin camino para probar al acompañante")
+		return
+	var stats := {"max": 0, "glued": 0, "frames": 0, "on_player": 0}
+	var watcher := func():
+		var f = world.follower
+		if f == null or not is_instance_valid(f):
+			return
+		var dd: int = absi(f.tile.x - world.player.tile.x) + absi(f.tile.y - world.player.tile.y)
+		stats["max"] = maxi(int(stats["max"]), dd)
+		stats["frames"] = int(stats["frames"]) + 1
+		if dd <= 1:
+			stats["glued"] = int(stats["glued"]) + 1
+		if dd == 0:
+			stats["on_player"] = int(stats["on_player"]) + 1
+	get_tree().process_frame.connect(watcher)
+	await walk_path(path)
+	await pump(2.0)
+	get_tree().process_frame.disconnect(watcher)
+	var f2 = world.follower
+	var rest: int = absi(f2.tile.x - world.player.tile.x) + absi(f2.tile.y - world.player.tile.y)
+	note("acompañante: distancia máx %d, pegado %d de %d cuadros, en reposo a %d" % [stats["max"], stats["glued"], stats["frames"], rest])
+	check(rest == 2, "en reposo queda a dos casillas (una libre entre los dos)")
+	check(int(stats["max"]) <= 5, "no se queda atrás ni se pierde")
+	check(int(stats["on_player"]) == 0, "nunca se superpone con el jugador")
+	check(float(stats["glued"]) / maxf(1.0, float(stats["frames"])) < 0.25, "no va pegado al jugador")
+
+
 func run_prologue() -> void:
 	await _frames(90)
 	await pump(60.0)
@@ -1094,6 +1136,7 @@ func run_prologue() -> void:
 	check(Game.flag("pro_salida"), "salida con Tomi")
 	check(world.map_id == "luma", "en el Arrecife de Luma")
 	await shot("luma")
+	await test_follower()
 	# escanea una criatura
 	var ok := await scan_any(4)
 	check(ok, "registro de una especie")
