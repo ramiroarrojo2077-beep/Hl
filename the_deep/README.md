@@ -47,7 +47,10 @@ python3 tools/data/make_creatures.py && python3 tools/art/creatures.py
 ```
 godot --headless res://tests/check_scripts.tscn              # compila todos los scripts
 godot --headless res://tests/playtest.tscn                   # bot: prólogo completo + guardado/carga
-godot --headless res://tests/playtest.tscn -- --full         # bot: historia completa hasta el final A
+godot --headless res://tests/playtest.tscn -- --full         # bot: historia completa hasta el final A (+ punto de control)
+godot --headless res://tests/playtest.tscn -- --from-c6 --ending=b   # desde el capítulo 6: final B (o c)
+godot --headless res://tests/playtest.tscn -- --from-c6 --side       # las cinco misiones secundarias
+godot --headless res://tests/playtest.tscn -- --from-c6 --radio      # menú real: radiobaliza y submarino
 ```
 
 ## APK
