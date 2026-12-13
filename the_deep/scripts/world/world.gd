@@ -1668,7 +1668,14 @@ func hurt_player(amount: float, from: Vector2, cause := "") -> void:
 		dir = "right" if away.x > 0 else "left"
 	else:
 		dir = "down" if away.y > 0 else "up"
-	if not player.moving and is_passable(player.tile + Game.DIRS[dir], player):
+	var dest: Vector2i = player.tile + Game.DIRS[dir]
+	# en la arena de un centinela el golpe no te saca: salir lo repara y la pelea se reinicia,
+	# y eso tiene que ser una decisión del jugador, no un empujón
+	var in_arena := true
+	if not sentinels.is_empty() and not _boss_def.is_empty():
+		var a: Array = _boss_def["area"]
+		in_arena = Rect2i(int(a[0]), int(a[1]), int(a[2]), int(a[3])).has_point(dest)
+	if not player.moving and in_arena and is_passable(dest, player):
 		var keep := player.facing
 		player.step(dir, 0.12)
 		player.facing = keep

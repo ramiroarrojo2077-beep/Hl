@@ -994,6 +994,14 @@ func run_boss() -> void:
 	await pump(40.0)
 	check(world.sentinels.size() == 1, "aparece el centinela de mantenimiento")
 	check(world.hud.boss_box.visible, "barra de vida del centinela visible")
+	# un golpe en el borde de la arena no te empuja afuera (eso reiniciaría la pelea)
+	var edge: Vector2i = world.player.tile
+	world._hurt_cd = 0.0
+	world.hurt_player(1.0, world.player.position + Vector2(8, 8 + 16), "prueba")
+	await _frames(20)
+	check(world.player.tile == edge and world.sentinels.size() == 1,
+		"un golpe en el borde no te saca de la arena (%s -> %s)" % [edge, world.player.tile])
+	world._hurt_cd = 0.0
 	# salir de la arena lo repara y lo devuelve a su puesto
 	await walk_to(Vector2i(33, 12))
 	await _frames(10)

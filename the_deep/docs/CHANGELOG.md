@@ -42,6 +42,11 @@ Guía de arte nueva: `docs/GUIA_ARTE.md`. Detalle de cada recurso: `docs/INFORME
 - Las luces del escenario se avivan cuando te acercas; los cambios de región funden al
   color de las aguas de destino.
 
+### Corregido
+- Un golpe recibido parado en el borde de la arena de un centinela te empujaba afuera, y
+  eso lo reparaba y reiniciaba la pelea. Ahora el empujón nunca te saca de la arena: salir
+  es siempre una decisión tuya.
+
 ## v1.2 — Centinelas y arpón
 
 Partida de v1.1 compatible: se migra sola (v4 → v5) y se instala encima con la misma firma.
