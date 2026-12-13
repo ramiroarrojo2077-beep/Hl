@@ -1,5 +1,47 @@
 # THE DEEP — Changelog
 
+## v1.3 — Dirección de arte: mapas vivos, nado real y compañero con motivo
+
+Partida de v1.2 compatible (mismo formato de guardado) y se instala encima con la misma firma.
+Guía de arte nueva: `docs/GUIA_ARTE.md`. Detalle de cada recurso: `docs/INFORME_ARTE.md`.
+
+### Nado real
+- Hojas de nado nuevas de 24×24 para los 8 personajes que bucean: de perfil el buzo va
+  **horizontal** (tanque a la espalda, máscara al frente); de frente y de espaldas alterna
+  brazos al frente (deslizamiento) y brazos abiertos (brazada); aletas en pala que patean.
+- Cada casilla es un impulso que frena suave; el cuerpo flota sobre su sombra; el
+  regulador suelta burbujas cada pocos segundos.
+
+### Compañero que te sigue
+- Ya no va pegado: deja una casilla libre, reacciona con un pequeño retraso, nada un poco
+  más lento y alcanza cuando se queda atrás; quieto, te mira y mira alrededor.
+- El motivo está en el diálogo: Tomi es tu compañero de buceo obligatorio de la primera
+  inmersión y abre la cerradura de presión de la primera baliza.
+
+### Mapas (todas las regiones)
+- Paredes con textura de piedras/coral continua entre tiles y **cara de acantilado** de 8 px.
+- Corales, conchas y cristales sobre las paredes; algas, percebes y cristales colgando de los acantilados.
+- Manchas de suelo oscuras y claras con bordes curvos (se acabaron las superficies lisas y
+  los cuadrados sueltos del suelo alterno).
+- Praderas con 3 variantes (borde ralo) y vaivén en **ola** que cruza la pradera; se abren
+  donde pasa el jugador y se cierran detrás.
+- Decoración viva con inicio al azar: algas que se mecen, anémonas, grietas que burbujean,
+  gusanos abanico, plantas que brillan.
+- Sombras de cardúmenes que cruzan el fondo en aguas iluminadas (Luma, Bosque, Ciudad).
+
+### Criaturas y personajes
+- Las 40 criaturas: giro animado, reposo con aleteo lento, aparición con fundido, respingo
+  al asustarse y halo de píxeles que late en las bioluminiscentes.
+- Personajes: gesto de alcanzar al interactuar; respiración sutil en seco.
+
+### Interfaz y efectos
+- Listas que recortan con «…» (antes los títulos de Misiones invadían la columna de al lado).
+- ABYSSDEX y aviso de especie nueva con fondo de hábitat en pixel art teñido por región.
+- Estallido de píxeles al recoger objetos (dorado si son de historia o equipo), abrir
+  cofres, encender máquinas, abrir puertas sónicas y romper rocas.
+- Las luces del escenario se avivan cuando te acercas; los cambios de región funden al
+  color de las aguas de destino.
+
 ## v1.2 — Centinelas y arpón
 
 Partida de v1.1 compatible: se migra sola (v4 → v5) y se instala encima con la misma firma.
