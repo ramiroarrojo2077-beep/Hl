@@ -46,6 +46,43 @@ CFG = {
 
 REPORT = []
 
+# Casillas extra que ocupan los objetos sólidos anchos (p. ej. la cápsula mide 32 px:
+# tapa su casilla y la de la derecha). Se recalcula por mapa en apply().
+_EXTRA = set()
+_PROPS = None
+
+
+def _prop_defs():
+    global _PROPS
+    if _PROPS is None:
+        import json, os
+        path = os.path.join(os.path.dirname(__file__), "..", "..", "the_deep", "data", "props.json")
+        with open(path) as f:
+            _PROPS = json.load(f)
+    return _PROPS
+
+
+def _extra_cells(markers, ch, x, y):
+    """Casillas que ocupa un marcador además de la suya (igual que Prop.footprint())."""
+    d = markers.get(ch)
+    if d is None or not _blocking(markers, ch) or d.get("kind") != "prop":
+        return []
+    out = []
+    w = int(_prop_defs().get(d.get("sprite", ""), {}).get("w", 16))
+    if w > 16 and not d.get("center", False):
+        out += [(x + k, y) for k in range(1, w // 16)]
+    out += [(x + int(b[0]), y + int(b[1])) for b in d.get("block", [])]
+    return out
+
+
+def _all_extra(g, markers):
+    out = set()
+    for y, r in enumerate(g):
+        for x, c in enumerate(r):
+            if c in markers:
+                out.update(_extra_cells(markers, c, x, y))
+    return out
+
 
 def _grid(mid):
     return [list(r) for r in MAPS[mid]["rows"]]
@@ -64,6 +101,8 @@ def _blocking(markers, ch):
 
 
 def _walkable(g, markers, x, y):
+    if (x, y) in _EXTRA:
+        return False
     c = g[y][x]
     if c in markers:
         d = markers[c]
@@ -135,13 +174,19 @@ def _place(mid, g, markers, ch, solid, avoid, min_open=6):
         cands.append((dmin, -y, -x, x, y))
     cands.sort(reverse=True)
     for _, _, _, x, y in cands:
+        extra = _extra_cells(markers, ch, x, y)
+        if any(not (0 <= i < len(g[0]) and 0 <= j < len(g)) or g[j][i] not in FLOOR or (i, j) not in base
+               or any(abs(i - sx) + abs(j - sy) <= 1 for sx, sy in starts) for i, j in extra):
+            continue
         old = g[y][x]
         g[y][x] = ch
+        _EXTRA.update(extra)
         if solid:
             after = _reach(g, markers, _starts(g, markers))
-            # todo lo que antes era alcanzable (menos la casilla ocupada) debe seguir siéndolo
-            if len(after) < len(base) - 1:
+            # todo lo que antes era alcanzable (menos las casillas ocupadas) debe seguir siéndolo
+            if len(after) < len(base) - 1 - len(extra):
                 g[y][x] = old
+                _EXTRA.difference_update(extra)
                 continue
         return (x, y)
     raise RuntimeError(f"{mid}: no hay sitio para '{ch}'")
@@ -192,6 +237,8 @@ def apply():
         meta = m["meta"]
         markers = meta.setdefault("markers", {})
         g = _grid(mid)
+        _EXTRA.clear()
+        _EXTRA.update(_all_extra(g, markers))
         placed = []
         # bitácora
         ch = _free_letter(markers, g)
@@ -239,4 +286,3 @@ def apply():
         REPORT.append(f"{mid}: bitácora {placed[0]}, cámara {kind} en {cx},{cy}")
 
 
-apply()

@@ -38,13 +38,13 @@
   },
   {
    "name": "Cápsula de descanso",
-   "x": 28,
+   "x": 27,
    "y": 28
   },
   {
    "name": "Cámara oculta",
-   "x": 20,
-   "y": 24
+   "x": 36,
+   "y": 21
   },
   {
    "name": "Baliza de supervisión",
@@ -283,20 +283,20 @@
  },
  "gates": {
   "cuevas": [
-   20,
-   27
+   39,
+   21
   ]
  },
  "secrets": [
   {
    "kind": "stones",
    "entrance": [
-    20,
-    27
+    39,
+    21
    ],
    "room": [
-    20,
-    24
+    36,
+    21
    ],
    "chest": "cuevas_camara"
   }

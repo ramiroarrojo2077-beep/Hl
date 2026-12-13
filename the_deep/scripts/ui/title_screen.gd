@@ -47,7 +47,7 @@ func build() -> void:
 	press = UIKit.label("Pulsa A para comenzar", Vector2(0, 112), false)
 	press.position.x = (240 - UIKit.text_width(press.text)) / 2.0
 	body.add_child(press)
-	var ver := UIKit.label("v1.0", Vector2(4, 148), false)
+	var ver := UIKit.label("v1.1", Vector2(4, 148), false)
 	ver.modulate.a = 0.5
 	body.add_child(ver)
 	menu_box = UIKit.frame("menu", Rect2(70, 74, 100, 62))

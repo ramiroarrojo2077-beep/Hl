@@ -69,6 +69,7 @@ las 5 misiones secundarias y el submarino.
 | B9 | Guardado: borra el archivo viejo antes de renombrar el `.tmp` | `save_system.gd` | Si el juego muere entre ambos pasos, se pierde la partida |
 | B10 | Fichas de 5 especies con regiones que no coinciden con donde aparecen | `creatures.json` | La ABYSSDEX muestra un hábitat incorrecto |
 | B11 | Alias de expresiones globales: un alias puede apuntar a una fila que un personaje no tiene (ECO sólo tiene 4) → cae a la fila 0 sin aviso | `data.gd` | Riesgo de retrato equivocado al añadir texto |
+| B12 | **Regresión introducida en F5 y detectada en F9.** La cápsula de descanso de las cuevas mide 32 px y ocupa dos casillas; el generador sólo comprobaba una, y tapó el único pasillo a la zona sur | `explore.py`, `cuevas` | Concha cantora (misión «La concha que canta»), cámara secreta y respiradero sur inaccesibles. Corregido: el generador y el validador tienen en cuenta el ancho real de cada objeto |
 
 ## 4. Qué puede causar errores
 

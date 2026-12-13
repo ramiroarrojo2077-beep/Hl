@@ -963,15 +963,24 @@ func interact_marker(ch: String) -> void:
 	if t.x < 0:
 		note("marcador no encontrado " + ch)
 		return
-	if await approach(t):
+	for attempt in 3:
+		if not await approach(t):
+			break
 		var e = world.entity_at(t)
 		note("  frente=%s facing=%s ent=%s vis=%s" % [world.front_tile(), world.player.facing, e, e.visible if e else "-"])
+		var hp0 := float(Game.state["health"])
+		var did0: String = e.dialogue_id() if e is Prop else ""
 		await face_and_a(t)
-		if not world.input_blocked() and world.front_tile() == t:
-			# la pulsación cayó durante el giro: se reintenta como haría una persona
-			await _frames(10)
-			await face_and_a(t)
-		note("  tras A: facing=%s busy=%s inv=%s eq=%s" % [world.player.facing, world.director.busy, Game.state["inventory"], Game.state["equipment"]])
+		# respondió: hay escena, controles bloqueados (objeto recogido, animación) o la charla cambió
+		if world.director.busy or Controls.locked > 0 or (e is Prop and is_instance_valid(e) and e.dialogue_id() != did0):
+			break
+		var fe = world.entity_at(world.front_tile())
+		note("  sin respuesta (intento %d): tile=%s front=%s ent=%s did=%s moving=%s scan=%s locked=%d trans=%s menu=%s salud=%.0f->%.0f" % [attempt + 1, world.player.tile, world.front_tile(), fe, fe.dialogue_id() if fe is Prop else "-", world.player.moving, world.scanning, Controls.locked, world.transitioning, world.menu_open, hp0, float(Game.state["health"])])
+		# la pulsación se perdió (golpe de una criatura, giro, foto en curso…):
+		# se vuelve a acercar y a pulsar, como haría una persona
+		await settle()
+		await pump(5.0)
+	note("  tras A: facing=%s busy=%s inv=%s eq=%s" % [world.player.facing, world.director.busy, Game.state["inventory"], Game.state["equipment"]])
 
 
 func scan_any(tries: int) -> bool:

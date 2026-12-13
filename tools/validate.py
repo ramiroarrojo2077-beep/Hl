@@ -894,6 +894,30 @@ for mid in maps:
     if mid != start and mid in seen and not graph.get(mid):
         warn(f"Mapa {mid}: no tiene salidas (warps de vuelta)")
 
+# ------------------------------------------------------------------ objetos anchos que tapan pasos
+# Prop.footprint(): un objeto sólido de más de 16 px de ancho ocupa también las casillas de
+# su derecha. Si esas casillas eran el único paso, parte del mapa queda inaccesible.
+sys.path.insert(0, os.path.join(ROOT, "tools", "data"))
+try:
+    import explore as _ex
+except Exception as e:  # noqa: BLE001
+    _ex = None
+    warn(f"No se pudo cargar explore.py para comprobar pasos: {e}")
+if _ex is not None:
+    for mid, rows in map_rows.items():
+        g = [list(r) for r in rows]
+        mk = maps[mid].get("markers", {})
+        starts = _ex._starts(g, mk)
+        _ex._EXTRA.clear()
+        free = _ex._reach(g, mk, starts)
+        _ex._EXTRA.update(_ex._all_extra(g, mk))
+        blocked = _ex._reach(g, mk, starts)
+        lost = free - blocked - _ex._EXTRA
+        if lost:
+            ex = sorted(lost)[:3]
+            err(f"Mapa {mid}: un objeto ancho tapa el paso; quedan {len(lost)} casillas sin acceso (p. ej. {ex})")
+        _ex._EXTRA.clear()
+
 # matriz de expresiones canónicas por retrato (para detectar equivalencias pobres)
 CANON = ["normal", "feliz", "sorprendido", "preocupado", "enojado", "asustado", "triste", "serio",
          "pensativo", "bromeando", "neutro", "alerta", "interferencia", "calido"]
