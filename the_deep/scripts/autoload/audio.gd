@@ -14,6 +14,10 @@ var _cache: Dictionary = {}
 var _ducked := false
 var _paused_track := ""
 var _paused_pos := 0.0
+var _fades: Dictionary = {}   # reproductor -> Tween activo
+var _danger := 0
+var _lowpass: AudioEffectLowPassFilter
+const DUCK_DB := -6.0
 
 
 func _ready() -> void:
@@ -32,6 +36,11 @@ func _ready() -> void:
 	_blip = _make_player("Dialog")
 	apply_volumes()
 	Settings.changed.connect(apply_volumes)
+	# filtro de «túnel» sobre la música cuando falta aire o salud
+	_lowpass = AudioEffectLowPassFilter.new()
+	_lowpass.cutoff_hz = 20000.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), _lowpass)
+	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Music"), 0, false)
 
 
 func _make_player(bus: String) -> AudioStreamPlayer:
@@ -58,6 +67,21 @@ func _load(path: String) -> AudioStream:
 	return s
 
 
+func _fade(p: AudioStreamPlayer, to_db: float, dur: float, stop_after := false) -> void:
+	if _fades.has(p) and _fades[p].is_valid():
+		_fades[p].kill()
+	var t := create_tween()
+	t.tween_property(p, "volume_db", to_db, dur)
+	if stop_after:
+		t.tween_callback(p.stop)
+	_fades[p] = t
+
+
+## Volumen de la pista activa: baja un poco durante los diálogos para que se entiendan.
+func _target_db() -> float:
+	return DUCK_DB if _ducked else 0.0
+
+
 func play_music(name: String, fade: float = 0.8) -> void:
 	if name == _current or name == "":
 		return
@@ -72,20 +96,32 @@ func play_music(name: String, fade: float = 0.8) -> void:
 		nxt.stream = stream
 		nxt.volume_db = -40.0
 		nxt.play()
-		var t := create_tween()
-		t.tween_property(nxt, "volume_db", 0.0, fade)
-	if old.playing:
-		var t2 := create_tween()
-		t2.tween_property(old, "volume_db", -40.0, fade)
-		t2.tween_callback(old.stop)
+		_fade(nxt, _target_db(), fade)
+	if old.playing and old != nxt:
+		_fade(old, -40.0, fade, true)
 
 
 func stop_music(fade: float = 0.6) -> void:
 	_current = ""
-	var p := _active
-	var t := create_tween()
-	t.tween_property(p, "volume_db", -40.0, fade)
-	t.tween_callback(p.stop)
+	_fade(_active, -40.0, fade, true)
+
+
+func duck(on: bool) -> void:
+	if on == _ducked:
+		return
+	_ducked = on
+	if _active.playing and _current != "":
+		_fade(_active, _target_db(), 0.35)
+
+
+## Peligro (0 nada, 1 O₂ o salud bajos, 2 crítico): la música se oye ahogada.
+func set_danger(level: int) -> void:
+	if level == _danger:
+		return
+	_danger = level
+	var bus := AudioServer.get_bus_index("Music")
+	AudioServer.set_bus_effect_enabled(bus, 0, level > 0)
+	_lowpass.cutoff_hz = [20000.0, 1400.0, 700.0][clampi(level, 0, 2)]
 
 
 ## Corta la música por un momento (p. ej. cuando suenan los pulsos de la señal).
@@ -94,7 +130,7 @@ func hush(duration: float) -> void:
 	var t := create_tween()
 	t.tween_property(p, "volume_db", -36.0, 0.15)
 	t.tween_interval(duration)
-	t.tween_property(p, "volume_db", 0.0, 0.8)
+	t.tween_property(p, "volume_db", _target_db(), 0.8)
 
 
 ## Interrumpe la pista actual para una fanfarria y luego la retoma.
@@ -115,7 +151,7 @@ func jingle(name: String) -> void:
 	if p.stream == prev and _current != "":
 		p.play(pos)
 		p.volume_db = -30.0
-		create_tween().tween_property(p, "volume_db", 0.0, 0.6)
+		_fade(p, _target_db(), 0.6)
 
 
 func current_music() -> String:

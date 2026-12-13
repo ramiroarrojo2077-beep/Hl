@@ -41,6 +41,12 @@
    "name": "Cámara oculta",
    "x": 20,
    "y": 18
+  },
+  {
+   "name": "Baliza de supervisión",
+   "x": 21,
+   "y": 7,
+   "if": "ending:B"
   }
  ],
  "spawns": [
@@ -75,6 +81,18 @@
   {
    "s": "pepino",
    "n": 1
+  },
+  {
+   "s": "guardian",
+   "n": 1,
+   "if": "ending:A",
+   "visitor": true
+  },
+  {
+   "s": "medulina",
+   "n": 2,
+   "if": "ending:C",
+   "visitor": true
   }
  ],
  "markers": {
@@ -177,6 +195,19 @@
    "item": "perla",
    "n": 5,
    "id": "fosa_camara"
+  },
+  "e": {
+   "kind": "prop",
+   "sprite": "beacon_off",
+   "id": "baliza_sup_fosa",
+   "cond": "ending:B",
+   "sprite_if": [
+    {
+     "if": "flag:baliza_sup_fosa",
+     "sprite": "beacon"
+    }
+   ],
+   "d": "b_baliza_fosa"
   }
  },
  "secrets": [
@@ -200,6 +231,15 @@
     45,
     80
    ]
+  },
+  {
+   "type": "current_shift",
+   "every": [
+    50,
+    85
+   ],
+   "if": "ending:C",
+   "count": "fenomenos"
   }
  ]
 }

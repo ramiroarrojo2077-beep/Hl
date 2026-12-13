@@ -64,8 +64,8 @@ las 5 misiones secundarias y el submarino.
 | B4 | `doc_eco` (objeto + documento) no se obtiene en ningún lado | items/lore | Documento inaccesible |
 | B5 | `aletas_basicas` no se obtiene en ningún lado | items | Objeto muerto; la ranura de aletas no se usa |
 | B6 | Tres decisiones sin efecto: `c1_inicio` (2 preguntas), `c2_mara`, `c4_sena` | diálogos | Elegir no cambia nada |
-| B7 | `has_anchor_boots()` consulta una ranura "boots" que no existe | `game.gd` | Funciona sólo por el inventario |
-| B8 | `lamp_radius()` y `thermal_level()` miran el inventario, no el equipo | `game.gd` | Equipar no importa para luz y calor |
+| B7 | `has_anchor_boots()` consulta una ranura "boots" que no existe | `game.gd` | Código muerto. **Corrección posterior:** las botas son herramienta (categoría «herramienta»), no equipo; mirar el inventario es lo correcto. Se quitó la consulta a la ranura inexistente. |
+| B8 | `lamp_radius()` y `thermal_level()` miran el inventario, no el equipo | `game.gd` | **Corrección posterior: no era un error.** Lámpara y módulo térmico son herramientas que se llevan en la mochila, no piezas de equipo. Se añadió apagar/encender la lámpara desde la mochila. |
 | B9 | Guardado: borra el archivo viejo antes de renombrar el `.tmp` | `save_system.gd` | Si el juego muere entre ambos pasos, se pierde la partida |
 | B10 | Fichas de 5 especies con regiones que no coinciden con donde aparecen | `creatures.json` | La ABYSSDEX muestra un hábitat incorrecto |
 | B11 | Alias de expresiones globales: un alias puede apuntar a una fila que un personaje no tiene (ECO sólo tiene 4) → cae a la fila 0 sin aviso | `data.gd` | Riesgo de retrato equivocado al añadir texto |

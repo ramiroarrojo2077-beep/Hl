@@ -96,17 +96,51 @@
    "text": "...",
    "choices": [
     {
-     "text": "Sí, estoy investigando la señal."
+     "text": "Sí, estoy investigando la señal.",
+     "goto": "verdad"
     },
     {
-     "text": "Solo estoy explorando."
+     "text": "Solo estoy explorando.",
+     "goto": "reserva"
     }
+   ]
+  },
+  {
+   "label": "verdad"
+  },
+  {
+   "do": [
+    "flag:mara_verdad"
    ]
   },
   {
    "who": "mara",
    "expr": "seria",
    "text": "Entonces quizá deberías escuchar esto. Las luces del bosque se encienden cuando la corriente se queda quieta."
+  },
+  {
+   "goto": "sigue"
+  },
+  {
+   "label": "reserva"
+  },
+  {
+   "do": [
+    "flag:mara_reserva"
+   ]
+  },
+  {
+   "who": "mara",
+   "expr": "desconfiada",
+   "text": "Nadie baja hasta aquí «solo explorando». Pero bueno: escucha igual."
+  },
+  {
+   "who": "mara",
+   "expr": "seria",
+   "text": "Las luces del bosque se encienden cuando la corriente se queda quieta."
+  },
+  {
+   "label": "sigue"
   },
   {
    "who": "mara",

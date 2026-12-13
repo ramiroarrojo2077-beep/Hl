@@ -63,6 +63,22 @@
      "d": "orin_inicio"
     },
     {
+     "if": "flag:c1_completo & !flag:c4_completo & !flag:orin_t1",
+     "d": "orin_t1"
+    },
+    {
+     "if": "flag:eco_contacto & flag:sonar_res_dado & !flag:orin_t2",
+     "d": "orin_t2"
+    },
+    {
+     "if": "ending:A & flag:sonar_res_dado & !flag:orin_tf | ending:B & flag:sonar_res_dado & !flag:orin_tf | ending:C & flag:sonar_res_dado & !flag:orin_tf",
+     "d": "orin_tf"
+    },
+    {
+     "if": "quest:e_fenomenos:active & var:fenomenos>=4",
+     "d": "e_fenomenos_entrega"
+    },
+    {
      "if": "flag:sonar_res_dado | !flag:c4_completo",
      "d": "orin_senal"
     },
@@ -128,8 +144,24 @@
      "d": "nara_c1"
     },
     {
+     "if": "flag:c6_completo & !ending:A & !ending:B & !ending:C & !flag:nara_t3",
+     "d": "nara_t3"
+    },
+    {
+     "if": "ending:A & !flag:nara_tf | ending:B & !flag:nara_tf | ending:C & !flag:nara_tf",
+     "d": "nara_tf"
+    },
+    {
      "if": "ending:A | ending:B | ending:C",
      "d": "nara_final"
+    },
+    {
+     "if": "flag:c2_inicio & !flag:c3_llegada & !flag:nara_t1",
+     "d": "nara_t1"
+    },
+    {
+     "if": "flag:c4_completo & !flag:eco_contacto & !flag:nara_t2",
+     "d": "nara_t2"
     },
     {
      "if": "flag:eco_contacto",
@@ -159,6 +191,14 @@
      "d": "iris_reunion_espera"
     },
     {
+     "if": "ending:A & !flag:iris_tf | ending:B & !flag:iris_tf | ending:C & !flag:iris_tf",
+     "d": "iris_tf"
+    },
+    {
+     "if": "quest:e_visitantes:active & var:visitantes>=3",
+     "d": "e_visitantes_entrega"
+    },
+    {
      "if": "ending:A | ending:B | ending:C",
      "d": "iris_final"
     },
@@ -169,6 +209,18 @@
     {
      "if": "quest:s_foto:active",
      "d": "iris_foto_activa"
+    },
+    {
+     "if": "species>=5 & !flag:c3_llegada & !flag:iris_t1",
+     "d": "iris_t1"
+    },
+    {
+     "if": "species>=20 & !flag:iris_t2",
+     "d": "iris_t2"
+    },
+    {
+     "if": "visited:fosa & !known:dragon & !flag:iris_t3",
+     "d": "iris_t3"
     },
     {
      "if": "species>=10 & !flag:iris_diez",
@@ -194,6 +246,14 @@
      "d": "iris_reunion_espera"
     },
     {
+     "if": "ending:A & !flag:iris_tf | ending:B & !flag:iris_tf | ending:C & !flag:iris_tf",
+     "d": "iris_tf"
+    },
+    {
+     "if": "quest:e_visitantes:active & var:visitantes>=3",
+     "d": "e_visitantes_entrega"
+    },
+    {
      "if": "ending:A | ending:B | ending:C",
      "d": "iris_final"
     },
@@ -204,6 +264,18 @@
     {
      "if": "quest:s_foto:active",
      "d": "iris_foto_activa"
+    },
+    {
+     "if": "species>=5 & !flag:c3_llegada & !flag:iris_t1",
+     "d": "iris_t1"
+    },
+    {
+     "if": "species>=20 & !flag:iris_t2",
+     "d": "iris_t2"
+    },
+    {
+     "if": "visited:fosa & !known:dragon & !flag:iris_t3",
+     "d": "iris_t3"
     },
     {
      "if": "species>=10 & !flag:iris_diez",
@@ -238,8 +310,20 @@
      "d": "tomi_antes_salida"
     },
     {
+     "if": "ending:A & !flag:tomi_tf | ending:B & !flag:tomi_tf | ending:C & !flag:tomi_tf",
+     "d": "tomi_tf"
+    },
+    {
      "if": "ending:A | ending:B | ending:C",
      "d": "tomi_final"
+    },
+    {
+     "if": "quest:c2_bosque:done & !flag:c4_completo & !quest:c3_estacion:active & !flag:tomi_t1",
+     "d": "tomi_t1"
+    },
+    {
+     "if": "item:botas_anclaje & !flag:c6_completo & !quest:c5_borde:active & !flag:tomi_t2",
+     "d": "tomi_t2"
     },
     {
      "if": "quest:c1_balizas:active",
@@ -289,6 +373,18 @@
      "d": "s_caja_ofrece"
     },
     {
+     "if": "flag:c3_registro & !flag:c6_completo & !flag:elias_t1",
+     "d": "elias_t1"
+    },
+    {
+     "if": "flag:bitacoras_entregadas & !flag:elias_t2",
+     "d": "elias_t2"
+    },
+    {
+     "if": "ending:A & !flag:elias_tf | ending:B & !flag:elias_tf | ending:C & !flag:elias_tf",
+     "d": "elias_tf"
+    },
+    {
      "if": "flag:c3_llegada",
      "d": "elias_despues"
     },
@@ -316,8 +412,20 @@
      "d": "tomi_antes_salida"
     },
     {
+     "if": "ending:A & !flag:tomi_tf | ending:B & !flag:tomi_tf | ending:C & !flag:tomi_tf",
+     "d": "tomi_tf"
+    },
+    {
      "if": "ending:A | ending:B | ending:C",
      "d": "tomi_final"
+    },
+    {
+     "if": "quest:c2_bosque:done & !flag:c4_completo & !quest:c3_estacion:active & !flag:tomi_t1",
+     "d": "tomi_t1"
+    },
+    {
+     "if": "item:botas_anclaje & !flag:c6_completo & !quest:c5_borde:active & !flag:tomi_t2",
+     "d": "tomi_t2"
     },
     {
      "if": "quest:c1_balizas:active",
@@ -378,8 +486,20 @@
      "d": "tomi_antes_salida"
     },
     {
+     "if": "ending:A & !flag:tomi_tf | ending:B & !flag:tomi_tf | ending:C & !flag:tomi_tf",
+     "d": "tomi_tf"
+    },
+    {
      "if": "ending:A | ending:B | ending:C",
      "d": "tomi_final"
+    },
+    {
+     "if": "quest:c2_bosque:done & !flag:c4_completo & !quest:c3_estacion:active & !flag:tomi_t1",
+     "d": "tomi_t1"
+    },
+    {
+     "if": "item:botas_anclaje & !flag:c6_completo & !quest:c5_borde:active & !flag:tomi_t2",
+     "d": "tomi_t2"
     },
     {
      "if": "quest:c1_balizas:active",
@@ -427,6 +547,18 @@
     {
      "if": "flag:c3_registro & quest:s_caja:none",
      "d": "s_caja_ofrece"
+    },
+    {
+     "if": "flag:c3_registro & !flag:c6_completo & !flag:elias_t1",
+     "d": "elias_t1"
+    },
+    {
+     "if": "flag:bitacoras_entregadas & !flag:elias_t2",
+     "d": "elias_t2"
+    },
+    {
+     "if": "ending:A & !flag:elias_tf | ending:B & !flag:elias_tf | ending:C & !flag:elias_tf",
+     "d": "elias_tf"
     },
     {
      "if": "flag:c3_llegada",

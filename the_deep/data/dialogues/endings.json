@@ -1,0 +1,303 @@
+{
+ "b_baliza_cuevas": [
+  {
+   "if": "flag:baliza_sup_cuevas",
+   "goto": "hecha"
+  },
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Baliza de supervisión — Cuevas de cristal. Los sensores esperan una revisión manual."
+  },
+  {
+   "do": [
+    "flag:baliza_sup_cuevas",
+    "addvar:balizas_sup",
+    "sfx:node",
+    "flash"
+   ]
+  },
+  {
+   "if": "quest:e_balizas:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:e_balizas"
+   ]
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "La luz pasa a verde. Balizas revisadas: {balizas_sup}/4."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "hecha"
+  },
+  {
+   "text": "La baliza transmite en verde. Todo en orden."
+  }
+ ],
+ "b_baliza_borde": [
+  {
+   "if": "flag:baliza_sup_borde",
+   "goto": "hecha"
+  },
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Baliza de supervisión — Borde azul. Los sensores esperan una revisión manual."
+  },
+  {
+   "do": [
+    "flag:baliza_sup_borde",
+    "addvar:balizas_sup",
+    "sfx:node",
+    "flash"
+   ]
+  },
+  {
+   "if": "quest:e_balizas:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:e_balizas"
+   ]
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "La luz pasa a verde. Balizas revisadas: {balizas_sup}/4."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "hecha"
+  },
+  {
+   "text": "La baliza transmite en verde. Todo en orden."
+  }
+ ],
+ "b_baliza_volcan": [
+  {
+   "if": "flag:baliza_sup_volcan",
+   "goto": "hecha"
+  },
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Baliza de supervisión — Chimeneas volcánicas. Los sensores esperan una revisión manual."
+  },
+  {
+   "do": [
+    "flag:baliza_sup_volcan",
+    "addvar:balizas_sup",
+    "sfx:node",
+    "flash"
+   ]
+  },
+  {
+   "if": "quest:e_balizas:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:e_balizas"
+   ]
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "La luz pasa a verde. Balizas revisadas: {balizas_sup}/4."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "hecha"
+  },
+  {
+   "text": "La baliza transmite en verde. Todo en orden."
+  }
+ ],
+ "b_baliza_fosa": [
+  {
+   "if": "flag:baliza_sup_fosa",
+   "goto": "hecha"
+  },
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Baliza de supervisión — Fosa abisal. Los sensores esperan una revisión manual."
+  },
+  {
+   "do": [
+    "flag:baliza_sup_fosa",
+    "addvar:balizas_sup",
+    "sfx:node",
+    "flash"
+   ]
+  },
+  {
+   "if": "quest:e_balizas:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:e_balizas"
+   ]
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "La luz pasa a verde. Balizas revisadas: {balizas_sup}/4."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "hecha"
+  },
+  {
+   "text": "La baliza transmite en verde. Todo en orden."
+  }
+ ],
+ "ruy_borde": [
+  {
+   "if": "quest:e_balizas:done",
+   "goto": "despues"
+  },
+  {
+   "if": "quest:e_balizas:active & var:balizas_sup>=4",
+   "goto": "entrega"
+  },
+  {
+   "if": "quest:e_balizas:active",
+   "goto": "activa"
+  },
+  {
+   "who": "tecnico",
+   "expr": "normal",
+   "text": "Me mudé aquí para coordinar la supervisión. Cuatro balizas: cuevas, borde, chimeneas y fosa."
+  },
+  {
+   "who": "tecnico",
+   "expr": "pensativo",
+   "text": "Una red pequeña sólo es segura si alguien la mira. ¿Me das una mano?"
+  },
+  {
+   "do": [
+    "quest:start:e_balizas"
+   ]
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "activa"
+  },
+  {
+   "who": "tecnico",
+   "expr": "normal",
+   "text": "Revisadas: {balizas_sup} de 4. Tócalas y espera la luz verde."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "entrega"
+  },
+  {
+   "who": "tecnico",
+   "expr": "feliz",
+   "text": "¡Las cuatro en verde! Por primera vez la red avisa antes de que algo se rompa."
+  },
+  {
+   "do": [
+    "quest:done:e_balizas"
+   ]
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "despues"
+  },
+  {
+   "who": "tecnico",
+   "expr": "feliz",
+   "text": "Las balizas informan cada ciclo. Si alguna se apaga, ya sabes a quién llamar."
+  }
+ ],
+ "e_visitantes_entrega": [
+  {
+   "who": "iris",
+   "expr": "feliz",
+   "text": "¡Tres especies viajeras! Y cada una apareció justo donde una ruta restaurada toca su región."
+  },
+  {
+   "who": "iris",
+   "expr": "pensativo",
+   "text": "La red no sólo mueve agua. Mueve vida. Habrá que vigilarla con cuidado."
+  },
+  {
+   "do": [
+    "quest:done:e_visitantes"
+   ]
+  }
+ ],
+ "e_fenomenos_entrega": [
+  {
+   "who": "orin",
+   "expr": "pensativo",
+   "text": "Cuatro fenómenos. Ninguno se repite igual. Eso es lo que hace el agua cuando nadie la ordena."
+  },
+  {
+   "who": "orin",
+   "expr": "feliz",
+   "text": "Lo voy a escuchar durante meses. Gracias."
+  },
+  {
+   "do": [
+    "quest:done:e_fenomenos"
+   ]
+  }
+ ]
+}

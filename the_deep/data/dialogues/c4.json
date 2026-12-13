@@ -58,17 +58,46 @@
    "text": "...",
    "choices": [
     {
-     "text": "Quiero ayudar."
+     "text": "Quiero ayudar.",
+     "goto": "ayudar"
     },
     {
-     "text": "Necesito llegar a la estación antigua."
+     "text": "Necesito llegar a la estación antigua.",
+     "goto": "directo"
     }
+   ]
+  },
+  {
+   "label": "ayudar"
+  },
+  {
+   "do": [
+    "flag:sena_ayudar"
    ]
   },
   {
    "who": "sena",
    "expr": "seria",
-   "text": "Las dos cosas pueden ser ciertas. Repara el conducto y hablaremos."
+   "text": "Todos dicen eso. Repara el conducto y veremos si es cierto."
+  },
+  {
+   "goto": "sigue"
+  },
+  {
+   "label": "directo"
+  },
+  {
+   "do": [
+    "flag:sena_directo"
+   ]
+  },
+  {
+   "who": "sena",
+   "expr": "seria",
+   "text": "Al menos eres honesto. Las dos cosas pueden ser ciertas: repara el conducto y hablaremos."
+  },
+  {
+   "label": "sigue"
   },
   {
    "who": "sena",

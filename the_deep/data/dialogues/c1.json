@@ -39,17 +39,61 @@
    "text": "...",
    "choices": [
     {
-     "text": "¿Es peligroso?"
+     "text": "¿Es peligroso?",
+     "goto": "peligro"
     },
     {
-     "text": "¿Qué lo está causando?"
+     "text": "¿Qué lo está causando?",
+     "goto": "causa"
     }
+   ]
+  },
+  {
+   "label": "peligro"
+  },
+  {
+   "do": [
+    "flag:c1_pregunta_peligro"
    ]
   },
   {
    "who": "nara",
    "expr": "tranquila",
    "text": "Todavía no lo sabemos. Por eso vamos paso a paso."
+  },
+  {
+   "who": "tomi",
+   "expr": "serio",
+   "text": "Por si acaso, lleva esto. Dos cápsulas de oxígeno de reserva: las mías, no se lo digas a nadie."
+  },
+  {
+   "do": [
+    "give:capsula_o2:2"
+   ]
+  },
+  {
+   "goto": "sigue"
+  },
+  {
+   "label": "causa"
+  },
+  {
+   "do": [
+    "flag:c1_pregunta_causa"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "tranquila",
+   "text": "Todavía no lo sabemos. Por eso vamos paso a paso."
+  },
+  {
+   "who": "iris",
+   "expr": "pensativo",
+   "text": "Una pista: las criaturas se juntan alrededor de las balizas viejas. Como si esperaran algo de ellas."
+  },
+  {
+   "label": "sigue"
   },
   {
    "who": "tomi",

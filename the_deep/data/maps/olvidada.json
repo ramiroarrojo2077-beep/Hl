@@ -73,6 +73,18 @@
   {
    "s": "medulina",
    "n": 2
+  },
+  {
+   "s": "pulpin",
+   "n": 1,
+   "if": "ending:A",
+   "visitor": true
+  },
+  {
+   "s": "ciegolum",
+   "n": 1,
+   "if": "ending:C",
+   "visitor": true
   }
  ],
  "on_enter": [
@@ -291,6 +303,89 @@
     40,
     80
    ]
+  },
+  {
+   "type": "tremor",
+   "every": [
+    60,
+    100
+   ],
+   "text": "Un crujido recorre la estación: el agua natural empuja las paredes.",
+   "if": "ending:C",
+   "count": "fenomenos"
   }
- ]
+ ],
+ "ending_rows": {
+  "A": [
+   [
+    17,
+    8,
+    "<"
+   ],
+   [
+    18,
+    8,
+    "<"
+   ],
+   [
+    19,
+    8,
+    "<"
+   ],
+   [
+    20,
+    8,
+    "<"
+   ],
+   [
+    21,
+    8,
+    "<"
+   ],
+   [
+    22,
+    8,
+    "<"
+   ]
+  ],
+  "C": [
+   [
+    17,
+    8,
+    ">"
+   ],
+   [
+    18,
+    8,
+    ">"
+   ],
+   [
+    19,
+    8,
+    ">"
+   ],
+   [
+    20,
+    8,
+    ">"
+   ],
+   [
+    21,
+    8,
+    ">"
+   ],
+   [
+    22,
+    8,
+    ">"
+   ]
+  ]
+ },
+ "ending_tint": {
+  "C": [
+   0.8,
+   0.88,
+   0.95
+  ]
+ }
 }

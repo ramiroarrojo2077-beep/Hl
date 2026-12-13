@@ -1,6 +1,8 @@
 extends CanvasLayer
-## Controles táctiles: cruceta, A, B, MENÚ y SONAR. Multitáctil; pulsan acciones del InputMap.
+## Controles táctiles: cruceta, A, B, MENÚ, SONAR y MOCHILA. Multitáctil; pulsan acciones del InputMap.
 ## Durante un diálogo, tocar fuera de los botones avanza el texto (como A).
+## Tamaño, opacidad, lado de la cruceta y altura se ajustan en Opciones. En los menús quedan
+## más tenues y sin SONAR/MOCHILA, para no tapar el contenido (siguen sirviendo para navegar).
 
 var root: Control
 var dpad: TextureRect
@@ -9,6 +11,7 @@ var btn_b: TextureRect
 var btn_menu: TextureRect
 var btn_sonar: NinePatchRect
 var sonar_label: Label
+var btn_bag: NinePatchRect
 var _fingers := {}   # índice -> acción(es)
 var _dpad_finger := -1
 var _dpad_dir := ""
@@ -26,12 +29,13 @@ func _ready() -> void:
 	btn_a = _tex("res://assets/ui/touch_a.png")
 	btn_b = _tex("res://assets/ui/touch_b.png")
 	btn_menu = _tex("res://assets/ui/touch_menu.png")
-	btn_sonar = UIKit.frame("dark", Rect2(0, 0, 34, 14))
+	btn_sonar = UIKit.frame("dark", Rect2(0, 0, 38, 14))
 	root.add_child(btn_sonar)
-	sonar_label = UIKit.label("SONAR", Vector2(5, 1), false)
+	sonar_label = UIKit.label("SONAR", Vector2(6, 1), false)
 	btn_sonar.add_child(sonar_label)
-	for c in [dpad, btn_a, btn_b, btn_menu, btn_sonar]:
-		c.modulate.a = 0.72
+	btn_bag = UIKit.frame("dark", Rect2(0, 0, 38, 14))
+	root.add_child(btn_bag)
+	btn_bag.add_child(UIKit.label("BOLSA", Vector2(7, 1), false))
 	refresh()
 
 
@@ -54,15 +58,39 @@ func enabled() -> bool:
 
 func refresh() -> void:
 	var s := UIKit.screen()
-	dpad.position = Vector2(5, s.y - 57)
-	btn_a.position = Vector2(s.x - 30, s.y - 46)
-	btn_b.position = Vector2(s.x - 56, s.y - 30)
-	btn_menu.position = Vector2(s.x - 33, 3)
-	btn_sonar.position = Vector2(s.x - 37, s.y - 64)
+	var k: float = Settings.TOUCH_SCALE[clampi(Settings.touch_size, 0, 2)]
+	var lift: float = [0.0, 18.0, 36.0][clampi(Settings.touch_height, 0, 2)]
+	var left := Settings.touch_hand == 0
+	for c in [dpad, btn_a, btn_b, btn_menu, btn_sonar, btn_bag]:
+		c.scale = Vector2(k, k)
+	var dw := dpad.size.x * k
+	var dh := dpad.size.y * k
+	var dx := 5.0 if left else s.x - 5.0 - dw
+	dpad.position = Vector2(dx, s.y - 5.0 - dh - lift)
+	# A y B en el lado contrario, en diagonal como en una consola (espejados si la cruceta va a la derecha)
+	var ax := s.x - 30.0 * k
+	var bx := s.x - 56.0 * k
+	if not left:
+		ax = s.x - ax - btn_a.size.x * k
+		bx = s.x - bx - btn_b.size.x * k
+	btn_a.position = Vector2(ax, s.y - 46.0 * k - lift)
+	btn_b.position = Vector2(bx, s.y - 30.0 * k - lift)
+	btn_menu.position = Vector2(s.x - 3.0 - btn_menu.size.x * k, 3)
+	var side_x := s.x - 3.0 - 38.0 * k if left else 3.0
+	btn_sonar.position = Vector2(side_x, minf(btn_a.position.y, btn_b.position.y) - 18.0 * k)
+	btn_sonar.position.y = maxf(btn_sonar.position.y, 30.0)
+	# BOLSA al lado de SONAR (hacia el centro) para no subir hasta las barras del HUD
+	btn_bag.position = Vector2(side_x - 41.0 * k if left else side_x + 41.0 * k, btn_sonar.position.y)
+	var in_menu: bool = world != null and "menu_open" in world and world.menu_open
+	var alpha: float = Settings.TOUCH_ALPHA[clampi(Settings.touch_opacity, 0, 2)]
+	for c in [dpad, btn_a, btn_b, btn_menu, btn_sonar, btn_bag]:
+		c.modulate.a = alpha * (0.55 if in_menu else 1.0)
 	if world and "map" in world and not world.map.is_empty():
-		btn_sonar.visible = Game.has_item("sonar") and world.meta.get("underwater", false)
+		btn_sonar.visible = not in_menu and Game.has_item("sonar") and world.meta.get("underwater", false)
 	else:
 		btn_sonar.visible = false
+	btn_bag.visible = not in_menu and world != null and "map" in world and not world.map.is_empty()
+	btn_menu.visible = not in_menu
 
 
 func _process(_d: float) -> void:
@@ -72,7 +100,7 @@ func _process(_d: float) -> void:
 
 
 func _hit(c: Control, p: Vector2, pad := 4.0) -> bool:
-	return c.visible and Rect2(c.position - Vector2(pad, pad), c.size + Vector2(pad * 2, pad * 2)).has_point(p)
+	return c.visible and Rect2(c.position - Vector2(pad, pad), c.size * c.scale + Vector2(pad * 2, pad * 2)).has_point(p)
 
 
 func _input(event: InputEvent) -> void:
@@ -109,6 +137,8 @@ func _press(idx: int, p: Vector2) -> void:
 		action = "start"
 	elif _hit(btn_sonar, p, 3.0):
 		action = "sonar"
+	elif _hit(btn_bag, p, 3.0):
+		action = "bag"
 	elif dlg and dlg.is_open():
 		action = "a"
 	if action != "":
@@ -127,7 +157,7 @@ func _release(idx: int) -> void:
 
 
 func _set_dpad(p: Vector2) -> void:
-	var c := dpad.position + dpad.size / 2.0
+	var c := dpad.position + dpad.size * dpad.scale / 2.0
 	var d := p - c
 	if d.length() < 5.0:
 		_set_dir("")

@@ -50,6 +50,12 @@
    "name": "Cámara oculta",
    "x": 15,
    "y": 29
+  },
+  {
+   "name": "Baliza de supervisión",
+   "x": 15,
+   "y": 14,
+   "if": "ending:B"
   }
  ],
  "spawns": [
@@ -86,6 +92,18 @@
    "s": "marelux",
    "n": 1,
    "if": "ending:A | ending:B"
+  },
+  {
+   "s": "rayaeco",
+   "n": 1,
+   "if": "ending:A",
+   "visitor": true
+  },
+  {
+   "s": "medulina",
+   "n": 2,
+   "if": "ending:C",
+   "visitor": true
   }
  ],
  "on_enter": [
@@ -117,6 +135,10 @@
     {
      "if": "quest:c6_memoria:active",
      "d": "eco_memoria"
+    },
+    {
+     "if": "flag:eco_contacto & !quest:c6_memoria:active & !ending:A & !ending:B & !ending:C & !flag:eco_t1",
+     "d": "eco_t1"
     },
     {
      "if": "ending:A | ending:B | ending:C",
@@ -242,6 +264,30 @@
    "item": "perla",
    "n": 4,
    "id": "borde_camara"
+  },
+  "e": {
+   "kind": "prop",
+   "sprite": "beacon_off",
+   "id": "baliza_sup_borde",
+   "cond": "ending:B",
+   "sprite_if": [
+    {
+     "if": "flag:baliza_sup_borde",
+     "sprite": "beacon"
+    }
+   ],
+   "d": "b_baliza_borde"
+  },
+  "f": {
+   "kind": "npc",
+   "char": "tecnico",
+   "face": "down",
+   "cond": "ending:B",
+   "talk": [
+    {
+     "d": "ruy_borde"
+    }
+   ]
   }
  },
  "secrets": [
@@ -275,6 +321,88 @@
     60,
     100
    ]
+  },
+  {
+   "type": "current_shift",
+   "every": [
+    45,
+    80
+   ],
+   "if": "ending:C",
+   "count": "fenomenos"
   }
- ]
+ ],
+ "ending_rows": {
+  "A": [
+   [
+    29,
+    21,
+    ">"
+   ],
+   [
+    30,
+    21,
+    ">"
+   ],
+   [
+    31,
+    21,
+    ">"
+   ],
+   [
+    32,
+    21,
+    ">"
+   ],
+   [
+    33,
+    21,
+    ">"
+   ],
+   [
+    34,
+    21,
+    ">"
+   ]
+  ],
+  "C": [
+   [
+    29,
+    21,
+    "<"
+   ],
+   [
+    30,
+    21,
+    "<"
+   ],
+   [
+    31,
+    21,
+    "<"
+   ],
+   [
+    32,
+    21,
+    "<"
+   ],
+   [
+    33,
+    21,
+    "<"
+   ],
+   [
+    34,
+    21,
+    "<"
+   ]
+  ]
+ },
+ "ending_tint": {
+  "C": [
+   0.75,
+   0.85,
+   1.1
+  ]
+ }
 }

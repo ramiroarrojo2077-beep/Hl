@@ -348,5 +348,65 @@
    "give:perla:4",
    "flag:bitacoras_entregadas"
   ]
+ },
+ "e_visitantes": {
+  "title": "Especies viajeras",
+  "type": "side",
+  "desc": "Las rutas restauradas llevan criaturas a regiones donde no vivían. Iris quiere saber cuáles.",
+  "steps": [
+   {
+    "text": "Fotografiar 3 especies viajeras fuera de su región ({visitantes}/3).",
+    "auto": "var:visitantes>=3"
+   },
+   {
+    "text": "Contarle a Iris dónde las encontraste."
+   }
+  ],
+  "rewards": [
+   "give:perla:3",
+   "give:botiquin:2",
+   "flag:viajeras_informadas"
+  ],
+  "chapter": "Epílogo"
+ },
+ "e_balizas": {
+  "title": "Balizas de supervisión",
+  "type": "side",
+  "desc": "La red pequeña depende de cuatro balizas de supervisión. Ruy necesita que alguien las revise.",
+  "steps": [
+   {
+    "text": "Revisar las 4 balizas de supervisión ({balizas_sup}/4).",
+    "auto": "var:balizas_sup>=4"
+   },
+   {
+    "text": "Informar a Ruy en el Borde azul."
+   }
+  ],
+  "rewards": [
+   "give:perla:3",
+   "give:circuito:2",
+   "flag:red_supervisada"
+  ],
+  "chapter": "Epílogo"
+ },
+ "e_fenomenos": {
+  "title": "Corrientes naturales",
+  "type": "side",
+  "desc": "Sin la red, las corrientes cambian solas. Orin quiere un registro de lo que pasa ahí abajo.",
+  "steps": [
+   {
+    "text": "Presenciar 4 fenómenos de las corrientes naturales ({fenomenos}/4).",
+    "auto": "var:fenomenos>=4"
+   },
+   {
+    "text": "Llevarle el registro a Orin en Pelagia."
+   }
+  ],
+  "rewards": [
+   "give:perla:3",
+   "give:capsula_o2:3",
+   "flag:fenomenos_registrados"
+  ],
+  "chapter": "Epílogo"
  }
 }

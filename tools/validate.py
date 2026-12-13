@@ -544,7 +544,9 @@ for mid, m in maps.items():
             err(f"{w}: probabilidad inválida {ch}")
     for i, ev in enumerate(m.get("events", [])):
         w = f"Mapa {mid} evento {i + 1}"
-        if ev.get("type") not in ("school_pass", "bubbles", "glow", "flicker", "tremor", "song"):
+        if ev.get("count"):
+            vars_set.add(ev["count"])
+        if ev.get("type") not in ("school_pass", "recovery", "current_shift", "bubbles", "glow", "flicker", "tremor", "song"):
             err(f"{w}: tipo desconocido '{ev.get('type')}'")
         if ev.get("s") and ev["s"] not in creatures:
             err(f"{w}: especie inexistente '{ev['s']}'")
@@ -810,6 +812,8 @@ for sid, c in creatures.items():
     else:
         for mid, sp in spawn_maps[sid]:
             reg = maps[mid].get("region")
+            if isinstance(sp, dict) and sp.get("visitor"):
+                continue  # especie viajera de un final: aparece fuera de su región a propósito
             if c.get("regions") and reg not in c["regions"] and mid not in c["regions"]:
                 warn(f"{w}: aparece en {mid} (región {reg}) pero su ficha dice {c['regions']}")
 if sorted(n for n in nums if isinstance(n, int)) != list(range(1, len(creatures) + 1)):
@@ -865,7 +869,7 @@ for f, w in sorted(flags_read.items()):
         continue
     err(f"Bandera '{f}' se consulta ({w}) pero nada la activa")
 for v in sorted(vars_read - vars_set):
-    if v in ("algas_cortadas", "materiales_perdidos"):  # las escribe world.gd
+    if v in ("algas_cortadas", "materiales_perdidos", "visitantes"):  # las escribe world.gd
         continue
     warn(f"Variable '{v}' se consulta pero ningún evento la escribe")
 

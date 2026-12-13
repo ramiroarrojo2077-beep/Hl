@@ -10,11 +10,12 @@ const ACTIONS := {
 	"b": [KEY_X, KEY_SHIFT, KEY_BACKSPACE, KEY_Q],
 	"start": [KEY_ESCAPE, KEY_M, KEY_TAB],
 	"sonar": [KEY_C, KEY_F],
+	"bag": [KEY_I],
 }
 const PAD := {
 	"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN],
 	"left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT],
-	"a": [JOY_BUTTON_A], "b": [JOY_BUTTON_B], "start": [JOY_BUTTON_START], "sonar": [JOY_BUTTON_Y, JOY_BUTTON_X],
+	"a": [JOY_BUTTON_A], "b": [JOY_BUTTON_B], "start": [JOY_BUTTON_START], "sonar": [JOY_BUTTON_Y, JOY_BUTTON_X], "bag": [JOY_BUTTON_BACK],
 }
 
 var _dir_stack: Array[String] = []

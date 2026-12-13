@@ -18,6 +18,7 @@ var side := false
 var radio := false
 var creatures_mode := false
 var explore_mode := false
+var endings_mode := false
 const CKPT := "user://bot_checkpoint_c6.json"
 
 
@@ -39,6 +40,8 @@ func _ready() -> void:
 			creatures_mode = true
 		if a == "--explore":
 			explore_mode = true
+		if a == "--endings":
+			endings_mode = true
 	Settings.text_speed = 3
 	Engine.max_fps = 60
 	main = load("res://scenes/main.tscn").instantiate()
@@ -55,6 +58,10 @@ func _ready() -> void:
 		return
 	if explore_mode:
 		await run_explore()
+		_finish()
+		return
+	if endings_mode:
+		await run_endings()
 		_finish()
 		return
 	if from_c6:
@@ -460,6 +467,155 @@ func test_survival_craft() -> void:
 	await _frames(3)
 
 
+# ------------------------------------------------------------------ finales (F7)
+const STORY_DONE := ["pro_llegada", "pro_reunion", "pro_salida", "pro_tutorial_luma", "pro_senal", "pro_regreso",
+	"equipo_listo", "c1_inicio", "c1_completo", "c2_inicio", "c3_llegada", "c3_registro", "c4_sena", "c4_completo",
+	"conducto_reparado", "eco_contacto", "c6_completo", "final_hecho", "sonar_res_dado"]
+
+
+func _start_ending(e: String, map_id: String) -> void:
+	await _start_at(map_id, STORY_DONE)
+	Game.state["ending"] = e
+	Game.give("botas_anclaje", 1, true)
+	world.load_map(map_id, world.player.tile, "down")
+	await _frames(10)
+
+
+func _talk_first(ch: String) -> String:
+	for n in world.npcs.values():
+		if n.char_id == ch:
+			return n.dialogue_id()
+	return ""
+
+
+func _talk_prop(d_anchor: String) -> String:
+	for p in world.props:
+		for opt in p.def.get("talk", []):
+			if str(opt.get("d", "")) == d_anchor:
+				for o in p.def["talk"]:
+					if Game.eval_cond(str(o.get("if", ""))):
+						return str(o.get("d", ""))
+	return ""
+
+
+func _visitors_here() -> Array:
+	return world.creatures.filter(func(c): return is_instance_valid(c) and c.has_meta("visitor"))
+
+
+func run_endings() -> void:
+	cheat_air = true
+	# --- A: rutas restauradas, especies viajeras, charlas
+	await _start_ending("A", "luma")
+	var lane: Array = Data.get_map("luma")["meta"]["ending_rows"]["A"]
+	var p0: Array = lane[0]
+	check(world.rows[int(p0[1])][int(p0[0])] == str(p0[2]), "A: la ruta de la red aparece en Luma")
+	var tint: Array = Data.get_map("luma")["meta"]["ending_tint"]["A"]
+	check(world.canvas_mod.color.is_equal_approx(Color(tint[0], tint[1], tint[2])), "A: el agua cambia de tono")
+	var vis := _visitors_here()
+	check(vis.size() > 0, "A: hay especies viajeras en Luma (%d)" % vis.size())
+	if vis.size() > 0:
+		world._note_visitor(vis[0])
+		world._note_visitor(vis[0])
+		check(int(Game.get_var("visitantes", 0)) == 1, "A: una viajera cuenta una sola vez")
+	world.run_ambient_event({"type": "recovery", "s": "tortuluma", "n": 2, "visitor": true})
+	check(_visitors_here().size() > vis.size(), "A: llegan criaturas por la ruta restaurada")
+	Game.start_quest("e_visitantes")
+	Game.set_var("visitantes", 3)
+	Game.check_quests()
+	check(Game.quest_step("e_visitantes") == 1, "A: 3 viajeras completan el primer paso")
+	await _start_ending("A", "pelagia")
+	Game.start_quest("e_visitantes")
+	Game.set_var("visitantes", 3)
+	Game.check_quests()
+	check(_talk_first("nara") == "nara_tf", "A: Nara comenta el final")
+	world.director.play_dialogue("nara_tf")
+	await pump(15.0)
+	check(Game.flag("nara_tf") and _talk_first("nara") == "nara_final", "A: el tema se ve una vez y vuelve la charla final")
+	check(_talk_first("iris") == "iris_tf", "A: Iris tiene tema propio del final")
+	Game.state["flags"]["iris_tf"] = true
+	check(_talk_first("iris") == "e_visitantes_entrega", "A: Iris recibe el informe de viajeras")
+	world.director.play_dialogue("e_visitantes_entrega")
+	await pump(15.0)
+	check(Game.quest_state("e_visitantes") == "done", "A: misión de viajeras completa")
+	# --- B: balizas de supervisión y Ruy
+	await _start_ending("B", "cuevas")
+	var beacon = null
+	for p in world.props:
+		if str(p.def.get("d", "")) == "b_baliza_cuevas":
+			beacon = p
+	check(beacon != null, "B: baliza de supervisión en las cuevas")
+	world.director.play_dialogue("b_baliza_cuevas")
+	await pump(15.0)
+	check(int(Game.get_var("balizas_sup", 0)) == 1 and Game.quest_state("e_balizas") == "active", "B: revisar una baliza cuenta y abre la misión")
+	world.director.play_dialogue("b_baliza_cuevas")
+	await pump(15.0)
+	check(int(Game.get_var("balizas_sup", 0)) == 1, "B: revisar dos veces no cuenta doble")
+	await _start_ending("B", "borde")
+	check(world.npcs.has("tecnico"), "B: Ruy coordina desde el Borde azul")
+	await _start_ending("B", "refugio")
+	check(not world.npcs.has("tecnico"), "B: Ruy ya no está en el refugio")
+	await _start_ending("A", "cuevas")
+	var bc := 0
+	for p in world.props:
+		if str(p.def.get("d", "")).begins_with("b_baliza") and p.is_visible_now():
+			bc += 1
+	check(bc == 0, "A: sin balizas de supervisión (sólo existen en B)")
+	# --- C: corrientes naturales, fenómenos, ECO
+	await _start_ending("C", "ciudad")
+	var arrows := 0
+	for r in world.rows:
+		for c in ["^", "v", "<", ">"]:
+			arrows += r.count(c)
+	check(arrows <= 1, "C: se apagan las corrientes de la red en la ciudad (%d)" % arrows)
+	var before := int(Game.get_var("fenomenos", 0))
+	for i in world._event_t.size():
+		world._event_t[i] = 0.0
+	world._ambient_events(0.01)
+	await _frames(5)
+	check(int(Game.get_var("fenomenos", 0)) > before, "C: los fenómenos naturales se registran")
+	await _start_ending("C", "luma")
+	var lc: Array = Data.get_map("luma")["meta"]["ending_rows"]["C"]
+	var la: Array = Data.get_map("luma")["meta"]["ending_rows"]["A"]
+	check(str(lc[0][2]) != str(la[0][2]), "C: la ruta empuja al revés que en A")
+	check(_visitors_here().any(func(c): return c.species == "lumiluz"), "C: aparece una especie inesperada en Luma")
+	Game.give("botas_anclaje", 1, true)
+	world.run_ambient_event({"type": "current_shift"})
+	await _frames(20)
+	check(world.player.tile.x >= 0, "C: el cambio de corriente no rompe el control")
+	await _start_ending("C", "borde")
+	check(_talk_prop("eco_final") == "eco_final", "C: el terminal de ECO responde al final")
+	await _start_ending("C", "pelagia")
+	Game.start_quest("e_fenomenos")
+	Game.set_var("fenomenos", 4)
+	Game.check_quests()
+	Game.state["flags"]["orin_t2"] = true
+	check(_talk_first("orin") == "orin_tf", "C: Orin tiene tema propio")
+	Game.state["flags"]["orin_tf"] = true
+	check(_talk_first("orin") == "e_fenomenos_entrega", "C: Orin recibe el registro")
+	world.director.play_dialogue("e_fenomenos_entrega")
+	await pump(15.0)
+	check(Game.quest_state("e_fenomenos") == "done", "C: misión de fenómenos completa")
+	# --- elecciones y charlas a mitad de historia
+	await _start_at("pelagia", ["pro_llegada", "pro_reunion", "pro_salida", "pro_regreso", "equipo_listo", "c1_inicio", "c1_completo", "c2_inicio", "c1_pregunta_peligro"])
+	Game.state["quests"]["c2_bosque"] = {"state": "done", "step": 9}
+	check(_talk_first("nara") == "nara_t1", "charla de Nara recuerda tu pregunta")
+	var steps: Array = Data.dialogues["nara_t1"]
+	check(JSON.stringify(steps).find("peligroso") >= 0, "la charla reacciona a la elección de c1")
+	Game.state["flags"]["c4_completo"] = true
+	Game.state["flags"]["sena_directo"] = true
+	world.director.play_dialogue("sena_t1")
+	var caps := Game.count("capsula_o2")
+	await pump(15.0)
+	check(Game.count("capsula_o2") == caps + 3, "la elección con Sena cambia su recompensa")
+	# --- migración: partida v2 terminada en C recibe su misión de posfinal
+	Game.state["version"] = 2
+	Game.state["ending"] = "C"
+	Game.state["quests"].erase("e_fenomenos")
+	Game.migrate_state()
+	check(Game.quest_state("e_fenomenos") == "active", "migración v2→v3 da la misión del final")
+	# 30 especies en todos los finales: validado por tools/validate.py (40/40 por final)
+
+
 ## Resolución de expresiones por personaje (F3).
 func test_expressions() -> void:
 	var eco: Array = Data.portrait_layout["eco"]
@@ -811,6 +967,10 @@ func interact_marker(ch: String) -> void:
 		var e = world.entity_at(t)
 		note("  frente=%s facing=%s ent=%s vis=%s" % [world.front_tile(), world.player.facing, e, e.visible if e else "-"])
 		await face_and_a(t)
+		if not world.input_blocked() and world.front_tile() == t:
+			# la pulsación cayó durante el giro: se reintenta como haría una persona
+			await _frames(10)
+			await face_and_a(t)
 		note("  tras A: facing=%s busy=%s inv=%s eq=%s" % [world.player.facing, world.director.busy, Game.state["inventory"], Game.state["equipment"]])
 
 

@@ -153,10 +153,14 @@ func _refresh() -> void:
 	else:
 		var meta: Dictionary = Data.get_map(Game.state["map"])["meta"]
 		var n := 0
+		var tot := 0
 		for p in meta.get("pois", []):
+			if not Game.eval_cond(str(p.get("if", ""))):
+				continue
+			tot += 1
 			if Game.state["pois"].has("%s:%s" % [Game.state["map"], p["name"]]):
 				n += 1
-		info.text = "%s · lugares %d/%d" % [meta.get("name", ""), n, meta.get("pois", []).size()]
+		info.text = "%s · lugares %d/%d" % [meta.get("name", ""), n, tot]
 	canvas.queue_redraw()
 
 
@@ -255,8 +259,9 @@ func _draw_zone() -> void:
 	var region: String = meta.get("region", "")
 	var base := Color(Data.world.get("regions", {}).get(region, {}).get("color", "#3a7ca0"))
 	var markers: Dictionary = meta.get("markers", {})
+	var mrows := Data.rows_for(mid)
 	for y in h:
-		var row: String = m["rows"][y]
+		var row: String = mrows[y]
 		for x in w:
 			if ex.length() == w * h and ex[y * w + x] != "1":
 				continue

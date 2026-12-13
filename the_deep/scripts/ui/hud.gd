@@ -107,7 +107,7 @@ func _place_depth() -> void:
 	var sx := UIKit.screen().x
 	var right := sx - 3.0
 	if Controls.touch_active or Settings.touch_mode == 1 or (Settings.touch_mode == 0 and OS.has_feature("mobile")):
-		right -= 36.0
+		right -= 36.0 * float(Settings.TOUCH_SCALE[clampi(Settings.touch_size, 0, 2)])
 	var w := UIKit.text_width(depth_label.text)
 	depth_label.position = Vector2(right - w, 2)
 	depth_icon.position = Vector2(right - w - 10, 4)

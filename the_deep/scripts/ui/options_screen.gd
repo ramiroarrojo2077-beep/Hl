@@ -25,6 +25,10 @@ func build() -> void:
 		["Música", "music_volume", "vol", "Volumen de la música."],
 		["Efectos", "sfx_volume", "vol", "Volumen de los efectos de sonido."],
 		["Controles táctiles", "touch_mode", ["Auto", "Siempre", "Nunca"], "Mostrar la cruceta y botones en pantalla."],
+		["Tamaño táctil", "touch_size", ["Pequeño", "Normal", "Grande"], "Tamaño de la cruceta y los botones."],
+		["Opacidad táctil", "touch_opacity", ["Tenue", "Normal", "Opaca"], "Transparencia de los controles táctiles."],
+		["Cruceta", "touch_hand", ["Izquierda", "Derecha"], "Lado de la cruceta (los botones van al otro lado)."],
+		["Altura táctil", "touch_height", ["Abajo", "Media", "Alta"], "Altura de la cruceta y los botones A/B."],
 		["Temblor de pantalla", "screen_shake", ["No", "Sí"], "Sacudidas en golpes y eventos."],
 		["Autoguardado", "autosave", ["No", "Sí"], "Guarda al cambiar de zona y tras eventos."],
 	]

@@ -100,6 +100,7 @@ func is_open() -> bool:
 ## line: {who, expr, text, speed, voice, radio, choices:[texto], item}
 func say(line: Dictionary) -> int:
 	_open = true
+	Audio.duck(true)
 	visible = true
 	_who = str(line.get("who", ""))
 	_expr = str(line.get("expr", "normal"))
@@ -350,6 +351,7 @@ func is_choosing() -> bool:
 
 func close() -> void:
 	_open = false
+	Audio.duck(false)
 	visible = false
 	choice_box.visible = false
 	_typing = false

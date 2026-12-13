@@ -23,6 +23,7 @@ var canvas_mod: CanvasModulate
 var caustics: ColorRect
 var dark_rect: ColorRect
 var snow: CPUParticles2D
+var zone_fx: ZoneFx
 var player: Player
 var follower: NPC = null
 var npcs: Dictionary = {}
@@ -110,6 +111,8 @@ func _ready() -> void:
 	snow.initial_velocity_max = 8.0
 	snow.z_index = 4
 	add_child(snow)
+	zone_fx = ZoneFx.new()
+	add_child(zone_fx)
 	# jugador
 	player = Player.new()
 	player.name = "Player"
@@ -164,7 +167,7 @@ func load_map(id: String, at: Vector2i, dir: String) -> void:
 	map = Data.get_map(id)
 	meta = map["meta"]
 	_event_t = []
-	rows = map["rows"].duplicate()
+	rows = Data.rows_for(id)
 	mw = map["w"]
 	mh = map["h"]
 	vents.clear()
@@ -185,7 +188,9 @@ func load_map(id: String, at: Vector2i, dir: String) -> void:
 	creatures.clear()
 	occupancy.clear()
 	follower = null
-	var built := MapBuilder.build(map, Game.state["opened"], id)
+	var bmap: Dictionary = map.duplicate()
+	bmap["rows"] = rows
+	var built := MapBuilder.build(bmap, Game.state["opened"], id)
 	_layers = built["layers"]
 	for k in ["floor", "shadow", "wall", "front"]:
 		map_root.add_child(_layers[k])
@@ -202,10 +207,11 @@ func load_map(id: String, at: Vector2i, dir: String) -> void:
 		cm.set_shader_parameter("strength", float(meta.get("caustics_strength", 0.16)))
 		caustics.material = cm
 		map_root.add_child(caustics)
-	var tint: Array = meta.get("tint", [1, 1, 1])
+	var tint: Array = meta.get("ending_tint", {}).get(Game.state.get("ending", ""), meta.get("tint", [1, 1, 1]))
 	canvas_mod.color = Color(tint[0], tint[1], tint[2])
 	snow.emitting = meta.get("snow", false)
 	snow.visible = snow.emitting
+	zone_fx.setup(str(meta.get("tileset", "")), meta.get("underwater", false))
 	_spawn_markers()
 	_spawn_creatures()
 	player.set_swim(meta.get("underwater", false))
@@ -311,6 +317,8 @@ func _spawn_creatures() -> void:
 			var c := Creature.new()
 			entities.add_child(c)
 			c.setup(self, sp, pos)
+			if s.get("visitor", false):
+				c.set_meta("visitor", true)
 			if cdef.get("behavior", "") == "school":
 				if leader == null:
 					leader = c
@@ -743,6 +751,11 @@ func try_autosave(force := false) -> bool:
 	return false
 
 
+func _exit_tree() -> void:
+	Audio.set_danger(0)
+	Audio.duck(false)
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if is_inside_tree() and player != null:
@@ -965,11 +978,24 @@ func try_scan() -> void:
 	flash(Color(1, 1, 1, 0.75), 0.25)
 	c.flash = 1.0
 	c.react()
+	_note_visitor(c)
 	var first := Game.register_scan(c.species)
 	if not first:
 		var sc := int(Game.state["species"][c.species]["scans"])
 		hud.toast("%s: registro %d" % [Data.creatures[c.species]["name"], sc] + (" · ¡conducta completa!" if sc == 3 else ""))
 	scanning = false
+
+
+## Especie viajera (rutas del final A): cuenta para «Especies viajeras» una vez por especie.
+func _note_visitor(c: Creature) -> void:
+	if not c.has_meta("visitor") or Game.state.get("ending", "") != "A":
+		return
+	var f := "viajera_" + c.species
+	if Game.flag(f):
+		return
+	Game.state["flags"][f] = true
+	Game.set_var("visitantes", int(Game.get_var("visitantes", 0)) + 1)
+	hud.toast("Especie viajera registrada: %s fuera de su región." % Data.creatures[c.species]["name"])
 
 
 func _on_species_registered(id: String, first: bool) -> void:
@@ -1036,6 +1062,9 @@ func _process(delta: float) -> void:
 	if Controls.pressed("start") and not input_blocked():
 		open_menu()
 		return
+	if Controls.pressed("bag") and not input_blocked():
+		open_bag()
+		return
 	_survival(delta)
 	_seen_t -= delta
 	if _seen_t <= 0.0:
@@ -1086,6 +1115,8 @@ func _ambient_events(delta: float) -> void:
 		_event_t[i] = randf_range(float(every[0]), float(every[1]))
 		if Game.eval_cond(str(ev.get("if", ""))):
 			run_ambient_event(ev)
+			if ev.has("count"):
+				Game.set_var(str(ev["count"]), int(Game.get_var(str(ev["count"]), 0)) + 1)
 	# los visitantes de paso se van cuando salen de la vista
 	for c in _visitors.duplicate():
 		if not is_instance_valid(c):
@@ -1097,8 +1128,29 @@ func _ambient_events(delta: float) -> void:
 
 
 func run_ambient_event(ev: Dictionary) -> void:
+	var txt: String = ev.get("text", "")
 	match str(ev.get("type", "")):
-		"school_pass":
+		"current_shift":
+			# corriente natural (final C): cambia de rumbo de golpe
+			if not meta.get("underwater", false) or director.busy or transitioning:
+				return
+			Audio.sfx("bubbles", 0.7)
+			shake(1.5, 0.4)
+			for k in 10:
+				spawn_bubble(player.position + Vector2(randf_range(-12, 28), randf_range(-6, 18)))
+			if Game.has_anchor_boots():
+				hud.toast(txt if txt != "" else "Una corriente natural cambia de rumbo de golpe. Las botas te sujetan.")
+			else:
+				var dirs := ["up", "down", "left", "right"]
+				dirs.shuffle()
+				for d in dirs:
+					if not player.moving and is_passable(player.tile + Game.DIRS[d], player):
+						var keep := player.facing
+						player.step(d, 0.15)
+						player.facing = keep
+						break
+				hud.toast(txt if txt != "" else "Una corriente natural cambia de rumbo y te arrastra.")
+		"recovery", "school_pass":
 			var sp: String = ev.get("s", "rayaluz")
 			if not Data.creatures.has(sp):
 				return
@@ -1122,9 +1174,14 @@ func run_ambient_event(ev: Dictionary) -> void:
 				else:
 					c.leader = lead
 					c.offset = Vector2(randf_range(-16, 16), randf_range(-12, 12))
+				if ev.get("visitor", false):
+					c.set_meta("visitor", true)
 				creatures.append(c)
 				_visitors.append(c)
-			hud.toast("Pasa un cardumen de %s." % Data.creatures[sp]["name"])
+			if str(ev.get("type", "")) == "recovery":
+				hud.toast(txt if txt != "" else "Por la ruta restaurada llegan %s." % Data.creatures[sp]["name"].to_lower())
+			else:
+				hud.toast("Pasa un cardumen de %s." % Data.creatures[sp]["name"])
 		"bubbles":
 			if not meta.get("underwater", false):
 				return
@@ -1136,7 +1193,7 @@ func run_ambient_event(ev: Dictionary) -> void:
 		"glow":
 			_sonar_light = 1.0
 			Audio.sfx("discover_small", 0.7, -6.0)
-			hud.toast("Las paredes destellan un instante.")
+			hud.toast(txt if txt != "" else "Las paredes destellan un instante.")
 		"flicker":
 			Audio.sfx("panel", 0.8, -4.0)
 			for k in 3:
@@ -1145,6 +1202,8 @@ func run_ambient_event(ev: Dictionary) -> void:
 		"tremor":
 			Audio.sfx("rumble")
 			shake(2.5, 0.8)
+			if txt != "":
+				hud.toast(txt)
 			var it: String = ev.get("item", "")
 			if it != "" and Data.items.has(it):
 				Game.give(it, 1, true)
@@ -1194,6 +1253,12 @@ func _survival(delta: float) -> void:
 		if float(st["health"]) <= 0.0:
 			blackout()
 	_health_alarm(delta)
+	var danger := 0
+	if float(st["health"]) < 15.0 or (meta.get("underwater", false) and _o2_warn >= 2):
+		danger = 2
+	elif float(st["health"]) < 30.0 or (meta.get("underwater", false) and _o2_warn >= 1):
+		danger = 1
+	Audio.set_danger(0 if _dead or director.busy else danger)
 	if not meta.get("underwater", false):
 		st["o2"] = minf(maxo, float(st["o2"]) + 40.0 * delta)
 		st["health"] = minf(100.0, float(st["health"]) + 0.6 * delta)
@@ -1348,6 +1413,7 @@ func _update_camera(snap: bool) -> void:
 	camera.position = target.round()
 	snow.position = camera.position + Vector2(vs.x / 2.0, -10)
 	snow.emission_rect_extents = Vector2(vs.x / 2.0 + 20, 10)
+	zone_fx.follow(camera.position, vs)
 
 
 func shake(strength: float, dur: float) -> void:
@@ -1472,6 +1538,8 @@ func _mark_explored() -> void:
 
 func _check_pois() -> void:
 	for poi in meta.get("pois", []):
+		if not Game.eval_cond(str(poi.get("if", ""))):
+			continue
 		var key := "%s:%s" % [map_id, poi["name"]]
 		if Game.state["pois"].has(key):
 			continue
@@ -1491,6 +1559,25 @@ func open_menu() -> void:
 	m.world = self
 	ui.add_child(m)
 	await m.closed
+	menu_open = false
+	touch.refresh()
+	if queued_dialogue != "":
+		var qd := queued_dialogue
+		queued_dialogue = ""
+		await get_tree().process_frame
+		await director.play_dialogue(qd)
+
+
+## Atajo directo a la mochila (botón MOCHILA o tecla I).
+func open_bag() -> void:
+	if menu_open:
+		return
+	menu_open = true
+	Audio.sfx("menu_open")
+	var s = preload("res://scripts/ui/bag_screen.gd").new()
+	s.world = self
+	ui.add_child(s)
+	await s.closed
 	menu_open = false
 	touch.refresh()
 	if queued_dialogue != "":

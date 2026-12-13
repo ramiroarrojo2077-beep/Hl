@@ -36,6 +36,12 @@
    "name": "Cámara oculta",
    "x": 26,
    "y": 28
+  },
+  {
+   "name": "Baliza de supervisión",
+   "x": 18,
+   "y": 16,
+   "if": "ending:B"
   }
  ],
  "spawns": [
@@ -60,6 +66,12 @@
     10,
     8
    ]
+  },
+  {
+   "s": "isopodo",
+   "n": 2,
+   "if": "ending:C",
+   "visitor": true
   }
  ],
  "markers": {
@@ -195,6 +207,19 @@
    ],
    "d": "eco_piedra_toca",
    "sonar": "eco_volcan_3"
+  },
+  "i": {
+   "kind": "prop",
+   "sprite": "beacon_off",
+   "id": "baliza_sup_volcan",
+   "cond": "ending:B",
+   "sprite_if": [
+    {
+     "if": "flag:baliza_sup_volcan",
+     "sprite": "beacon"
+    }
+   ],
+   "d": "b_baliza_volcan"
   }
  },
  "gates": {
@@ -225,6 +250,17 @@
     75
    ],
    "item": "azufre"
+  },
+  {
+   "type": "tremor",
+   "every": [
+    35,
+    60
+   ],
+   "item": "azufre",
+   "text": "Sin la red que lo enfriaba, el volcán respira más fuerte.",
+   "if": "ending:C",
+   "count": "fenomenos"
   }
  ]
 }

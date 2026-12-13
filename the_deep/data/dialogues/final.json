@@ -344,11 +344,15 @@
   },
   {
    "do": [
-    "quest:start:e_rutas"
+    "quest:start:e_rutas",
+    "quest:start:e_visitantes"
    ]
   },
   {
    "text": "Se desbloqueó una misión: observar cómo cambian las rutas de las criaturas."
+  },
+  {
+   "text": "Las corrientes de la red vuelven a recorrer los arrecifes, y con ellas llegan especies viajeras."
   },
   {
    "do": [
@@ -369,6 +373,9 @@
    "text": "Se desbloquearon expediciones de seguimiento y tareas comunitarias."
   },
   {
+   "text": "Ruy, el técnico del refugio, coordina ahora las balizas de supervisión desde el Borde azul."
+  },
+  {
    "do": [
     "save_prompt"
    ]
@@ -380,11 +387,15 @@
   },
   {
    "do": [
-    "quest:start:e_natural"
+    "quest:start:e_natural",
+    "quest:start:e_fenomenos"
    ]
   },
   {
    "text": "Modo de exploración libre: observa la recuperación natural del océano."
+  },
+  {
+   "text": "Las corrientes de la red se apagan; en su lugar aparecen corrientes naturales que nadie puede predecir."
   },
   {
    "do": [

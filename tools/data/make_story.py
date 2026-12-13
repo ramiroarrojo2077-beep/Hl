@@ -9,7 +9,7 @@ DATA = os.path.join(ROOT, "data")
 import story_common as sc  # noqa: E402
 
 MODULES = ["story_sys", "story_prologo", "story_c1", "story_c2", "story_c3", "story_c4", "story_c5",
-           "story_final", "story_side", "story_npcs", "story_explore", "story_world"]
+           "story_final", "story_side", "story_npcs", "story_explore", "story_bonds", "story_endings", "story_world"]
 
 files = {}
 for m in MODULES:

@@ -24,7 +24,7 @@ func _ready() -> void:
 
 func new_game(player_name: String) -> void:
 	state = {
-		"version": 2,
+		"version": 3,
 		"player_name": player_name if player_name != "" else "Nami",
 		"map": "pelagia", "x": 14, "y": 12, "dir": "up",
 		"flags": {}, "vars": {},
@@ -98,7 +98,12 @@ func migrate_state() -> void:
 		# v1 no entregaba las aletas básicas: se dan a quien ya tiene su equipo inicial
 		if equipped("fins") == "" and count("aletas_basicas") == 0 and equipped("suit") != "":
 			give("aletas_basicas", 1, true)
-	state["version"] = 2
+	if v < 3:
+		# v2 terminaba el juego sin las misiones de posfinal propias de cada final
+		var q: String = {"A": "e_visitantes", "B": "", "C": "e_fenomenos"}.get(str(state.get("ending", "")), "")
+		if q != "" and not state["quests"].has(q):
+			state["quests"][q] = {"state": "active", "step": 0, "started": state.get("playtime", 0.0)}
+	state["version"] = 3
 
 
 func give(item: String, n: int = 1, silent: bool = false) -> void:

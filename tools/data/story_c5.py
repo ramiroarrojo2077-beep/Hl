@@ -51,8 +51,7 @@ D("eco_memoria",
   LABEL("fin"), END(),
   LABEL("todos"),
   L("eco", "calido", "TODOS LOS NODOS ACTIVOS. ESPERANDO A LOS RESPONSABLES EN EL NÚCLEO."))
-D("eco_final",
-  L("eco", "calido", "SUPERVISIÓN COMPARTIDA REGISTRADA. GRACIAS POR REVISAR LA ORDEN."))
+# eco_final: ver story_bonds.py (reacciona al final elegido)
 D("borde_cartel",
   N("«LÍMITE DE LA PLATAFORMA. Profundidad: 200 m. Más allá: la fosa.» Alguien rayó debajo: «No mires hacia abajo.»"))
 

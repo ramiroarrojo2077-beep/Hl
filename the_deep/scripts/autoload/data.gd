@@ -84,6 +84,22 @@ func get_map(id: String) -> Dictionary:
 	return m
 
 
+## Filas del mapa con los cambios del final elegido (corrientes de la red, rutas naturales).
+func rows_for(id: String) -> PackedStringArray:
+	var m := get_map(id)
+	var rows: PackedStringArray = m["rows"].duplicate()
+	var e: String = Game.state.get("ending", "")
+	if e == "":
+		return rows
+	for p in m["meta"].get("ending_rows", {}).get(e, []):
+		var y := int(p[1])
+		var x := int(p[0])
+		if y < rows.size() and x < rows[y].length():
+			var r := rows[y]
+			rows[y] = r.substr(0, x) + str(p[2]) + r.substr(x + 1)
+	return rows
+
+
 func item_name(id: String) -> String:
 	return items.get(id, {}).get("name", id)
 

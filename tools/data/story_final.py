@@ -91,18 +91,21 @@ Q("e_natural", "Recuperación natural", "side",
 
 D("epilogo_a",
   N("Epílogo: Pelagia se convierte en un centro compartido de investigación. Las comunidades participan en el cuidado de la red."),
-  DO("quest:start:e_rutas"),
+  DO("quest:start:e_rutas", "quest:start:e_visitantes"),
   N("Se desbloqueó una misión: observar cómo cambian las rutas de las criaturas."),
+  N("Las corrientes de la red vuelven a recorrer los arrecifes, y con ellas llegan especies viajeras."),
   DO("save_prompt"))
 D("epilogo_b",
   N("Epílogo: algunas regiones se recuperan lentamente y otras siguen siendo misteriosas."),
   DO("quest:start:e_seguimiento"),
   N("Se desbloquearon expediciones de seguimiento y tareas comunitarias."),
+  N("Ruy, el técnico del refugio, coordina ahora las balizas de supervisión desde el Borde azul."),
   DO("save_prompt"))
 D("epilogo_c",
   N("Epílogo: las corrientes cambian de manera natural. Algunas rutas se vuelven más difíciles y aparecen especies en lugares inesperados."),
-  DO("quest:start:e_natural"),
+  DO("quest:start:e_natural", "quest:start:e_fenomenos"),
   N("Modo de exploración libre: observa la recuperación natural del océano."),
+  N("Las corrientes de la red se apagan; en su lugar aparecen corrientes naturales que nadie puede predecir."),
   DO("save_prompt"))
 
 D("e_entrega_iris",

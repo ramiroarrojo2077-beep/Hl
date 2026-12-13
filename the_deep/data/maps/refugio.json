@@ -71,8 +71,20 @@
      "d": "s_luces_activa"
     },
     {
+     "if": "ending:A & !flag:mara_tf | ending:B & !flag:mara_tf | ending:C & !flag:mara_tf",
+     "d": "mara_tf"
+    },
+    {
      "if": "ending:A | ending:B | ending:C",
      "d": "mara_final"
+    },
+    {
+     "if": "quest:c2_bosque:done & !flag:mara_t1",
+     "d": "mara_t1"
+    },
+    {
+     "if": "flag:c4_completo & !flag:mara_t2",
+     "d": "mara_t2"
     },
     {
      "d": "mara_refugio"
@@ -134,7 +146,8 @@
     {
      "d": "ruy_refugio"
     }
-   ]
+   ],
+   "cond": "!ending:B"
   },
   "g": {
    "kind": "prop",
