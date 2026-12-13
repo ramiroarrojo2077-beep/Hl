@@ -21,7 +21,13 @@ func show_title() -> void:
 	add_child(layer)
 	title = preload("res://scripts/ui/title_screen.gd").new()
 	layer.add_child(title)
+	# controles táctiles también en el título, el nombre, cargar y opciones
+	var touch := preload("res://scripts/ui/touch_controls.gd").new()
+	touch.name = "TitleTouch"
+	add_child(touch)
 	var res: Dictionary = await title.finished
+	touch.queue_free()
+	Controls.release_all()
 	layer.queue_free()
 	start_game(res)
 

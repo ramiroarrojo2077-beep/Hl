@@ -42,6 +42,7 @@ Todos estos puntos se trabajaron (secciones 3 y 4).
 | B9 | El guardado podía perder la partida si la app se cerraba mientras guardaba | Corregido: archivo temporal, verificación, `.bak` |
 | B10 | 5 fichas de especies con la región equivocada | Corregido |
 | B11 | Alias de expresiones que podían mostrar el retrato equivocado | Corregido: resolución por personaje |
+| B13 | Venía de v1.0: sin controles táctiles en el título, el nombre, cargar y opciones; en el teléfono no se podía empezar | Corregido. Lo encontró el usuario; nueva prueba que empieza una partida sólo con toques |
 | B12 | Regresión de esta versión: la cápsula de descanso nueva de las Cuevas tapaba el pasillo sur | Corregido; la detectó el bot. El validador ya revisa estos casos |
 
 También se corrigieron fallos encontrados durante el trabajo:
@@ -115,6 +116,7 @@ pantalla virtual (Xvfb).
 | `--radio` | Submarino y radiobaliza | OK (7) |
 | Capturas 20:9 y 3:2 | Título, juego, controles táctiles (zurdo/grande, pequeño/tenue), zonas | Revisadas a ojo |
 | Toque real simulado | `InputEventScreenTouch` sobre BOLSA | Abre la mochila |
+| `title_touch` | Partida nueva sólo con toques enviados como los de Android (título → menú → nombre → juego) | OK (9) |
 
 Sobre la estabilidad del bot:
 
@@ -143,7 +145,9 @@ efectos de la pantalla. Ahora busca la mancha de tinta concreta.
   - El rendimiento, el tamaño real de los botones con el dedo, la vibración y los cortes de
     audio en Android están sin comprobar.
 - **Táctil:** sólo se probó con toques simulados (`InputEventScreenTouch`) y con capturas, no
-  con un dedo.
+  con un dedo. Ese hueco dejó pasar B13 (no se podía empezar a jugar en el teléfono) desde
+  v1.0 hasta que lo encontró el usuario. Ahora hay una prueba que juega el arranque sólo con
+  toques, pero sigue sin ser un dedo en un teléfono.
 - **Audio:** se comprobó que los efectos existen, se cargan y se disparan en el momento
   correcto. La mezcla (volúmenes, el filtro de peligro, la música baja en los diálogos) no se
   escuchó.

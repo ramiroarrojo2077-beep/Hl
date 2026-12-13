@@ -11,9 +11,12 @@ func _ready() -> void:
 			out = a.substr(6)
 	var main = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	get_tree().root.add_child.call_deferred(main)
+	Settings.touch_mode = 1
 	await get_tree().create_timer(2.5).timeout
 	_save("title")
 	main.get_node("TitleLayer").queue_free()
+	if main.has_node("TitleTouch"):
+		main.get_node("TitleTouch").queue_free()
 	Game.new_game("Bot")
 	for f in ["pro_llegada", "pro_reunion", "pro_salida", "pro_tutorial_luma", "pro_senal", "equipo_listo"]:
 		Game.state["flags"][f] = true

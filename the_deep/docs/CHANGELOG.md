@@ -6,6 +6,9 @@ Partida de v1.0 compatible: las partidas guardadas se migran solas (v1 → v3). 
 firma con la misma clave, así que se instala encima de v1.0 sin perder los guardados.
 
 ### Pantalla y controles
+- **Corregido (grave, venía de v1.0):** en el teléfono no había controles táctiles en la
+  pantalla de título, el nombre, cargar ni opciones, así que no se podía empezar a jugar
+  sin mando. Ahora la cruceta, A, B y MENÚ están desde el título.
 - **Pantallas alargadas (20:9, p. ej. 6,9"):** el título ocupa todo el ancho, con fondo, peces,
   burbujas y arrecife hasta los bordes, sin estirar los píxeles. En el juego ya se veía más
   mundo a los lados (355×160 en lugar de 240×160).

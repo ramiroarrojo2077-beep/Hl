@@ -20,7 +20,8 @@ var world
 
 func _ready() -> void:
 	layer = 20
-	world = get_parent()
+	# en la pantalla de título no hay mundo: los controles sirven para los menús
+	world = get_parent() if get_parent() is World else null
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -94,7 +95,7 @@ func refresh() -> void:
 
 
 func _process(_d: float) -> void:
-	root.visible = enabled() and Game.playing
+	root.visible = enabled() and (Game.playing or world == null)
 	if root.visible:
 		refresh()
 
