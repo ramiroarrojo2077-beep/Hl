@@ -837,6 +837,7 @@ func fight_boss(max_s := 180.0) -> bool:
 			await _frames(10)
 			if world.director.busy:
 				await pump(40.0)
+			note("DBG fin pelea: tile=%s area=%s hp=%.0f t=%.1fs" % [world.player.tile, area, float(Game.state["health"]), (Time.get_ticks_msec() - t0) / 1000.0])
 			return true
 		var s: Sentinel = world.sentinels[0]
 		if not is_instance_valid(s):
@@ -963,10 +964,22 @@ func run_boss() -> void:
 		var d := dir_of(item_p.tile - world.player.tile)
 		await tap(d)
 		await _frames(4)
-		world._harpoon_cd = 0.0
-		await tap("fire")
-		await _wait(1.2)
-		await pump(10.0)
+		# una criatura que deambula puede cruzarse en la línea: el arpón la asusta y vuelve
+		# (es lo esperado), así que se reintenta hasta 3 veces informando qué lo frenó
+		for intento in 3:
+			while world._harpoon != null:
+				await _frames(2)
+			world._harpoon_cd = 0.0
+			await tap("fire")
+			await _wait(1.2)
+			await pump(10.0)
+			if Game.count(it) > n0 or item_p.is_done():
+				break
+			var near := []
+			for cr in world.creatures:
+				if is_instance_valid(cr) and cr.center().distance_to(world.player.position + Vector2(8, 8)) < 112.0:
+					near.append(cr.species)
+			note("    el arpón no enganchó en el intento %d (criaturas cerca: %s)" % [intento + 1, near])
 		check(Game.count(it) > n0, "el arpón trae el recurso (%s %d -> %d)" % [it, n0, Game.count(it)])
 	# centinela 1: aparece al entrar a su arena
 	await walk_to(Vector2i(33, 12))
