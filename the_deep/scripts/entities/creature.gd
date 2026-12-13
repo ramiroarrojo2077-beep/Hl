@@ -39,6 +39,39 @@ var _puff := 0.0
 var _freeze_t := 0.0
 var _cruise := Vector2.ZERO
 var _trail: Array = []        # líder: últimas posiciones por las que pasó (agua segura)
+var _face := -1.0             # hacia dónde mira (-1 izquierda, como en la hoja; 1 derecha)
+var _face_vis := -1.0         # giro animado: pasa por 0 (de canto) al darse vuelta
+var _still_t := 0.0           # tiempo quieta: después de un rato reposa (aleteo lento)
+var _hop := 0.0               # respingo al asustarse
+var halo: Sprite2D            # halo de las bioluminiscentes
+
+static var _halo_tex: ImageTexture
+
+
+## Halo de píxeles: anillos concéntricos tramados que se desvanecen hacia afuera.
+static func halo_texture() -> ImageTexture:
+	if _halo_tex:
+		return _halo_tex
+	var n := 32
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var bayer := [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length() / (n / 2.0)
+			if d >= 1.0:
+				continue
+			var k := 1.0 - d
+			var a := 0.0
+			if k > 0.55:
+				a = 0.9
+			elif k > 0.3:
+				a = 0.55
+			elif (bayer[y % 4][x % 4] + 0.5) / 16.0 < k / 0.3:
+				a = 0.3
+			if a > 0.0:
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+	_halo_tex = ImageTexture.create_from_image(img)
+	return _halo_tex
 var _catchup := false         # seguidor: va rezagado y sigue el rastro del líder
 
 
@@ -74,7 +107,21 @@ func setup(w, sp: String, pos: Vector2) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/flash.gdshader")
 	sprite.material = mat
+	if def.get("glow", false):
+		halo = Sprite2D.new()
+		halo.texture = halo_texture()
+		var hm := CanvasItemMaterial.new()
+		hm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		halo.material = hm
+		var hs := clampf(maxf(_w, _h) / 16.0, 0.8, 3.0)
+		halo.scale = Vector2(hs, hs)
+		halo.position = sprite.position
+		halo.modulate = Color(def["colors"][1])
+		halo.modulate.a = 0.0
+		add_child(halo)
 	add_child(sprite)
+	# aparece: entra desvaneciéndose
+	modulate.a = 0.0
 	_anim = randf() * 4.0
 	if behavior in ["still_only", "patient"]:
 		_vis = 0.0
@@ -293,13 +340,16 @@ func react(kind := "") -> void:
 		"scatter":
 			var lead: Creature = leader if leader and is_instance_valid(leader) else self
 			lead.scatter(away)
+			_hop = 1.0
 		"flee", "ink":
 			target = position + away * 56.0
 			_startle_t = 2.0
+			_hop = 1.0
 			if kind == "ink":
 				world.spawn_ink(center())
 		"freeze":
 			_freeze_t = 1.6
+			_hop = 1.0
 		"puff":
 			_puff = 1.0
 		"glow":
@@ -390,31 +440,48 @@ func _move(delta: float) -> void:
 			_returning = true
 			_cooldown = 1.5
 	if absf(vel.x) > 2.0:
-		sprite.flip_h = vel.x > 0.0
+		_face = 1.0 if vel.x > 0.0 else -1.0
 
 
 func _animate(delta: float) -> void:
+	# reposo: tras un rato quieta aletea despacio y flota más lento
+	if vel.length() < 1.5:
+		_still_t += delta
+	else:
+		_still_t = 0.0
+	var resting := _still_t > 1.5 and behavior not in ["static", "burrow"]
 	var fps := 3.0 + clampf(vel.length() / 6.0, 0.0, 6.0)
 	if behavior in ["static", "burrow"]:
 		fps = 2.0
+	elif resting:
+		fps = 1.5
 	_anim += delta * fps
 	var f := int(_anim) % 4
 	var sh: Dictionary = def["sheet"]
 	sprite.region_rect = Rect2(int(sh["x"]) + f * _w, int(sh["y"]), _w, _h)
-	# flotación suave
+	# flotación suave (más lenta en reposo) y respingo al asustarse
 	var bob := 0.0
 	if behavior not in ["static", "crawl", "burrow"]:
-		bob = round(sin(_t * 2.0 + home.x) * 1.0)
-	sprite.position.y = -_h / 2.0 + 4 + bob
+		bob = round(sin(_t * (1.2 if resting else 2.0) + home.x) * 1.0)
+	_hop = maxf(0.0, _hop - delta * 5.0)
+	sprite.position.y = -_h / 2.0 + 4 + bob - round(sin(_hop * PI) * 3.0)
 	# al subir, la sombra se achica un poco
 	shadow.scale.x = _shadow_w * (1.0 + bob * 0.08)
 	shadow.visible = not (hidden_state and behavior == "burrow")
+	# giro: el cuerpo se pone de canto y sale hacia el otro lado (en pasos de 1/4 para no borronear)
+	_face_vis = move_toward(_face_vis, _face, delta * 9.0)
+	var turn := maxf(0.25, roundf(absf(_face_vis) * 4.0) / 4.0)
+	sprite.flip_h = _face_vis > 0.0
 	var sc := 1.0 + _puff * 0.25
-	sprite.scale = Vector2(sc, sc)
+	sprite.scale = Vector2(sc * turn, sc)
 	var a := _vis
 	if hidden_state:
 		a = 0.0 if behavior == "burrow" else 0.35
-	modulate.a = move_toward(modulate.a, a, delta * 4.0)
+	modulate.a = move_toward(modulate.a, a, delta * (2.5 if modulate.a < a else 4.0))
+	if halo:
+		halo.position = sprite.position
+		var pulse := 0.5 + 0.5 * sin(_t * 2.4 + home.y)
+		halo.modulate.a = (0.16 + pulse * 0.12 + _glow_boost * 0.3) * modulate.a
 	if flash > 0.0:
 		flash = maxf(0.0, flash - delta * 3.0)
 		sprite.material.set_shader_parameter("amount", flash)

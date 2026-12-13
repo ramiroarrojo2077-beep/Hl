@@ -70,8 +70,13 @@ func is_visible_now() -> bool:
 
 
 func refresh() -> void:
+	var was_off := _sprite_key.ends_with("_off") and visible
 	visible = is_visible_now()
 	_sprite_key = current_sprite()
+	# una máquina que se enciende (baliza, terminal, farol, nodo de memoria): anillo y chispas
+	if was_off and visible and not _sprite_key.ends_with("_off") and world and world.has_method("spawn_burst"):
+		var lc: Array = Data.props.get(_sprite_key, {}).get("light", {}).get("color", [0.55, 0.95, 1.0])
+		world.spawn_burst(position + Vector2(8, 6), "machine", Color(lc[0], lc[1], lc[2]))
 	_sdef = Data.props.get(_sprite_key, {})
 	if _sdef.is_empty() and kind == "item" and def.has("item"):
 		# objeto suelto sin sprite propio: se dibuja su icono del inventario

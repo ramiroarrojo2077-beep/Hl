@@ -23,6 +23,8 @@ var world  # World
 var _step_parity := false
 var _swim_t := 0.0
 var _float_t := 0.0
+var _gesture := 0.0   # gesto de alcanzar algo (interactuar): el cuerpo se inclina hacia adelante
+var _base_x := 0.0
 var _move_tween: Tween
 var solid := true
 var char_id := ""
@@ -96,8 +98,14 @@ func _apply_frame(f: int) -> void:
 		f = int(_swim_t) % SWIM_FRAMES
 	var fw := _frame_w()
 	sprite.region_rect = Rect2(f * fw, row * 24, fw, 24)
-	sprite.position.x = -(fw - 16) / 2
+	_base_x = -(fw - 16) / 2
+	sprite.position.x = _base_x
 	sprite.flip_h = facing == "right"
+
+
+## Gesto breve de alcanzar algo hacia donde mira (al hablar, recoger, tocar una máquina).
+func gesture() -> void:
+	_gesture = 1.0
 
 
 ## Mueve una casilla en 'dir' durante 'dur' segundos. Devuelve false si está bloqueado.
@@ -146,8 +154,18 @@ func _process(delta: float) -> void:
 		sprite.position.y = SWIM_Y + roundf(sin(_float_t * 2.2) * 1.0)
 		shadow.scale = Vector2(1.0 - 0.08 * sin(_float_t * 2.2), 1.0)
 	elif sprite:
-		sprite.position.y = -9
+		# en seco, quieto: respira (los hombros bajan un píxel cada tanto)
+		_float_t += delta
+		var breath := 1.0 if not moving and fmod(_float_t, 2.4) > 2.05 else 0.0
+		sprite.position.y = -9 + breath
 		shadow.scale = Vector2.ONE
+	if sprite and _gesture > 0.0:
+		_gesture = maxf(0.0, _gesture - delta * 5.0)
+		var lean: Vector2 = Vector2(Game.DIRS.get(facing, Vector2i.ZERO)) * roundf(sin(_gesture * PI) * 2.0)
+		sprite.position.x = _base_x + lean.x
+		sprite.position.y += lean.y
+	elif sprite:
+		sprite.position.x = _base_x
 
 
 func show_emote(kind: String, dur := 1.2) -> void:

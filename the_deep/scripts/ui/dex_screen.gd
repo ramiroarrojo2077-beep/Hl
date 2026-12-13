@@ -116,13 +116,29 @@ func _set_sprite(tr: TextureRect, id: String, box: Rect2, frame: int) -> void:
 	tr.flip_h = true
 
 
+## Fondo de la ficha: un pedacito del hábitat de la especie (o liso si todavía no se la vio).
+func _paint_bg(r: ColorRect, col: Color, habitat: bool) -> void:
+	r.color = col
+	var tr: TextureRect = r.get_node_or_null("hab")
+	if tr == null:
+		tr = TextureRect.new()
+		tr.name = "hab"
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		r.add_child(tr)
+	tr.visible = habitat
+	if habitat:
+		tr.texture = UIKit.habitat_texture(col, int(r.size.x), int(r.size.y))
+		tr.size = r.size
+
+
 func _update_preview() -> void:
 	var id: String = _ids[list.index]
 	var c: Dictionary = Data.creatures[id]
 	var known := Game.species_known(id)
 	var seen := Game.species_seen(id)
 	preview.visible = seen
-	preview_bg.color = _region_color(c["regions"][0]).darkened(0.35) if seen else Color(0.08, 0.12, 0.2)
+	_paint_bg(preview_bg, _region_color(c["regions"][0]).darkened(0.35) if seen else Color(0.08, 0.12, 0.2), seen)
 	if seen:
 		_set_sprite(preview, id, Rect2(8, 8, 102, 74), 0)
 		preview.material = null if known else _sil
@@ -192,7 +208,7 @@ func _show_detail() -> void:
 	d_title.text = "N.º %03d  %s" % [int(c["num"]), c["name"]] + ("   ✦ ESPECIE RARA" if int(c["rarity"]) >= 4 else "")
 	UIKit.style_label(d_title, false, UIKit.GOLD if int(c["rarity"]) >= 4 else Color(0, 0, 0, 0))
 	var sf: NinePatchRect = d_sprite.get_parent()
-	(sf.get_node("bg") as ColorRect).color = _region_color(c["regions"][0]).darkened(0.35)
+	_paint_bg(sf.get_node("bg") as ColorRect, _region_color(c["regions"][0]).darkened(0.35), true)
 	_set_sprite(d_sprite, id, Rect2(6, 6, 84, 64), 0)
 	d_sprite.set_meta("y0", d_sprite.position.y)
 	var stars := "★".repeat(int(c["rarity"])) + "☆".repeat(5 - int(c["rarity"]))

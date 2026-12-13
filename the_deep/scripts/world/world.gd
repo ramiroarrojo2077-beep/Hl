@@ -861,6 +861,13 @@ func warp(to: String, t: Vector2i, dir: String, style := "fade") -> void:
 		_:
 			Audio.sfx("transition", 1.0, -6.0)
 	var prev_name: String = meta.get("name", "")
+	# el fundido toma el color de las aguas de destino (las puertas siguen siendo a negro)
+	var rc: String = Data.world.get("regions", {}).get(to, {}).get("color", "")
+	if style == "door" or rc == "":
+		fade_rect.color = Color(0.02, 0.04, 0.08, fade_rect.color.a)
+	else:
+		var dc := Color(rc).darkened(0.82)
+		fade_rect.color = Color(dc.r, dc.g, dc.b, fade_rect.color.a)
 	await fade_out(0.28 if style != "cave" else 0.45)
 	load_map(to, t, dir)
 	await get_tree().process_frame
@@ -973,6 +980,8 @@ func player_interact() -> void:
 		return
 	var ft := front_tile()
 	var e = entity_at(ft)
+	if e != null or char_at(ft) in ["&", "="]:
+		player.gesture()
 	if e is NPC:
 		await _talk_to(e)
 		return
@@ -1016,6 +1025,8 @@ func interact_prop(p: Prop) -> void:
 			Audio.sfx("chest")
 			p.mark_done()
 			p.refresh()
+			var citem := str(p.def.get("item", "concha"))
+			spawn_burst(p.position + Vector2(8, 6), "rare" if item_is_rare(citem) else "find", Color(1.0, 0.85, 0.35))
 			Game.state["stats"]["chests"] = int(Game.state["stats"]["chests"]) + 1
 			await get_tree().create_timer(0.35).timeout
 			Controls.locked -= 1
@@ -1040,6 +1051,10 @@ func _pickup(p: Prop) -> void:
 	_rebuild_prop_occupancy()
 	Audio.sfx("pickup")
 	var item: String = p.def.get("item", "concha")
+	if item_is_rare(item):
+		spawn_burst(p.position + Vector2(8, 8), "rare", Color(1.0, 0.85, 0.35))
+	else:
+		spawn_burst(p.position + Vector2(8, 8), "find")
 	var n := int(p.def.get("n", 1))
 	if p.def.get("quiet", true) and Data.items.get(item, {}).get("cat", "") == "material":
 		Game.give(item, n)
@@ -1071,10 +1086,13 @@ func _cut_kelp(t: Vector2i) -> void:
 func open_tile(t: Vector2i) -> void:
 	Game.state["opened"][_key(t)] = true
 	var ch := char_at(t)
+	var c := Vector2(t * T) + Vector2(8, 8)
 	if ch == "=":
 		_layers["floor"].set_cell(t, 0, Vector2i(7, 4))
+		spawn_burst(c, "door", Color(0.5, 0.95, 1.0))
 	elif ch == "@":
 		_layers["floor"].set_cell(t, 0, Vector2i(3, 4))
+		spawn_burst(c, "dust", Color(0.62, 0.6, 0.66))
 	elif ch == "&":
 		_layers["floor"].set_cell(t, 0, Vector2i(1, 4))
 
@@ -1787,6 +1805,10 @@ func _update_lights(delta: float) -> void:
 			break
 		var fl := float(l.get("flicker", 0.0))
 		var rr := r * (1.0 + sin(tnow * 5.0 + sp.x * 0.1) * fl * 0.3)
+		# las luces del escenario se avivan cuando el jugador se acerca
+		var dpl: float = (sp - pc).length()
+		if dpl < 48.0:
+			rr *= 1.0 + 0.22 * (1.0 - dpl / 48.0)
 		ls.append(Vector4(sp.x, sp.y, rr, 1.0))
 		var col: Color = l["color"]
 		cs.append(Vector4(col.r, col.g, col.b, 0.6))
@@ -1800,6 +1822,20 @@ func _update_lights(delta: float) -> void:
 	mat.set_shader_parameter("light_count", ls.size())
 	var dc: Array = meta.get("dark_color", [0.01, 0.02, 0.06])
 	mat.set_shader_parameter("dark_color", Color(dc[0], dc[1], dc[2]))
+
+
+## Estallido de píxeles (ver fx/burst.gd): hallazgos, objetos raros, máquinas, puertas, rocas.
+func spawn_burst(pos: Vector2, kind := "find", color := Color(1.0, 0.95, 0.7)) -> void:
+	var b := Burst.new()
+	b.kind = kind
+	b.color = color
+	b.position = pos
+	fx_root.add_child(b)
+
+
+## Los objetos de historia, equipo y herramientas brillan en dorado al recogerlos.
+static func item_is_rare(item: String) -> bool:
+	return str(Data.items.get(item, {}).get("cat", "")) in ["especial", "archivo", "equipo", "herramienta"]
 
 
 func spawn_bubble(pos: Vector2) -> void:

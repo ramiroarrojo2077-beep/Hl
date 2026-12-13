@@ -175,3 +175,54 @@ static func rect(r: Rect2, color: Color) -> ColorRect:
 	c.color = color
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return c
+
+
+static var _habitat_cache := {}
+
+
+## Fondo marino en pixel art para fichas de criaturas: bandas de profundidad tramadas,
+## dos rayos de luz y un suelo con piedritas, todo en el tono de la región.
+static func habitat_texture(col: Color, w: int, h: int) -> ImageTexture:
+	var key := "%s:%d:%d" % [col.to_html(), w, h]
+	if _habitat_cache.has(key):
+		return _habitat_cache[key]
+	var bayer := [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+	# el color de la región tiñe el agua, pero el agua sigue siendo agua (azul)
+	var sand0 := col
+	col = col.lerp(Color(0.1, 0.32, 0.48), 0.6)
+	var bands: Array = [col.lightened(0.22), col.lightened(0.08), col, col.darkened(0.2)]
+	var floor_h := maxi(6, h / 7)
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		var t := float(y) / float(h - floor_h) * (bands.size() - 1)
+		var b0 := clampi(int(t), 0, bands.size() - 1)
+		var b1 := mini(b0 + 1, bands.size() - 1)
+		var fr := t - b0
+		for x in w:
+			var c: Color = bands[b1] if (bayer[y % 4][x % 4] + 0.5) / 16.0 < fr else bands[b0]
+			# rayos de luz desde la superficie, más tenues con la profundidad
+			for r0 in [w * 0.25, w * 0.62]:
+				var rx: float = r0 + y * 0.45
+				var dx := absf(x - rx)
+				if dx < 3.5 and y < h - floor_h and (bayer[y % 4][x % 4] + 0.5) / 16.0 < 0.55 * (1.0 - float(y) / h):
+					c = c.lightened(0.18)
+			img.set_pixel(x, y, c)
+	# suelo
+	var sand := sand0.darkened(0.3).lerp(Color(0.55, 0.48, 0.36), 0.45)
+	for y in range(h - floor_h, h):
+		for x in w:
+			var c2 := sand
+			if y == h - floor_h:
+				c2 = sand.lightened(0.18)
+			elif (x * 7 + y * 13) % 23 == 0:
+				c2 = sand.darkened(0.25)
+			img.set_pixel(x, y, c2)
+	# unas burbujas
+	for p in [Vector2i(w - 9, h / 3), Vector2i(w - 7, h / 3 - 4), Vector2i(7, h / 2)]:
+		if p.x > 0 and p.y > 0 and p.x < w - 1 and p.y < h - 1:
+			img.set_pixel(p.x, p.y, Color(0.85, 0.95, 1.0))
+			img.set_pixel(p.x + 1, p.y, col.lightened(0.45))
+	var tex := ImageTexture.create_from_image(img)
+	_habitat_cache[key] = tex
+	return tex
+

@@ -64,6 +64,16 @@ func _arrow(up: bool) -> TextureRect:
 	return t
 
 
+## Recorta 't' para que entre en 'room' píxeles, terminando en «…».
+static func fit_text(t: String, room: float) -> String:
+	if room <= 0.0 or UIKit.text_width(t) <= room:
+		return t
+	var s := t
+	while s.length() > 1 and UIKit.text_width(s.strip_edges() + "…") > room:
+		s = s.substr(0, s.length() - 1)
+	return s.strip_edges() + "…"
+
+
 func set_items(list: Array, keep := true) -> void:
 	items = list
 	if not keep:
@@ -90,7 +100,9 @@ func refresh() -> void:
 		var ic: TextureRect = _icons[i]
 		if k < items.size():
 			var it: Dictionary = items[k]
-			l.text = str(it.get("text", ""))
+			# el texto no puede invadir la columna de la derecha: se recorta con «…»
+			var room := width - (10 + icon_w) - 4 - (UIKit.text_width(str(it.get("right", ""))) + 4 if str(it.get("right", "")) != "" else 0.0)
+			l.text = fit_text(str(it.get("text", "")), room)
 			var col: Color = it.get("color", Color(0, 0, 0, 0))
 			if it.get("disabled", false):
 				col = UIKit.GREY

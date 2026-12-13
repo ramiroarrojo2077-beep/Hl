@@ -25,8 +25,14 @@ func build() -> void:
 	UIKit.style_label(bl, false, UIKit.GOLD)
 	bl.position.x = (160 - UIKit.text_width(bl.text)) / 2.0
 	ban.add_child(bl)
-	var bg := UIKit.rect(Rect2(8, 14, 164, 58), Color(Data.world.get("regions", {}).get(c["regions"][0], {}).get("color", "#2a6c8c")).darkened(0.35))
+	var bcol := Color(Data.world.get("regions", {}).get(c["regions"][0], {}).get("color", "#2a6c8c")).darkened(0.35)
+	var bg := UIKit.rect(Rect2(8, 14, 164, 58), bcol)
 	f.add_child(bg)
+	var hab := TextureRect.new()
+	hab.texture = UIKit.habitat_texture(bcol, 164, 58)
+	hab.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	hab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(hab)
 	spr = TextureRect.new()
 	spr.texture = UIKit.creature_tex(species)
 	var w := int(c["sheet"]["w"])

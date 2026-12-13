@@ -9,6 +9,7 @@ var at := Vector2i(7, 9)
 var steps: Array = []
 var frames := 12
 var every := 0.5
+var bursts: Array = []
 
 
 func _ready() -> void:
@@ -24,6 +25,7 @@ func _ready() -> void:
 			"steps": steps = Array(kv[1].split(","))
 			"frames": frames = int(kv[1])
 			"every": every = float(kv[1])
+			"bursts": bursts = Array(kv[1].split(","))
 	var main = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(1.5).timeout
@@ -50,6 +52,12 @@ func _ready() -> void:
 		await get_tree().create_timer(w.player.SWIM_TIME + 0.05).timeout
 		get_viewport().get_texture().get_image().save_png("%s/fx_%02d.png" % [out, i])
 		i += 1
+	for bk in bursts:
+		w.spawn_burst(w.player.position + Vector2(8, -4), bk, Color(1.0, 0.85, 0.35) if bk == "rare" else Color(0.55, 0.95, 1.0))
+		for q in 5:
+			await get_tree().create_timer(0.09).timeout
+			get_viewport().get_texture().get_image().save_png("%s/fx_%02d.png" % [out, i])
+			i += 1
 	for k in frames:
 		await get_tree().create_timer(every).timeout
 		get_viewport().get_texture().get_image().save_png("%s/fx_%02d.png" % [out, i])
