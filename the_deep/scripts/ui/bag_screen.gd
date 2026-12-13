@@ -153,7 +153,10 @@ func handle_input() -> void:
 		var def: Dictionary = Data.items[it]
 		_actions = []
 		if def.has("use"):
-			_actions.append("Usar")
+			if def["use"].get("toggle", "") == "lamp":
+				_actions.append("Apagar" if Game.lamp_on() else "Encender")
+			else:
+				_actions.append("Usar")
 		if def.has("read"):
 			_actions.append("Leer")
 		if def.has("slot") and not Game.state["equipment"].values().has(it):
@@ -198,6 +201,11 @@ func _do(a: String, it: String) -> void:
 			st["health"] = minf(100.0, float(st["health"]) + float(u.get("health", 0)))
 			Audio.sfx("heal")
 			_toast("Usaste %s." % def["name"])
+			_fill(true)
+		"Apagar", "Encender":
+			Game.state["lamp_off"] = a == "Apagar"
+			Audio.sfx("menu_select")
+			_toast("Lámpara apagada. Quédate quieto y escucha." if a == "Apagar" else "Lámpara encendida.")
 			_fill(true)
 		"Leer":
 			await open_child("res://scripts/ui/lore_screen.gd", {"lore_id": def["read"]})

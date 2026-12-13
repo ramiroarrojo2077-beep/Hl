@@ -176,6 +176,43 @@ for i, c in enumerate(C, 1):
                 "rarity": rar, "behavior": beh, "speed": spd, "colors": cols, "extra": extra,
                 "desc": desc, "behavior_text": beh_txt, "special": special,
                 "glow": bool(extra.get("glow")) or arch == "angler"}
+# ---- comportamientos con mecánica propia (F4)
+# luminosa: se acerca a la lámpara en zonas oscuras y aumenta su brillo
+# paciente: sólo se deja ver con la lámpara apagada o si te quedas quieto a distancia
+out["lumiluz"]["behavior"] = "luminous"
+out["lumiluz"]["behavior_text"] = "Deriva lentamente y se acerca a cualquier luz. Si llevas la lámpara encendida en la oscuridad, te acompaña como un faro."
+out["corona"]["behavior"] = "luminous"
+out["corona"]["behavior_text"] = "Se acerca a la lámpara. Cuando un pulso de sonar la toca, se ilumina en anillos de luz para asustar."
+out["dragon"]["behavior"] = "patient"
+out["dragon"]["behavior_text"] = "Huye de la luz. Apaga la lámpara desde la mochila, quédate quieto y deja que se acerque."
+
+# ---- reacción al ser fotografiada (o al asustarse)
+REACT = {"curious": "approach", "school": "scatter", "shy": "flee", "crawl": "freeze", "static": "none",
+         "drift": "none", "territorial": "puff", "ambush": "puff", "burrow": "hide", "still_only": "fade",
+         "event": "none", "luminous": "glow", "patient": "fade", "calm": "flee"}
+for k, v in out.items():
+    v["react"] = REACT.get(v["behavior"], "none")
+out["pulpin"]["react"] = "ink"
+out["calamar"]["react"] = "ink"
+out["burbujin"]["react"] = "puff"   # "Infla el cuerpo cuando se asusta."
+out["corona"]["react"] = "glow"
+
+# ---- recompensa por el primer registro de especies raras (rareza >= 4)
+for k, v in out.items():
+    if v["rarity"] >= 4:
+        v["reward"] = {"perla": v["rarity"] - 2}
+
+# ---- notas de campo de Iris para especies raras (se desbloquean al registrarlas)
+NOTES = {
+ "caracola": "Iris: «Su canto coincide con tres notas de la señal. No sé si la imita o si la señal la imitó a ella.»",
+ "dragoncillo": "Iris: «Cinco minutos quieto y apareció. Tomi dice que fue suerte. Yo digo que fue paciencia.»",
+ "mantaruina": "Iris: «Vuelve a planear sobre la ciudad desde que el conducto funciona. Los vecinos sonríen cuando pasa.»",
+ "ballena": "Iris: «Grabé su canto completo. Tiene el mismo intervalo de tres pulsos que la señal profunda.»",
+ "marelux": "Iris: «Nadie la había descrito. Aparece donde la red cambió. Quizá siempre estuvo, esperando corrientes limpias.»",
+}
+for k, t in NOTES.items():
+    out[k]["note"] = t
+
 # condiciones de aparición de especies de evento
 out["mantaruina"]["cond"] = "flag:conducto_reparado"
 out["ballena"]["cond"] = "flag:eco_contacto"

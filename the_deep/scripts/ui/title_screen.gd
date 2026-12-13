@@ -30,8 +30,9 @@ var _slot := 0
 func build() -> void:
 	backdrop.color = Color(0.02, 0.05, 0.1)
 	bg = Control.new()
-	bg.size = Vector2(240, 160)
+	bg.size = Vector2(_sw(), 160)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.clip_contents = true
 	bg.draw.connect(_draw_bg)
 	body.add_child(bg)
 	logo = TextureRect.new()
@@ -55,25 +56,31 @@ func build() -> void:
 	list = ListView.new().setup(96, 4, 13)
 	list.position = Vector2(2, 5)
 	menu_box.add_child(list)
-	for i in 14:
-		_bubbles.append(Vector3(randf() * 240, randf() * 160, randf_range(6, 16)))
+	for i in int(14 * _sw() / 240.0):
+		_bubbles.append(Vector3(randf() * _sw(), randf() * 160, randf_range(6, 16)))
 	var known: Array = Data.creature_order.slice(0, 12)
-	for i in 5:
-		_fish.append({"id": known[randi() % known.size()], "x": randf() * 280 - 20, "y": randf_range(70, 140), "v": randf_range(6, 14) * (1 if randi() % 2 == 0 else -1)})
+	for i in int(5 * _sw() / 240.0):
+		_fish.append({"id": known[randi() % known.size()], "x": randf() * (_sw() + 40) - 20, "y": randf_range(70, 140), "v": randf_range(6, 14) * (1 if randi() % 2 == 0 else -1)})
 	_build_name()
 	Audio.play_music("title")
 
 
+## Ancho real de la pantalla en píxeles del juego (más de 240 en móviles alargados).
+func _sw() -> float:
+	return maxf(240.0, UIKit.screen().x)
+
+
 func _draw_bg() -> void:
+	var W := int(ceilf(_sw()))
 	# degradado por bandas (estilo 16 bits)
 	var cols := [Color("#2a7cb8"), Color("#2068a4"), Color("#1a5690"), Color("#15467a"), Color("#103866"), Color("#0c2c52"), Color("#08203e"), Color("#06162c")]
 	for i in cols.size():
-		bg.draw_rect(Rect2(0, i * 20, 240, 20), cols[i])
+		bg.draw_rect(Rect2(0, i * 20, W, 20), cols[i])
 		if i > 0:
-			for x in range(0, 240, 2):
+			for x in range(0, W, 2):
 				bg.draw_rect(Rect2(x + (i % 2), i * 20, 1, 1), cols[i - 1])
 	# rayos de luz
-	for k in 5:
+	for k in int(ceilf(W / 52.0)):
 		var x0 := 20.0 + k * 52.0 + sin(_t * 0.4 + k) * 8.0
 		for y in range(0, 110, 2):
 			var w := 6.0 + y * 0.12
@@ -85,7 +92,7 @@ func _draw_bg() -> void:
 		var sz: Vector2 = tex.region.size
 		bg.draw_texture_rect(tex, Rect2(Vector2(f["x"], f["y"]).floor(), sz * (Vector2(-1, 1) if f["v"] > 0 else Vector2.ONE)), false, Color(0.05, 0.14, 0.26, 0.85))
 	# arrecife inferior
-	for x in range(0, 240, 4):
+	for x in range(0, W, 4):
 		var h := 8 + int(5 * sin(x * 0.13) + 3 * sin(x * 0.41))
 		bg.draw_rect(Rect2(x, 160 - h, 4, h), Color("#0a1c30"))
 		if (x / 4) % 7 == 0:
@@ -102,14 +109,17 @@ func tick(delta: float) -> void:
 		var b: Vector3 = _bubbles[i]
 		b.y -= b.z * delta
 		if b.y < -4:
-			b = Vector3(randf() * 240, 164, randf_range(6, 16))
+			b = Vector3(randf() * _sw(), 164, randf_range(6, 16))
 		_bubbles[i] = b
 	for f in _fish:
 		f["x"] += f["v"] * delta
-		if f["x"] > 270:
+		if f["x"] > _sw() + 30:
 			f["x"] = -30
 		elif f["x"] < -30:
-			f["x"] = 270
+			f["x"] = _sw() + 30
+	# el fondo ocupa todo el ancho real; el contenido sigue centrado
+	bg.position = Vector2(-UIKit.center_offset().x, 0)
+	bg.size = Vector2(_sw(), 160)
 	logo.position.y = 22 + (1 if int(_t * 1.5) % 2 == 0 else 0)
 	press.visible = _state == "press" and int(_t * 2.0) % 2 == 0
 	bg.queue_redraw()

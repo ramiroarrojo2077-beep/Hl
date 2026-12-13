@@ -190,6 +190,9 @@ func _run_toasts() -> void:
 		var txt: String = t[0]
 		var ic: String = t[1]
 		var has_icon := Data.items.has(ic)
+		UIKit.style_label(toast_label, false, Color(1.0, 0.62, 0.45) if ic == "warn" else Color(0, 0, 0, 0))
+		if ic == "warn":
+			Audio.sfx("alarm", 1.3, -12.0)
 		toast_icon.visible = has_icon
 		if has_icon:
 			toast_icon.texture = UIKit.icon_item(ic)

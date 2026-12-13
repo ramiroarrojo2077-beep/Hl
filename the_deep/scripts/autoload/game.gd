@@ -173,7 +173,13 @@ func swim_speed_bonus() -> float:
 	return _stat("fins", "speed", 0.0)
 
 
+func lamp_on() -> bool:
+	return has_item("lampara") and not bool(state.get("lamp_off", false))
+
+
 func lamp_radius() -> float:
+	if bool(state.get("lamp_off", false)):
+		return 0.0
 	var r := 0.0
 	for it in state["inventory"].keys():
 		r = maxf(r, float(Data.items.get(it, {}).get("stats", {}).get("light", 0.0)))
@@ -218,6 +224,13 @@ func register_scan(id: String) -> bool:
 	if first:
 		entry["time"] = state["playtime"]
 		entry["map"] = state["map"]
+		# especies raras: recompensa del equipo de investigación (una sola vez)
+		var rw: Dictionary = Data.creatures.get(id, {}).get("reward", {})
+		if not rw.is_empty() and not bool(entry.get("rewarded", false)):
+			entry["rewarded"] = true
+			for it in rw.keys():
+				give(it, int(rw[it]), true)
+				toast.emit("Hallazgo raro: %s x%d" % [Data.item_name(it), int(rw[it])], it)
 	state["stats"]["photos"] = int(state["stats"]["photos"]) + 1
 	species_registered.emit(id, first)
 	check_quests()

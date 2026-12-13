@@ -5,6 +5,7 @@ const BEHAVIOR_NAMES := {
 	"curious": "Curiosa", "school": "En cardumen", "shy": "Tímida", "crawl": "Rastrera", "static": "Inmóvil",
 	"drift": "A la deriva", "burrow": "Se entierra", "calm": "Tranquila", "territorial": "Territorial",
 	"ambush": "Al acecho", "still_only": "Sólo ante la quietud", "event": "Aparición única",
+	"luminous": "Luminosa", "patient": "Sólo a oscuras y en calma",
 }
 
 var list: ListView
@@ -68,6 +69,30 @@ func build() -> void:
 	_update_preview()
 
 
+func _visited_region(r: String) -> bool:
+	var maps: Array = Data.world.get("regions", {}).get(r, {}).get("maps", [r])
+	for m in maps:
+		if m in Game.state["visited_maps"]:
+			return true
+	return false
+
+
+func _region_total(r: String) -> int:
+	var n := 0
+	for id in _ids:
+		if r in Data.creatures[id]["regions"]:
+			n += 1
+	return n
+
+
+func _region_known(r: String) -> int:
+	var n := 0
+	for id in _ids:
+		if r in Data.creatures[id]["regions"] and Game.species_known(id):
+			n += 1
+	return n
+
+
 func _region_name(r: String) -> String:
 	return Data.world.get("regions", {}).get(r, {}).get("name", r.capitalize())
 
@@ -103,11 +128,20 @@ func _update_preview() -> void:
 		preview.material = null if known else _sil
 	p_name.text = c["name"] if seen else "???"
 	if known:
-		p_info.text = "%s\n%s" % [_region_name(c["regions"][0]), c["depth"]]
+		var reg: String = c["regions"][0]
+		p_info.text = "%s\n%s\nRegión: %d/%d" % [_region_name(reg), c["depth"], _region_known(reg), _region_total(reg)]
+		if int(c["rarity"]) >= 4:
+			p_name.text += " ✦"
 	elif seen:
-		p_info.text = "Vista, sin registro.\nFotografiala."
+		p_info.text = "Vista, sin registro.\nFotografíala."
 	else:
-		p_info.text = "Sin datos."
+		# pista progresiva: la región se revela cuando ya la visitaste
+		var hint := ""
+		for r in c["regions"]:
+			if _visited_region(r):
+				hint = _region_name(r)
+				break
+		p_info.text = ("Pista: vive en\n%s." % hint) if hint != "" else "Sin datos."
 
 
 func tick(delta: float) -> void:
@@ -155,7 +189,8 @@ func _show_detail() -> void:
 	var c: Dictionary = Data.creatures[id]
 	var e: Dictionary = Game.state["species"].get(id, {})
 	var scans := int(e.get("scans", 0))
-	d_title.text = "N.º %03d  %s" % [int(c["num"]), c["name"]]
+	d_title.text = "N.º %03d  %s" % [int(c["num"]), c["name"]] + ("   ✦ ESPECIE RARA" if int(c["rarity"]) >= 4 else "")
+	UIKit.style_label(d_title, false, UIKit.GOLD if int(c["rarity"]) >= 4 else Color(0, 0, 0, 0))
 	var sf: NinePatchRect = d_sprite.get_parent()
 	(sf.get_node("bg") as ColorRect).color = _region_color(c["regions"][0]).darkened(0.35)
 	_set_sprite(d_sprite, id, Rect2(6, 6, 84, 64), 0)
@@ -176,14 +211,17 @@ func _detail_text() -> void:
 	var c: Dictionary = Data.creatures[id]
 	var scans := int(Game.state["species"].get(id, {}).get("scans", 0))
 	var t := ""
+	var pages := 3 if c.has("note") else 2
 	if d_page == 0:
 		t = str(c["desc"])
+	elif d_page == 2:
+		t = "*Nota de campo* — " + str(c["note"])
 	elif scans >= 3 or c["behavior"] == "event":
 		t = "*Conducta:* %s\n*Rasgo:* %s" % [c["behavior_text"], c["special"]]
 	else:
 		t = "*Conducta:* se desbloquea con 3 fotografías (%d/3).\n*Rasgo:* %s" % [scans, c["special"]]
 	var lines := UIKit.wrap(t, 222)
-	d_text.text = UIKit.markup("\n".join(lines.slice(0, 4)), UIKit.BLUE) + ("  ▶" if d_page == 0 else "")
+	d_text.text = UIKit.markup("\n".join(lines.slice(0, 4)), UIKit.BLUE) + ("  ▶" if d_page < pages - 1 else "")
 
 
 func handle_input() -> void:
@@ -192,8 +230,9 @@ func handle_input() -> void:
 			Audio.sfx("menu_back")
 			detail.visible = false
 			return
-		if Controls.ui_pressed("a") or Controls.ui_dir("right") and d_page == 0:
-			d_page = 1 - d_page
+		var pages := 3 if Data.creatures[_ids[list.index]].has("note") else 2
+		if Controls.ui_pressed("a") or Controls.ui_dir("right") and d_page < pages - 1:
+			d_page = (d_page + 1) % pages
 			Audio.sfx("menu_move")
 			_detail_text()
 			return

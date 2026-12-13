@@ -16,6 +16,7 @@ var from_c6 := false
 var ending := "a"
 var side := false
 var radio := false
+var creatures_mode := false
 const CKPT := "user://bot_checkpoint_c6.json"
 
 
@@ -33,6 +34,8 @@ func _ready() -> void:
 			side = true
 		if a == "--from-c6":
 			from_c6 = true
+		if a == "--creatures":
+			creatures_mode = true
 	Settings.text_speed = 3
 	Engine.max_fps = 60
 	main = load("res://scenes/main.tscn").instantiate()
@@ -43,6 +46,10 @@ func _ready() -> void:
 	var layer: Node = main.get_node_or_null("TitleLayer")
 	if layer:
 		layer.queue_free()
+	if creatures_mode:
+		await run_creatures()
+		_finish()
+		return
 	if from_c6:
 		# punto de control guardado por una corrida --full anterior (ranura 3)
 		var ck := FileAccess.get_file_as_string(CKPT)
@@ -75,6 +82,168 @@ func _ready() -> void:
 	if full and failures.is_empty():
 		await run_story()
 	_finish()
+
+
+# ------------------------------------------------------------------ criaturas (F4)
+func _spawn_c(sp: String, off: Vector2) -> Creature:
+	var c := Creature.new()
+	world.entities.add_child(c)
+	c.setup(world, sp, world.player.position + Vector2(8, 8) + off)
+	world.creatures.append(c)
+	return c
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func _open_area(r: int) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	for y in range(r, world.mh - r):
+		for x in range(r, world.mw - r):
+			var ok := true
+			for dy in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					if not world.tile_walkable(Vector2i(x + dx, y + dy)):
+						ok = false
+						break
+				if not ok:
+					break
+			if ok:
+				return Vector2i(x, y)
+	return best
+
+
+func run_creatures() -> void:
+	Game.new_game("Bot")
+	for f in ["pro_llegada", "pro_reunion", "pro_salida", "pro_tutorial_luma", "pro_senal", "equipo_listo"]:
+		Game.state["flags"][f] = true
+	Game.give("camara", 1, true)
+	Game.give("lampara", 1, true)
+	Game.give("traje_basico", 1, true)
+	Game.give("tanque_basico", 1, true)
+	Game.state["map"] = "luma"
+	Game.state["x"] = 21
+	Game.state["y"] = 8
+	main.world = World.new()
+	main.add_child(main.world)
+	main.world.start(false)
+	world = main.world
+	cheat_air = true
+	await _wait(1.5)
+	var open := _open_area(4)
+	check(open.x >= 0, "zona abierta para las pruebas")
+	world.player.place(open, "down")
+	for c in world.creatures:
+		if is_instance_valid(c):
+			c.queue_free()
+	world.creatures.clear()
+	await _frames(5)
+	# cardumen: giros coordinados
+	var lead := _spawn_c("rayaluz", Vector2(0, -40))
+	var mates: Array = []
+	for i in 4:
+		var m := _spawn_c("rayaluz", Vector2(randf_range(-10, 10), -40 + randf_range(-8, 8)))
+		m.leader = lead
+		m.offset = Vector2(randf_range(-16, 16), randf_range(-12, 12))
+		mates.append(m)
+	var h0 := lead.heading
+	var turned := false
+	for k in 30:
+		await _wait(0.2)
+		if lead.heading.distance_to(h0) > 0.3:
+			turned = true
+	check(turned, "cardumen: el líder cambia de rumbo")
+	var maxd := 0.0
+	for m in mates:
+		maxd = maxf(maxd, m.position.distance_to(lead.position))
+	check(maxd < 48.0, "cardumen: los demás mantienen la formación (%.0f px)" % maxd)
+	var expected: Vector2 = lead.position + mates[0].offset.rotated(lead.heading.angle())
+	check(mates[0].target.distance_to(expected) < 2.0, "cardumen: la formación gira con el rumbo")
+	lead.scatter(Vector2.LEFT)
+	await _frames(2)
+	check(lead._scatter_t > 0.0 and mates[0].target.distance_to(lead.position + mates[0].offset.rotated(lead.heading.angle())) > 2.0, "cardumen: se dispersa al asustarse")
+	for c in [lead] + mates:
+		c.queue_free()
+	world.creatures.clear()
+	# curiosa: se acerca y rodea
+	var cu := _spawn_c("burbujin", Vector2(64, 0))
+	await _wait(4.0)
+	var dcu := cu.position.distance_to(world.player.position + Vector2(8, 8))
+	check(dcu < 40.0, "curiosa: se acerca y te rodea (%.0f px)" % dcu)
+	cu.queue_free()
+	world.creatures.clear()
+	# territorial: aviso, embestida, regreso
+	Game.state["health"] = 100.0
+	cheat_air = false
+	var te := _spawn_c("flamaleta", Vector2(30, 0))
+	var warned := false
+	var charged := false
+	var returned := false
+	for k in 60:
+		await _wait(0.05)
+		warned = warned or te._warn_t > 0.0
+		charged = charged or te._charging
+		returned = returned or te._returning
+	check(warned, "territorial: avisa antes de atacar")
+	check(charged, "territorial: embiste")
+	check(returned, "territorial: vuelve a su sitio")
+	check(float(Game.state["health"]) < 100.0, "territorial: el golpe resta salud")
+	cheat_air = true
+	check(world._cause_t.size() > 0, "aviso de causa del daño mostrado")
+	te.queue_free()
+	world.creatures.clear()
+	Game.state["health"] = 100.0
+	# reacción con tinta
+	var pu := _spawn_c("pulpin", Vector2(30, 0))
+	var before := world.fx_root.get_child_count()
+	pu.react("ink")
+	await _frames(2)
+	check(world.fx_root.get_child_count() > before, "pulpo: suelta tinta al asustarse")
+	pu.queue_free()
+	world.creatures.clear()
+	# luminosa en zona oscura: se acerca a la lámpara encendida
+	world.meta["dark"] = true
+	Game.state["lamp_off"] = false
+	var lu := _spawn_c("lumiluz", Vector2(70, 0))
+	await _wait(5.0)
+	var dlu := lu.position.distance_to(world.player.position + Vector2(8, 8))
+	check(dlu < 50.0, "luminosa: sigue a la lámpara (%.0f px)" % dlu)
+	check(lu._glow_boost > 0.3, "luminosa: brilla más cerca de la luz")
+	check(float(lu.light().get("r", 0.0)) > 30.0, "luminosa: ilumina la zona oscura")
+	lu.queue_free()
+	world.creatures.clear()
+	# paciencia: con la lámpara encendida no aparece; apagada y quieto, sí
+	var pa := _spawn_c("dragon", Vector2(50, 0))
+	await _wait(5.0)
+	check(pa._vis < 0.1, "paciente: con la lámpara encendida no aparece")
+	Game.state["lamp_off"] = true
+	check(not Game.lamp_on() and Game.lamp_radius() == 0.0, "la lámpara se apaga")
+	var seen := false
+	for k in 40:
+		await _wait(0.25)
+		if pa.is_scannable():
+			seen = true
+			break
+	check(seen, "paciente: aparece a oscuras si te quedas quieto")
+	check(pa.position.distance_to(world.player.position + Vector2(8, 8)) > 20.0, "paciente: guarda distancia")
+	Game.state["lamp_off"] = false
+	pa.queue_free()
+	world.creatures.clear()
+	world.meta["dark"] = false
+	# especie de evento: recorre trayectos largos
+	var ev := _spawn_c("ballena", Vector2(0, 0))
+	await _wait(0.5)
+	check(ev.target.distance_to(ev.position) > 24.0, "evento: trayecto largo")
+	ev.queue_free()
+	world.creatures.clear()
+	# recompensa única por especie rara
+	var p0 := Game.count("perla")
+	Game.register_scan("dragoncillo")
+	check(Game.count("perla") == p0 + 2, "especie rara: recompensa al primer registro")
+	Game.register_scan("dragoncillo")
+	check(Game.count("perla") == p0 + 2, "especie rara: la recompensa no se repite")
+	await _wait(1.0)
 
 
 ## Resolución de expresiones por personaje (F3).

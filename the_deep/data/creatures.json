@@ -30,6 +30,7 @@
   "behavior_text": "Se acerca a todo lo que brilla. Si te quedas quieto, te rodea dos o tres veces antes de seguir su camino.",
   "special": "Infla el cuerpo cuando se asusta.",
   "glow": false,
+  "react": "puff",
   "sheet": {
    "x": 0,
    "y": 0,
@@ -70,6 +71,7 @@
   "behavior_text": "El cardumen sigue a un líder. Cuando algo grande se acerca, se dispersa y se vuelve a reunir más lejos.",
   "special": "Sus rayas reflejan la luz del sol filtrada por el agua.",
   "glow": false,
+  "react": "scatter",
   "sheet": {
    "x": 64,
    "y": 0,
@@ -103,6 +105,7 @@
   "behavior_text": "Huye hacia las praderas de algas si te acercas rápido. Acércate despacio, sin correr.",
   "special": "Cambia del rosa al naranja según el coral que lo rodea.",
   "glow": false,
+  "react": "flee",
   "sheet": {
    "x": 128,
    "y": 0,
@@ -137,6 +140,7 @@
   "behavior_text": "Recorre siempre la misma ruta entre dos refugios. Si le bloqueas el paso, levanta las pinzas.",
   "special": "Entierra comida para más tarde y casi nunca la encuentra.",
   "glow": false,
+  "react": "freeze",
   "sheet": {
    "x": 192,
    "y": 0,
@@ -170,6 +174,7 @@
   "behavior_text": "Se desplaza menos de un metro por hora. Los registros muestran que gira para mirar hacia la corriente.",
   "special": "Puede regenerar un brazo perdido.",
   "glow": false,
+  "react": "none",
   "sheet": {
    "x": 0,
    "y": 16,
@@ -207,6 +212,7 @@
   "behavior_text": "No nada contra la corriente: se deja llevar. Las corrientes del arrecife la arrastran de un lado a otro.",
   "special": "Su campana late al ritmo de una respiración lenta.",
   "glow": false,
+  "react": "none",
   "sheet": {
    "x": 64,
    "y": 16,
@@ -240,6 +246,7 @@
   "behavior_text": "Se esconde bajo la arena cuando te acercas. Asoma de nuevo cuando te alejas o te quedas quieto.",
   "special": "Las colonias se mecen todas en la misma dirección.",
   "glow": false,
+  "react": "hide",
   "sheet": {
    "x": 128,
    "y": 16,
@@ -273,6 +280,7 @@
   "behavior_text": "Sigue una ruta que nadie entiende del todo. Los registros indican que pasa cerca de cada baliza antigua.",
   "special": "Algunas tortugas del arrecife tienen más de cien años.",
   "glow": false,
+  "react": "flee",
   "sheet": {
    "x": 0,
    "y": 32,
@@ -312,6 +320,7 @@
   "behavior_text": "Si invades su territorio te embiste. Mantén distancia: no hace daño grave, pero empuja.",
   "special": "Comparte su hogar con una anémona que no lo pica.",
   "glow": false,
+  "react": "puff",
   "sheet": {
    "x": 96,
    "y": 32,
@@ -345,6 +354,7 @@
   "behavior_text": "Se queda inmóvil para pasar desapercibido. Si corres hacia él, se esconde en la pradera.",
   "special": "Su camuflaje engaña incluso al sonar.",
   "glow": false,
+  "react": "flee",
   "sheet": {
    "x": 160,
    "y": 32,
@@ -379,6 +389,7 @@
   "behavior_text": "Investiga a los buceadores. A veces te sigue unos pasos y luego pierde el interés.",
   "special": "Puede abrir frascos y válvulas por curiosidad.",
   "glow": false,
+  "react": "ink",
   "sheet": {
    "x": 0,
    "y": 48,
@@ -414,6 +425,7 @@
   "behavior_text": "No se mueve, pero pincha. Rodealo con cuidado: tocarlo cuesta un poco de salud.",
   "special": "Sus púas giran lentamente siguiendo las sombras.",
   "glow": false,
+  "react": "none",
   "sheet": {
    "x": 64,
    "y": 48,
@@ -447,6 +459,11 @@
   "behavior_text": "Su canto coincide con un fragmento de la señal profunda. Sólo se registró una vez, gracias a Peri.",
   "special": "La concha produce tres notas que se repiten como un pulso.",
   "glow": false,
+  "react": "none",
+  "reward": {
+   "perla": 2
+  },
+  "note": "Iris: «Su canto coincide con tres notas de la señal. No sé si la imita o si la señal la imitó a ella.»",
   "cond": "never",
   "sheet": {
    "x": 128,
@@ -483,6 +500,7 @@
   "behavior_text": "Se desliza sobre las rocas buscando esponjas. Es lenta pero nunca se detiene.",
   "special": "Sus colores varían entre individuos: no hay dos iguales.",
   "glow": false,
+  "react": "freeze",
   "sheet": {
    "x": 192,
    "y": 48,
@@ -522,6 +540,7 @@
   "behavior_text": "Defiende su claro de cualquier intruso. Embiste si te acercas demasiado.",
   "special": "Reconoce a los buceadores que ya vio antes.",
   "glow": false,
+  "react": "puff",
   "sheet": {
    "x": 0,
    "y": 64,
@@ -555,6 +574,11 @@
   "behavior_text": "Sólo aparece cuando el buceador permanece completamente quieto un buen rato.",
   "special": "Es tan tímido que casi nadie lo ha visto con sus propios ojos.",
   "glow": false,
+  "react": "fade",
+  "reward": {
+   "perla": 2
+  },
+  "note": "Iris: «Cinco minutos quieto y apareció. Tomi dice que fue suerte. Yo digo que fue paciencia.»",
   "sheet": {
    "x": 64,
    "y": 64,
@@ -594,6 +618,7 @@
   "behavior_text": "Nada tranquilo en la oscuridad. Reacciona al sonar girando hacia el origen del pulso.",
   "special": "Sus escamas captan vibraciones a varios metros.",
   "glow": false,
+  "react": "flee",
   "sheet": {
    "x": 128,
    "y": 64,
@@ -629,6 +654,7 @@
   "behavior_text": "Defiende sus cristales. Si te acercas, avanza de costado con las pinzas abiertas.",
   "special": "Los cristales de su caparazón brillan más cuando está alerta.",
   "glow": false,
+  "react": "puff",
   "sheet": {
    "x": 192,
    "y": 64,
@@ -651,7 +677,7 @@
   ],
   "depth": "20-200 m",
   "rarity": 2,
-  "behavior": "drift",
+  "behavior": "luminous",
   "speed": 7,
   "colors": [
    "#78f8d8",
@@ -663,9 +689,10 @@
    "glow": true
   },
   "desc": "Medusa bioluminiscente que ilumina los pasadizos de las cuevas.",
-  "behavior_text": "Deriva lentamente. Su luz atrae a pequeños peces que la usan como faro.",
+  "behavior_text": "Deriva lentamente y se acerca a cualquier luz. Si llevas la lámpara encendida en la oscuridad, te acompaña como un faro.",
   "special": "Emite luz propia: ilumina el entorno cercano.",
   "glow": true,
+  "react": "glow",
   "sheet": {
    "x": 0,
    "y": 80,
@@ -703,6 +730,7 @@
   "behavior_text": "Espera escondida y sale disparada si pasas muy cerca. Luego vuelve a su grieta.",
   "special": "Abre y cierra la boca para respirar: no está enojada, sólo respira.",
   "glow": false,
+  "react": "puff",
   "sheet": {
    "x": 64,
    "y": 80,
@@ -736,6 +764,7 @@
   "behavior_text": "Cuando usas el sonar cerca, se acerca a investigar el sonido.",
   "special": "Imita con su cuerpo el patrón de pulsos que escucha.",
   "glow": false,
+  "react": "approach",
   "sheet": {
    "x": 160,
    "y": 80,
@@ -769,6 +798,7 @@
   "behavior_text": "Golpea con fuerza a lo que se acerca a su madriguera. Mejor fotografiarlo de lejos.",
   "special": "Ve colores que los humanos no pueden ver.",
   "glow": false,
+  "react": "puff",
   "sheet": {
    "x": 0,
    "y": 96,
@@ -809,6 +839,7 @@
   "behavior_text": "Se acerca a observar a los visitantes. Los habitantes dicen que recuerda a cada persona.",
   "special": "Puede vivir más de cincuenta años.",
   "glow": false,
+  "react": "approach",
   "sheet": {
    "x": 64,
    "y": 96,
@@ -842,6 +873,7 @@
   "behavior_text": "Se mete en su urna si corres hacia él. Espera quieto y vuelve a asomarse.",
   "special": "Cambia de urna a medida que crece.",
   "glow": false,
+  "react": "flee",
   "sheet": {
    "x": 160,
    "y": 96,
@@ -878,6 +910,7 @@
   "behavior_text": "Viaja por los túneles de corriente. Donde hay corriente, hay peines.",
   "special": "Sus filas de cilios descomponen la luz en colores.",
   "glow": false,
+  "react": "none",
   "sheet": {
    "x": 0,
    "y": 112,
@@ -911,6 +944,11 @@
   "behavior_text": "Planea en círculos amplios sobre la ciudad. Sólo aparece con el conducto reparado.",
   "special": "Los habitantes la consideran señal de buena fortuna.",
   "glow": false,
+  "react": "none",
+  "reward": {
+   "perla": 2
+  },
+  "note": "Iris: «Vuelve a planear sobre la ciudad desde que el conducto funciona. Los vecinos sonríen cuando pasa.»",
   "cond": "flag:conducto_reparado",
   "sheet": {
    "x": 64,
@@ -954,6 +992,7 @@
   "behavior_text": "Sube y baja en grupo. Su vientre emite una luz tenue que lo oculta desde abajo.",
   "special": "Fotóforos en el vientre: camuflaje con luz.",
   "glow": true,
+  "react": "scatter",
   "sheet": {
    "x": 192,
    "y": 112,
@@ -987,6 +1026,7 @@
   "behavior_text": "Se aleja disparado si te acercas rápido. Con paciencia, se puede observar de cerca.",
   "special": "Su transparencia lo vuelve casi invisible en el agua azul.",
   "glow": false,
+  "react": "ink",
   "sheet": {
    "x": 0,
    "y": 136,
@@ -1021,6 +1061,7 @@
   "behavior_text": "Avanza muy despacio dejando surcos en el limo. Nunca se apura.",
   "special": "Recicla los nutrientes que caen desde la superficie.",
   "glow": false,
+  "react": "freeze",
   "sheet": {
    "x": 64,
    "y": 136,
@@ -1054,6 +1095,11 @@
   "behavior_text": "Aparece en el Borde Azul después de que ECO recibe nueva información. Su canto se parece a la señal.",
   "special": "Su canto puede oírse a cientos de kilómetros.",
   "glow": false,
+  "react": "none",
+  "reward": {
+   "perla": 3
+  },
+  "note": "Iris: «Grabé su canto completo. Tiene el mismo intervalo de tres pulsos que la señal profunda.»",
   "cond": "flag:eco_contacto",
   "sheet": {
    "x": 0,
@@ -1089,6 +1135,7 @@
   "behavior_text": "Curioso y sin miedo: se acerca a la luz de la lámpara.",
   "special": "Aletea con sus 'orejas' para nadar.",
   "glow": false,
+  "react": "approach",
   "sheet": {
    "x": 192,
    "y": 152,
@@ -1122,6 +1169,7 @@
   "behavior_text": "Retrae su penacho rojo cuando algo se acerca demasiado.",
   "special": "Vive sin luz solar gracias a bacterias que usan el calor.",
   "glow": false,
+  "react": "none",
   "sheet": {
    "x": 0,
    "y": 176,
@@ -1157,6 +1205,7 @@
   "behavior_text": "Se agrupa cerca del agua caliente y mueve las pinzas como si bailara.",
   "special": "Cultiva bacterias en los pelos de sus pinzas.",
   "glow": false,
+  "react": "flee",
   "sheet": {
    "x": 64,
    "y": 176,
@@ -1197,6 +1246,7 @@
   "behavior_text": "Defiende las chimeneas calientes. Embiste a quien se acerca a su fuente.",
   "special": "Tolera temperaturas que cocinarían a otros peces.",
   "glow": true,
+  "react": "puff",
   "sheet": {
    "x": 128,
    "y": 176,
@@ -1232,6 +1282,7 @@
   "behavior_text": "Apenas se mueve. Su caparazón metálico refleja la luz de la lava.",
   "special": "Su armadura contiene hierro de las fuentes termales.",
   "glow": false,
+  "react": "none",
   "sheet": {
    "x": 192,
    "y": 176,
@@ -1267,6 +1318,7 @@
   "behavior_text": "Espera inmóvil con su luz encendida. Si te acercas, se lanza hacia ti y vuelve a su sitio.",
   "special": "Su señuelo brilla gracias a bacterias luminosas.",
   "glow": true,
+  "react": "puff",
   "sheet": {
    "x": 0,
    "y": 192,
@@ -1288,7 +1340,7 @@
   ],
   "depth": "1000-2000 m",
   "rarity": 3,
-  "behavior": "shy",
+  "behavior": "patient",
   "speed": 26,
   "colors": [
    "#1a1a28",
@@ -1299,9 +1351,10 @@
    "glow": true
   },
   "desc": "Pez negro como la tinta con hileras de luces a lo largo del cuerpo.",
-  "behavior_text": "Huye de la luz. Apaga la lámpara un momento... o acércate con cuidado.",
+  "behavior_text": "Huye de la luz. Apaga la lámpara desde la mochila, quédate quieto y deja que se acerque.",
   "special": "Produce luz roja, invisible para la mayoría de las especies.",
   "glow": true,
+  "react": "fade",
   "sheet": {
    "x": 64,
    "y": 192,
@@ -1336,6 +1389,7 @@
   "behavior_text": "Patrulla el fondo en línea recta. Puede pasar meses sin comer.",
   "special": "Se enrolla como una pelota si se siente amenazado.",
   "glow": false,
+  "react": "freeze",
   "sheet": {
    "x": 160,
    "y": 192,
@@ -1357,7 +1411,7 @@
   ],
   "depth": "500-4000 m",
   "rarity": 3,
-  "behavior": "drift",
+  "behavior": "luminous",
   "speed": 6,
   "colors": [
    "#d83848",
@@ -1370,9 +1424,10 @@
    "crown": true
   },
   "desc": "Medusa de color rojo intenso con una corona de tentáculos.",
-  "behavior_text": "Cuando algo la toca, se ilumina en anillos de luz para asustar.",
+  "behavior_text": "Se acerca a la lámpara. Cuando un pulso de sonar la toca, se ilumina en anillos de luz para asustar.",
   "special": "El rojo es invisible en la profundidad: ahí abajo es negra.",
   "glow": true,
+  "react": "glow",
   "sheet": {
    "x": 0,
    "y": 208,
@@ -1410,6 +1465,11 @@
   "behavior_text": "Aparece después de la decisión final. Su presencia cambia según el destino de la red.",
   "special": "Su cuerpo emite el mismo patrón de tres pulsos que la señal.",
   "glow": true,
+  "react": "none",
+  "reward": {
+   "perla": 3
+  },
+  "note": "Iris: «Nadie la había descrito. Aparece donde la red cambió. Quizá siempre estuvo, esperando corrientes limpias.»",
   "cond": "ending:A | ending:B | ending:C",
   "sheet": {
    "x": 64,

@@ -163,11 +163,14 @@
  "lampara": {
   "name": "Lámpara de profundidad",
   "cat": "herramienta",
-  "desc": "Ilumina las zonas oscuras. Permite entrar a cuevas y fosas.",
+  "desc": "Ilumina las zonas oscuras. Permite entrar a cuevas y fosas. Se puede apagar desde la mochila: algunas especies sólo se acercan a oscuras.",
   "icon": 20,
   "key": true,
   "stats": {
    "light": 64
+  },
+  "use": {
+   "toggle": "lamp"
   },
   "stack": 1
  },

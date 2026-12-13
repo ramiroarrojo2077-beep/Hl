@@ -32,7 +32,7 @@ ITEMS = {
     "sonar_res": ("Sonar resonante", "herramienta", "Mejora del sonar: su pulso triple abre puertas sónicas y activa nodos de memoria.", {"key": True}),
     "radiobaliza": ("Radiobaliza", "herramienta", "Llama al minisubmarino de Pelagia. Úsala fuera de la estación para volver a casa.", {"key": True, "use": {"dialogue": "sub_llamar"}}),
     "cortador": ("Cortador de algas", "herramienta", "Corta las algas endurecidas que bloquean los senderos.", {"key": True}),
-    "lampara": ("Lámpara de profundidad", "herramienta", "Ilumina las zonas oscuras. Permite entrar a cuevas y fosas.", {"key": True, "stats": {"light": 64}}),
+    "lampara": ("Lámpara de profundidad", "herramienta", "Ilumina las zonas oscuras. Permite entrar a cuevas y fosas. Se puede apagar desde la mochila: algunas especies sólo se acercan a oscuras.", {"key": True, "stats": {"light": 64}, "use": {"toggle": "lamp"}}),
     "botas_anclaje": ("Botas de anclaje", "herramienta", "Te mantienen firme: puedes caminar contra las corrientes.", {"key": True}),
     "modulo_termico": ("Módulo térmico", "herramienta", "Regula la temperatura del traje en aguas muy calientes o heladas.", {"key": True, "stats": {"thermal": 1}}),
     # equipo

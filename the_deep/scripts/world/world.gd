@@ -904,6 +904,7 @@ func try_scan() -> void:
 	Audio.sfx("shutter")
 	flash(Color(1, 1, 1, 0.75), 0.25)
 	c.flash = 1.0
+	c.react()
 	var first := Game.register_scan(c.species)
 	if not first:
 		var sc := int(Game.state["species"][c.species]["scans"])
@@ -934,6 +935,8 @@ func use_sonar() -> void:
 		if is_instance_valid(c) and c.position.distance_to(player.position) < 112.0:
 			if c.behavior in ["burrow", "shy"]:
 				c.hidden_state = false
+			if c.behavior == "luminous":
+				c.react("glow")
 			if c.species == "rayaeco" or c.species == "ciegolum":
 				c.target = player.position
 	if res:
@@ -1029,10 +1032,32 @@ func _survival(delta: float) -> void:
 		_o2_warn = 0
 
 
-func hurt_player(amount: float, from: Vector2) -> void:
+## Avisos de causa (por qué baja la salud o el oxígeno), sin repetirlos seguido.
+var _cause_t: Dictionary = {}
+
+
+func warn_cause(text: String, every := 8.0) -> void:
+	if text == "":
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_cause_t.get(text, -999.0)) < every:
+		return
+	_cause_t[text] = now
+	hud.toast(text, "warn")
+
+
+func spawn_ink(pos: Vector2) -> void:
+	var ink := preload("res://scripts/fx/ink.gd").new()
+	ink.position = pos
+	fx_root.add_child(ink)
+	Audio.sfx("bubbles", 0.8, -6.0)
+
+
+func hurt_player(amount: float, from: Vector2, cause := "") -> void:
 	if _hurt_cd > 0.0 or director.busy or transitioning:
 		return
 	_hurt_cd = 1.2
+	warn_cause(cause)
 	Game.state["health"] = maxf(0.0, float(Game.state["health"]) - amount)
 	Audio.sfx("hurt")
 	shake(2.0, 0.25)

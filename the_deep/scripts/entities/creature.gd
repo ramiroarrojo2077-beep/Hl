@@ -24,6 +24,16 @@ var _vis := 1.0
 var flash := 0.0
 var _w := 16
 var _h := 16
+var heading := Vector2.RIGHT   # dirección del cardumen (líder)
+var _turn_t := 0.0
+var _scatter_t := 0.0
+var _returning := false
+var _warn_t := 0.0
+var _startle_t := 0.0
+var _glow_boost := 0.0
+var _puff := 0.0
+var _freeze_t := 0.0
+var _cruise := Vector2.ZERO
 
 
 func setup(w, sp: String, pos: Vector2) -> void:
@@ -31,8 +41,8 @@ func setup(w, sp: String, pos: Vector2) -> void:
 	species = sp
 	def = Data.creatures[sp]
 	behavior = def.get("behavior", "calm")
-	if behavior == "event":
-		behavior = "calm" if def.get("arch", "") not in ["snail"] else "static"
+	if behavior == "event" and def.get("arch", "") == "snail":
+		behavior = "static"
 	speed = float(def.get("speed", 16))
 	position = pos
 	home = pos
@@ -50,8 +60,10 @@ func setup(w, sp: String, pos: Vector2) -> void:
 	sprite.material = mat
 	add_child(sprite)
 	_anim = randf() * 4.0
-	if behavior == "still_only":
+	if behavior in ["still_only", "patient"]:
 		_vis = 0.0
+	heading = Vector2.RIGHT.rotated(randf() * TAU)
+	_turn_t = randf_range(1.5, 3.5)
 	_retarget = randf_range(0.5, 2.0)
 
 
@@ -71,33 +83,49 @@ func _process(delta: float) -> void:
 	var p: Vector2 = world.player.position + Vector2(8, 8)
 	var to_p := p - position
 	var dist := to_p.length()
+	_startle_t = maxf(0.0, _startle_t - delta)
+	_glow_boost = maxf(0.0, _glow_boost - delta * 0.8)
+	_puff = maxf(0.0, _puff - delta * 1.5)
+	if _freeze_t > 0.0:
+		_freeze_t -= delta
+		target = position
+		vel = Vector2.ZERO
+		_animate(delta)
+		return
 	match behavior:
 		"calm", "crawl":
-			_wander(delta, 3.0 * 16.0 if behavior == "calm" else 2.0 * 16.0)
-		"school":
-			if leader and is_instance_valid(leader):
-				target = leader.position + offset
-				if dist < 26.0 and world.player.running:
-					target = position - to_p.normalized() * 40.0
+			if behavior == "calm" and dist < 30.0 and world.player.running:
+				target = position - to_p.normalized() * 36.0
 			else:
-				_wander(delta, 5.0 * 16.0)
+				_wander(delta, 3.0 * 16.0 if behavior == "calm" else 2.0 * 16.0)
+		"school":
+			_school(delta, dist, to_p)
 		"drift":
 			_wander(delta, 2.5 * 16.0)
-			var cur: Vector2 = world.current_at(position)
-			if cur != Vector2.ZERO:
-				vel += cur * 30.0 * delta
+			_drift_current(delta)
+		"luminous":
+			_luminous(delta, dist, p)
 		"shy":
 			if hidden_state:
 				_hide_t -= delta
-				if _hide_t <= 0.0 and dist > 44.0:
+				if _hide_t <= 0.0 and dist > 44.0 and not world.player.running:
 					hidden_state = false
 			elif (dist < 64.0 and world.player.running) or dist < 18.0:
 				_hide()
 			else:
 				_wander(delta, 2.5 * 16.0)
 		"curious":
-			if dist < 96.0 and _cooldown <= 0.0:
-				var orbit := Vector2(cos(_t * 0.9), sin(_t * 0.9)) * 22.0
+			if _startle_t > 0.0:
+				target = position - to_p.normalized() * 30.0
+			elif dist < 40.0 and world.player.running:
+				# un movimiento brusco la asusta: retrocede y vuelve más tarde
+				_startle_t = 2.5
+				_cooldown = 4.0
+				_t = 0.0
+			elif dist < 96.0 and _cooldown <= 0.0:
+				# se acerca y te rodea
+				var r := 18.0 + _w * 0.4
+				var orbit := Vector2(cos(_t * 0.9), sin(_t * 0.9)) * r
 				target = p + orbit
 				if _t > 14.0:
 					_cooldown = 6.0
@@ -109,7 +137,7 @@ func _process(delta: float) -> void:
 		"static":
 			target = position
 			if dist < 12.0 and def.get("arch", "") == "urchin" and _cooldown <= 0.0:
-				world.hurt_player(6.0, position)
+				world.hurt_player(6.0, position, "Te pinchaste con un erizo.")
 				_cooldown = 1.5
 		"burrow":
 			if hidden_state:
@@ -120,18 +148,127 @@ func _process(delta: float) -> void:
 				hidden_state = true
 				_hide_t = 2.5
 			target = position
-		"still_only":
-			var want: bool = world.player.idle_time > 4.0 and dist < 96.0
-			_vis = move_toward(_vis, 1.0 if want else 0.0, delta * (0.8 if want else 2.5))
-			if want and _vis < 0.1:
-				# aparece cerca del jugador, entre las algas
-				var spot: Vector2 = world.random_water_near(p, 40.0)
-				if spot != Vector2.ZERO:
-					position = spot
-					target = spot
-			_wander(delta, 1.0 * 16.0)
+		"still_only", "patient":
+			_patient(delta, dist, p)
+		"event":
+			_event_cruise(delta)
 	_move(delta)
 	_animate(delta)
+
+
+## Cardumen: el líder cambia de rumbo cada pocos segundos y todos giran a la vez,
+## manteniendo la formación rotada según el rumbo. Si algo grande se acerca deprisa,
+## el grupo se dispersa y se reagrupa más lejos.
+func _school(delta: float, dist: float, to_p: Vector2) -> void:
+	var lead: Creature = leader if leader and is_instance_valid(leader) else self
+	if dist < 30.0 and world.player.running and lead._scatter_t <= 0.0:
+		lead.scatter(-to_p.normalized())
+	if lead == self:
+		_scatter_t = maxf(0.0, _scatter_t - delta)
+		_turn_t -= delta
+		var ahead := position + heading * 28.0
+		if _turn_t <= 0.0 or not world.creature_can_be(ahead, species) or position.distance_to(home) > 7.0 * 16.0:
+			_turn_t = randf_range(2.0, 4.0)
+			var back_home := (home - position).normalized() if position.distance_to(home) > 5.0 * 16.0 else Vector2.ZERO
+			for i in 8:
+				var h := (heading.rotated(randf_range(-2.2, 2.2)) + back_home).normalized()
+				if world.creature_can_be(position + h * 28.0, species):
+					heading = h
+					break
+		target = position + heading * (40.0 if _scatter_t > 0.0 else 22.0)
+	else:
+		if lead._scatter_t > 0.0:
+			# dispersión: cada uno sale por su lado, en el rumbo general de huida
+			target = position + (lead.heading + offset.normalized() * 0.9).normalized() * 34.0
+		else:
+			target = lead.position + offset.rotated(lead.heading.angle())
+
+
+func scatter(away: Vector2) -> void:
+	heading = away
+	_scatter_t = 1.6
+	_turn_t = 1.6
+
+
+func _drift_current(delta: float) -> void:
+	var cur: Vector2 = world.current_at(position)
+	if cur != Vector2.ZERO:
+		vel += cur * 30.0 * delta
+
+
+## Luminosa: en zonas oscuras se acerca a la lámpara y brilla más; ilumina su entorno.
+func _luminous(delta: float, dist: float, p: Vector2) -> void:
+	var dark: bool = world.meta.get("dark", false)
+	if dark and Game.lamp_on() and dist < 88.0:
+		var side := Vector2(cos(_t * 0.5 + home.x), sin(_t * 0.5 + home.y)) * 26.0
+		target = p + side
+		_glow_boost = minf(1.0, _glow_boost + delta * 1.2)
+	else:
+		_wander(delta, 2.5 * 16.0)
+	_drift_current(delta)
+
+
+## Paciencia: sólo aparece si te quedas quieto un rato, a distancia, y —en zonas
+## oscuras— con la lámpara apagada. Si te acercas demasiado o corres, se desvanece.
+func _patient(delta: float, dist: float, p: Vector2) -> void:
+	var need_idle := 4.0 if behavior == "still_only" else 2.5
+	var dark: bool = world.meta.get("dark", false)
+	var light_ok: bool = not (dark and Game.lamp_on()) if behavior == "patient" else true
+	var want: bool = world.player.idle_time > need_idle and dist < 104.0 and light_ok
+	if behavior == "patient" and not light_ok:
+		want = false
+	if dist < 20.0 or world.player.running:
+		want = false
+	_vis = move_toward(_vis, 1.0 if want else 0.0, delta * (0.8 if want else 2.5))
+	if want and _vis < 0.1:
+		var spot: Vector2 = world.random_water_near(p, 44.0)
+		if spot != Vector2.ZERO and spot.distance_to(p) > 26.0:
+			position = spot
+			target = spot
+			home = spot
+	_wander(delta, 1.0 * 16.0)
+
+
+## Especies de evento: recorren el mapa en trayectos largos y lentos, sin huir.
+func _event_cruise(delta: float) -> void:
+	_retarget -= delta
+	if _retarget <= 0.0 or position.distance_to(target) < 6.0:
+		_retarget = randf_range(6.0, 10.0)
+		for i in 10:
+			var cand := home + Vector2(randf_range(-10, 10), randf_range(-7, 7)) * 16.0
+			if world.creature_can_be(cand, species):
+				target = cand
+				break
+
+
+## Reacción visible al ser fotografiada (o al pulso de sonar).
+func react(kind := "") -> void:
+	if kind == "":
+		kind = def.get("react", "none")
+	var p: Vector2 = world.player.position + Vector2(8, 8)
+	var away := (position - p).normalized()
+	match kind:
+		"approach":
+			target = p + away * 14.0
+		"scatter":
+			var lead: Creature = leader if leader and is_instance_valid(leader) else self
+			lead.scatter(away)
+		"flee", "ink":
+			target = position + away * 56.0
+			_startle_t = 2.0
+			if kind == "ink":
+				world.spawn_ink(center())
+		"freeze":
+			_freeze_t = 1.6
+		"puff":
+			_puff = 1.0
+		"glow":
+			_glow_boost = 1.0
+		"hide":
+			hidden_state = true
+			_hide_t = 2.5
+		"fade":
+			_vis = 0.7
 
 
 func _wander(delta: float, radius: float) -> void:
@@ -145,20 +282,38 @@ func _wander(delta: float, radius: float) -> void:
 				break
 
 
+## Territorial/emboscada: primero avisa (se infla y parpadea), luego embiste y
+## vuelve a su sitio. Mientras regresa no ataca: es el momento de pasar.
 func _aggressive(delta: float, dist: float, to_p: Vector2, p: Vector2) -> void:
 	var trigger := 3.0 * 16.0 if behavior == "territorial" else 1.6 * 16.0
+	if _returning:
+		target = home
+		if position.distance_to(home) < 6.0:
+			_returning = false
+		return
+	if _warn_t > 0.0:
+		_warn_t -= delta
+		target = position
+		_puff = 1.0
+		if dist > trigger * 1.4:
+			_warn_t = 0.0
+		elif _warn_t <= 0.0:
+			_charging = true
+		return
 	if _charging:
 		target = p
 		if dist < 11.0:
-			world.hurt_player(8.0, position)
+			world.hurt_player(8.0, position, "%s defiende su territorio." % def.get("name", ""))
 			_charging = false
+			_returning = true
 			_cooldown = 3.0
 		elif position.distance_to(home) > 6.0 * 16.0:
 			_charging = false
+			_returning = true
 			_cooldown = 2.0
 	elif _cooldown <= 0.0 and dist < trigger and not world.player_safe():
-		_charging = true
-		sprite.material.set_shader_parameter("amount", 0.0)
+		_warn_t = 0.8 if behavior == "territorial" else 0.35
+		Audio.sfx("emote", 0.7, -10.0)
 	else:
 		if behavior == "ambush":
 			target = home
@@ -192,6 +347,7 @@ func _move(delta: float) -> void:
 		_retarget = 0.0
 		if _charging:
 			_charging = false
+			_returning = true
 			_cooldown = 1.5
 	if absf(vel.x) > 2.0:
 		sprite.flip_h = vel.x > 0.0
@@ -210,6 +366,8 @@ func _animate(delta: float) -> void:
 	if behavior not in ["static", "crawl", "burrow"]:
 		bob = round(sin(_t * 2.0 + home.x) * 1.0)
 	sprite.position.y = -_h / 2.0 + 4 + bob
+	var sc := 1.0 + _puff * 0.25
+	sprite.scale = Vector2(sc, sc)
 	var a := _vis
 	if hidden_state:
 		a = 0.0 if behavior == "burrow" else 0.35
@@ -217,8 +375,8 @@ func _animate(delta: float) -> void:
 	if flash > 0.0:
 		flash = maxf(0.0, flash - delta * 3.0)
 		sprite.material.set_shader_parameter("amount", flash)
-	elif _charging:
-		sprite.material.set_shader_parameter("amount", 0.25 if int(_t * 10.0) % 2 == 0 else 0.0)
+	elif _charging or _warn_t > 0.0:
+		sprite.material.set_shader_parameter("amount", 0.35 if int(_t * 12.0) % 2 == 0 else 0.0)
 	else:
 		sprite.material.set_shader_parameter("amount", 0.0)
 
@@ -227,4 +385,8 @@ func light() -> Dictionary:
 	if not def.get("glow", false) or modulate.a < 0.3:
 		return {}
 	var c: Color = Color(def["colors"][1])
-	return {"pos": center(), "r": 26.0 if _w <= 16 else 40.0, "color": c, "flicker": 0.2}
+	var r := 26.0 if _w <= 16 else 40.0
+	if world.meta.get("dark", false):
+		r *= 1.5   # en la oscuridad su luz alumbra el entorno
+	r *= 1.0 + _glow_boost * 0.8
+	return {"pos": center(), "r": r, "color": c, "flicker": 0.2 + _glow_boost * 0.3}
