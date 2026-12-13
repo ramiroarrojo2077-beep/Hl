@@ -210,10 +210,12 @@ func run_creatures() -> void:
 	Game.state["health"] = 100.0
 	# reacción con tinta
 	var pu := _spawn_c("pulpin", Vector2(30, 0))
-	var before := world.fx_root.get_child_count()
+	var ink_script := preload("res://scripts/fx/ink.gd")
+	var inks_before := world.fx_root.get_children().filter(func(n): return n.get_script() == ink_script).size()
 	pu.react("ink")
 	await _frames(2)
-	check(world.fx_root.get_child_count() > before, "pulpo: suelta tinta al asustarse")
+	var inks_after := world.fx_root.get_children().filter(func(n): return n.get_script() == ink_script).size()
+	check(inks_after > inks_before, "pulpo: suelta tinta al asustarse")
 	pu.queue_free()
 	world.creatures.clear()
 	# luminosa en zona oscura: se acerca a la lámpara encendida

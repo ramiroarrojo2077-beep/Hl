@@ -100,3 +100,5 @@ firma con la misma clave, así que se instala encima de v1.0 sin perder los guar
 - B12: durante esta misma versión, la cápsula de descanso nueva de las Cuevas tapaba el pasillo
   a la zona sur (concha cantora, cámara secreta). Lo detectó el bot de misiones secundarias;
   el validador ahora revisa que ningún objeto ancho corte un paso.
+- Las especies que sólo aparecen con paciencia (dragoncillo) acuden a quien espera quieto en
+  su zona; antes había que estar, sin saberlo, a pocas casillas de ellas.

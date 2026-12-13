@@ -7,6 +7,7 @@ var def: Dictionary = {}
 var behavior := "calm"
 var speed := 16.0
 var home := Vector2.ZERO
+var _spawn_home := Vector2.ZERO  # dónde nació (no cambia al reaparecer)
 var target := Vector2.ZERO
 var vel := Vector2.ZERO
 var sprite: Sprite2D
@@ -46,6 +47,7 @@ func setup(w, sp: String, pos: Vector2) -> void:
 	speed = float(def.get("speed", 16))
 	position = pos
 	home = pos
+	_spawn_home = pos
 	target = pos
 	var sh: Dictionary = def["sheet"]
 	_w = int(sh["w"])
@@ -214,7 +216,9 @@ func _patient(delta: float, dist: float, p: Vector2) -> void:
 	var need_idle := 4.0 if behavior == "still_only" else 2.5
 	var dark: bool = world.meta.get("dark", false)
 	var light_ok: bool = not (dark and Game.lamp_on()) if behavior == "patient" else true
-	var want: bool = world.player.idle_time > need_idle and dist < 104.0 and light_ok
+	# acude a quien espera quieto en su zona, aunque en ese momento esté algo más lejos
+	var near: bool = dist < 104.0 or _spawn_home.distance_to(p) < 200.0
+	var want: bool = world.player.idle_time > need_idle and near and light_ok
 	if behavior == "patient" and not light_ok:
 		want = false
 	if dist < 20.0 or world.player.running:
