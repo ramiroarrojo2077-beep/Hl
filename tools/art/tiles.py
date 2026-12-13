@@ -12,12 +12,18 @@ Disposición del atlas (16 columnas de 16 px), compartida con el motor vía data
   fila 37: suelo alterno con bordes fundidos hacia el suelo base, por máscara de 4 vecinos iguales (0-15)
   fila 38: detalles sueltos sobre el suelo (transparentes, 16 por región; ver DECOR)
   fila 39: sombras de pared por lados (bit 1 arriba, 2 izquierda, 4 derecha: 0-7)
+  fila 40: decoración sobre la superficie de las paredes (16, transparentes)
+  filas 41-42: manchas de suelo A (oscura) y B (clara) por máscara de 4 vecinos, bordes tramados a transparente
+  fila 43: pradera variante B (anim 0-3, frente 4-7) | pradera rala de borde (anim 8-11, frente 12-15)
+  fila 44: decoración animada: 4 piezas de 4 cuadros (alga que se mece, anémona, burbujeo, planta que brilla)
+  fila 45: pradera abierta por el jugador (frente 0, rala 1) | colgantes de la cara de los acantilados 4-7
+  filas 46-51: praderas con el ciclo desfasado 1/2/3 cuadros (fila par: A 0-7 y B 8-15; impar: rala 0-7)
 """
 import json
 import math
 import os
 
-from px import Canvas, hexc, shade, mix, hue_shift_dark, dither, rng, ROOT
+from px import Canvas, hexc, shade, mix, hue_shift_dark, dither, rng, ROOT, BAYER4
 
 T = 16
 N, E, S, W, NE, SE, SW, NW = 1, 2, 4, 8, 16, 32, 64, 128
@@ -258,6 +264,67 @@ def draw_floor_detail(t, detail, r, extra, base, dark, light):
         t.rect(7, 7, 2, 2, e0)
 
 
+# ------------------------------------------------------------------ texturas continuas de pared
+_COBBLE = {}
+
+
+def cobble_cells(seed, nx=2, ny=3, wrap=T, squash=1.25):
+    """Celdas de Voronoi repetibles cada 16 px (las piedras siguen de un tile al siguiente).
+
+    Devuelve (cell[y][x], edge[y][x], light[y][x], shadow[y][x]): número de piedra, grieta,
+    borde iluminado (arriba/izquierda de la piedra) y borde en sombra (abajo/derecha).
+    """
+    key = (seed, nx, ny, squash)
+    if key in _COBBLE:
+        return _COBBLE[key]
+    r = rng(seed)
+    pts = []
+    for j in range(ny):
+        for i in range(nx):
+            pts.append(((i + 0.2 + r.random() * 0.6) * wrap / nx, (j + 0.2 + r.random() * 0.6) * wrap / ny))
+    cell = [[0] * T for _ in range(T)]
+    edge = [[False] * T for _ in range(T)]
+    for y in range(T):
+        for x in range(T):
+            ds = []
+            for k, (px_, py_) in enumerate(pts):
+                dx = min(abs(x + 0.5 - px_), wrap - abs(x + 0.5 - px_))
+                dy = min(abs(y + 0.5 - py_), wrap - abs(y + 0.5 - py_)) * squash
+                ds.append((dx * dx + dy * dy, k))
+            ds.sort()
+            cell[y][x] = ds[0][1]
+            edge[y][x] = math.sqrt(ds[1][0]) - math.sqrt(ds[0][0]) < 1.1
+    light = [[False] * T for _ in range(T)]
+    shadow = [[False] * T for _ in range(T)]
+    for y in range(T):
+        for x in range(T):
+            if edge[y][x]:
+                continue
+            if edge[(y - 1) % T][x] or edge[y][(x - 1) % T]:
+                light[y][x] = True
+            elif edge[(y + 1) % T][x] or edge[y][(x + 1) % T]:
+                shadow[y][x] = True
+    _COBBLE[key] = (cell, edge, light, shadow)
+    return _COBBLE[key]
+
+
+def paint_cobble(t, top, mid, seed, tones=(0.95, 1.0, 1.05, 0.92, 1.02, 0.98, 1.04, 0.96, 1.0), crack=None,
+                 nx=2, ny=3, squash=1.25):
+    cell, edge, light, shadow = cobble_cells(seed, nx, ny, squash=squash)
+    crack = crack or shade(mid, 0.9)
+    for y in range(T):
+        for x in range(T):
+            if edge[y][x]:
+                t.set(x, y, crack)
+                continue
+            c = shade(top, tones[cell[y][x] % len(tones)])
+            if light[y][x]:
+                c = shade(c, 1.12)
+            elif shadow[y][x]:
+                c = mix(c, mid, 0.55)
+            t.set(x, y, c)
+
+
 # ------------------------------------------------------------------ paredes autotile
 def wall_tile(style, palette, extra, mask, seed):
     top, mid, dark, hi = palette
@@ -267,7 +334,7 @@ def wall_tile(style, palette, extra, mask, seed):
     e = mask & E
     s = mask & S
     w = mask & W
-    face = 0 if s else 6  # altura de la cara frontal
+    face = 0 if s else 8  # altura de la cara frontal (acantilado en 3/4)
     # superficie superior
     for y in range(T):
         for x in range(T):
@@ -278,7 +345,11 @@ def wall_tile(style, palette, extra, mask, seed):
         fy = T - face
         for y in range(fy, T):
             for x in range(T):
-                c = mid if y < T - 2 else dark
+                c = mix(mid, dark, 0.22) if y < T - 2 else dark
+                if y in (fy + 1, fy + 2):
+                    c = mid                      # luz que baja por la cara
+                if y == T - 3 and dither(x, y, 0.5):
+                    c = dark                     # base en sombra, tramada
                 if style in ("bricks",):
                     c = mid if (y - fy) % 3 else dark
                 t.set(x, y, c)
@@ -342,25 +413,29 @@ def texture_top(t, style, palette, extra, r, mask):
     top, mid, dark, hi = palette
     e0, e1, e2 = extra
     if style == "rock":
-        for _ in range(9):
-            x, y = r.randrange(T), r.randrange(T)
-            t.set(x, y, shade(top, 0.88))
-            t.set(x + 1, y, shade(top, 0.94))
-        for _ in range(3):
-            x, y = r.randrange(T), r.randrange(T)
-            t.set(x, y, shade(top, 1.12))
-        if r.random() < 0.55:
+        # piedras encastradas que siguen de un tile a otro, con su borde de luz y de sombra
+        paint_cobble(t, top, mid, 4242, tones=(0.97, 1.03, 1.0, 0.95, 1.05, 0.99), crack=mix(top, mid, 0.6))
+        if r.random() < 0.5:
             x, y = r.randrange(2, 13), r.randrange(2, 9)
-            t.ellipse(x + 1, y + 1, 1.6, 1.3, e0 if r.random() < 0.5 else e1)
-            t.set(x, y, shade(e0, 1.3))
+            c = e0 if r.random() < 0.5 else e1
+            t.ellipse(x + 1, y + 1, 1.6, 1.3, c)
+            t.set(x, y + 1, shade(c, 1.3))
+            t.set(x + 2, y + 2, shade(c, 0.7))
     elif style == "reef":
-        for _ in range(6):
+        # cabezas de coral redondeadas: celdas con luz arriba y surcos oscuros entre ellas
+        paint_cobble(t, top, mid, 777, tones=(1.0, 0.92, 1.07, 0.96, 1.03, 0.9, 1.05), crack=mix(mid, dark, 0.3),
+                     nx=4, ny=4, squash=1.0)
+        cell, edge, light, shadow = cobble_cells(777, 4, 4, squash=1.0)
+        for _ in range(5):
             x, y = r.randrange(T), r.randrange(T)
-            c = [e0, e1, e2, hi][r.randrange(4)]
-            t.ellipse(x + 0.5, y + 0.5, 1.5, 1.5, c)
-            t.set(x, y, shade(c, 1.25))
-        for _ in range(8):
-            t.set(r.randrange(T), r.randrange(T), shade(top, 0.8))
+            if not edge[y][x]:
+                c = [e0, e1, e2, hi][r.randrange(4)]
+                t.set(x, y, c)
+                t.set(x, (y + 1) % T, shade(c, 0.7))
+        for y in range(1, T, 3):
+            for x in range((y // 3) % 2, T, 4):
+                if not edge[y][x] and not light[y][x]:
+                    t.set(x, y, shade(top, 0.86))   # pólipos
     elif style == "kelpwall":
         for x in range(0, T, 3):
             off = r.randrange(3)
@@ -382,6 +457,10 @@ def texture_top(t, style, palette, extra, r, mask):
             for x in range(T):
                 if y % 4 == 0 or (x + (4 if row % 2 else 0)) % 8 == 0:
                     t.set(x, y, mid)
+                elif y % 4 == 1:
+                    t.set(x, y, shade(top, 1.08))       # canto superior iluminado
+                elif y % 4 == 3:
+                    t.set(x, y, mix(top, mid, 0.4))     # canto inferior en sombra
         for _ in range(3):
             t.set(r.randrange(T), r.randrange(T), e0)
         if r.random() < 0.3:
@@ -432,9 +511,16 @@ def texture_face(t, style, palette, extra, r, fy):
     top, mid, dark, hi = palette
     e0, e1, e2 = extra
     if style in ("rock", "crystalrock", "tubeworms", "biorock", "basalt"):
+        # vetas verticales con canto de luz y una línea de estrato
         for _ in range(3):
-            x = r.randrange(T)
-            t.vline(x, fy + 1, T - 2, dark)
+            x = r.randrange(1, T - 1)
+            y0 = fy + 2 + r.randrange(2)
+            t.vline(x, y0, T - 3, dark)
+            t.vline(x + 1, y0, T - 4, shade(mid, 1.12))
+        sy = fy + 4
+        for x in range(T):
+            if (x + r.randrange(3)) % 7 != 0:
+                t.set(x, sy, mix(mid, dark, 0.5))
         if style == "crystalrock" and r.random() < 0.6:
             x = r.randrange(2, 13)
             t.vline(x, fy + 2, fy + 4, e0)
@@ -873,25 +959,35 @@ def special_tiles(region, base_floor):
 
 
 # ------------------------------------------------------------------ transiciones y sombras
-BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 # suelos «naturales» que se funden con el base; los construidos (rejilla, alfombra…) mantienen el borde
 BLEND_KINDS = ("ripple", "pebbles", "cracks", "slabs", "silt", "sand", "moss", "ash", "gravel")
+
+
+def edge_dist(x, y, mask, width, jx=0.0, jy=0.0):
+    """Distancia de (x,y) al borde libre más cercano, con las esquinas libres redondeadas.
+
+    Con dos bordes libres que se tocan (p. ej. N y O) la distancia es radial desde la esquina
+    interior del fundido: la mancha termina en curva y no en ángulo recto.
+    """
+    dn = y + jx if not mask & N else 99
+    ds = T - 1 - y - jx if not mask & S else 99
+    dw = x - jy if not mask & W else 99
+    de = T - 1 - x + jy if not mask & E else 99
+    d = min(dn, ds, dw, de)
+    for a, b in ((dn, dw), (dn, de), (ds, dw), (ds, de)):
+        if a < width and b < width:
+            d = min(d, width - math.hypot(width - a, width - b))
+    return d
 
 
 def blend_edges(top, base, mask, width=4):
     """'top' con los bordes que NO tocan a otro igual fundidos hacia 'base' (tramado ordenado)."""
     t = Tile()
+    if mask == 0:
+        width = 6   # casilla suelta: mancha redonda
     for y in range(T):
         for x in range(T):
-            d = 99
-            if not mask & N:
-                d = min(d, y)
-            if not mask & E:
-                d = min(d, T - 1 - x)
-            if not mask & S:
-                d = min(d, T - 1 - y)
-            if not mask & W:
-                d = min(d, x)
+            d = edge_dist(x, y, mask, width)
             k = 1.0 - d / width if d < width else 0.0
             use_base = (BAYER4[y % 4][x % 4] + 0.5) / 16.0 < k
             t.set(x, y, base.get(x, y) if use_base else top.get(x, y))
@@ -1079,10 +1175,258 @@ def decor_sprite(kind, region, base, seed):
     return t
 
 
+# ------------------------------------------------------------------ filas 40-45: riqueza visual
+WALL_DECOR = {
+    "luma": ["coral", "anemone", "shell", "star", "seagrass", "coral", "pebbles", "anemone"],
+    "bosque": ["seagrass", "sprout", "mushroom", "seagrass", "leaf", "sprout", "pebbles", "seagrass"],
+    "cuevas": ["crystal", "mushroom", "crystal", "pebbles", "glowdots", "crystal", "mushroom", "pebbles"],
+    "ciudad": ["seagrass", "coral", "chips", "shell", "seagrass", "anemone", "chips", "coral"],
+    "olvidada": ["bolt", "seagrass", "scrap", "cable", "chips", "seagrass", "bolt", "scrap"],
+    "borde": ["crystal", "pebbles", "anemone", "chips", "crystal", "seagrass", "pebbles", "anemone"],
+    "volcan": ["sulfur", "chips", "ember", "pebbles", "sulfur", "chips", "pebbles", "ember"],
+    "fosa": ["glowdots", "anemone", "crystal", "glowdots", "pebbles", "anemone", "crystal", "glowdots"],
+    "pelagia": ["bolt", "chips", "bolt", "scrap", "bolt", "chips", "bolt", "scrap"],
+    "nucleo": ["glowdots", "bolt", "cable", "glowdots", "bolt", "chips", "glowdots", "cable"],
+}
+FACE_DECOR = {
+    "luma": ["algae", "algae2", "barnacle", "coralface"],
+    "bosque": ["algae", "algae2", "algae", "barnacle"],
+    "cuevas": ["crystalface", "drip", "crystalface", "barnacle"],
+    "ciudad": ["algae", "barnacle", "algae2", "drip"],
+    "olvidada": ["rust", "drip", "algae", "rust"],
+    "borde": ["barnacle", "crystalface", "drip", "barnacle"],
+    "volcan": ["glowcrack", "drip", "glowcrack", "barnacle"],
+    "fosa": ["crystalface", "barnacle", "glowcrack", "drip"],
+    "pelagia": ["rust", "drip", "rust", "drip"],
+    "nucleo": ["glowcrack", "drip", "glowcrack", "rust"],
+}
+ANIM_DECOR = {
+    "luma": ["kelp", "anemone", "bubbles", "fanworm"],
+    "bosque": ["kelp", "kelp", "bubbles", "glowplant"],
+    "cuevas": ["glowplant", "bubbles", "fanworm", "glowplant"],
+    "ciudad": ["kelp", "anemone", "bubbles", "fanworm"],
+    "olvidada": ["kelp", "bubbles", "fanworm", "bubbles"],
+    "borde": ["fanworm", "bubbles", "anemone", "glowplant"],
+    "volcan": ["bubbles", "bubbles", "fanworm", "glowplant"],
+    "fosa": ["glowplant", "anemone", "bubbles", "glowplant"],
+    "pelagia": ["bubbles", "bubbles", "bubbles", "bubbles"],
+    "nucleo": ["glowplant", "bubbles", "glowplant", "bubbles"],
+}
+ANIM_DECOR_SPEED = {"kelp": 3.0, "anemone": 4.0, "bubbles": 6.0, "fanworm": 2.5, "glowplant": 2.0}
+PATCH_KIND = {"sand": ("ripple", "pebbles"), "moss": ("moss", "pebbles"), "gravel": ("pebbles", "silt"),
+              "silt": ("silt", "pebbles"), "ash": ("cracks", "pebbles"), "plates": ("plates", "plates")}
+
+
+def patch_overlay(top, mask, width=4, seed=0):
+    """Mancha de suelo: 'top' con los bordes libres tramados hacia transparente, curvos e irregulares."""
+    r = rng(seed * 31 + mask)
+    jit = [r.randint(-1, 1) * 0.8 for _ in range(T)]
+    if mask == 0:
+        width = 6
+    t = Tile()
+    for y in range(T):
+        for x in range(T):
+            d = edge_dist(x, y, mask, width, jit[x], jit[y])
+            k = 1.0 - d / width if d < width else 0.0
+            if (BAYER4[y % 4][x % 4] + 0.5) / 16.0 < k:
+                continue
+            t.set(x, y, top.get(x, y))
+    return t
+
+
+def patch_tiles(p, region, seed):
+    fc = cols(p["floor_c"])
+    base, dark, light = fc
+    ka, kb = PATCH_KIND.get(p["floor"], ("silt", "pebbles"))
+    pa = (mix(base, dark, 0.72), shade(dark, 0.88), mix(base, light, 0.15))
+    pb = (mix(base, light, 0.6), mix(base, dark, 0.55), shade(light, 1.06))
+    a = floor_tile(ka, pa, seed + 41)
+    b = floor_tile(kb, pb, seed + 42)
+    if p["floor"] == "sand":
+        # arena gruesa con conchillas en la mancha clara
+        r = rng(seed + 43)
+        for _ in range(7):
+            x, y = r.randrange(T), r.randrange(T)
+            b.wset(x, y, shade(light, 1.1))
+            b.wset(x + 1, y, mix(base, dark, 0.6))
+            b.wset(x, y + 1, mix(base, dark, 0.45))
+    return [patch_overlay(a, m, seed=seed) for m in range(16)], [patch_overlay(b, m, seed=seed + 7) for m in range(16)]
+
+
+def meadow_variant(palette, base_floor, seed, sparse=False, frames=4):
+    """Pradera con otra disposición de hojas; 'sparse' = borde de la pradera (menos hojas, más bajas)."""
+    g, gd, gl = palette
+    r = rng(seed)
+    n = 5 if sparse else 9
+    blades = []
+    for i in range(n):
+        x = 1 + (i * 14) // max(1, n - 1) + r.randint(-1, 1)
+        h = r.randint(5, 9) if sparse else r.randint(7, 14)
+        blades.append((max(1, min(14, x)), h, r.random() < 0.5))
+    bases, fronts = [], []
+    for f in range(frames):
+        b = base_floor.copy()
+        fr = Tile()
+        sway = [0, 1, 0, -1][f]
+        for i, (x, h, curl) in enumerate(blades):
+            col = g if i % 2 == 0 else gd
+            top = T - h
+            for y in range(top, T):
+                k = (T - y) / h
+                dx = round(sway * k * (1 if i % 2 else 0.6) + (k * k * (1 if curl else -1)))
+                b.set(x + dx, y, col)
+                if y > T - 7:
+                    fr.set(x + dx, y, col)
+            b.set(x + round(sway * (1 if i % 2 else 0.6) + (1 if curl else -1)), top, gl)
+        bases.append(b)
+        fronts.append(fr)
+    return bases, fronts
+
+
+def meadow_parted(palette, sparse=False):
+    """Frente de la pradera cuando el jugador la atraviesa: las hojas se abren hacia los costados."""
+    g, gd, gl = palette
+    fr = Tile()
+    xs = [1, 3, 12, 14] if not sparse else [2, 13]
+    for i, x in enumerate(xs):
+        out = -1 if x < 8 else 1
+        col = g if i % 2 == 0 else gd
+        for k, y in enumerate(range(T - 6, T)):
+            fr.set(x + out * (5 - k) // 3, y, col)
+        fr.set(x + out * 2, T - 7, gl)
+    return fr
+
+
+def face_decor(kind, region, seed):
+    """Colgantes sobre la cara del acantilado (mitad inferior del tile de pared)."""
+    p = REGIONS[region]
+    r = rng(seed)
+    ex = cols(p["wallA_extra"])
+    wc = cols(p["wallA_c"])
+    mc = cols(p["meadow"])
+    cc = cols(p["crystal"])
+    t = Tile()
+    fy = 8
+    if kind in ("algae", "algae2"):
+        n = 3 if kind == "algae" else 2
+        for k in range(n):
+            x = 2 + k * 5 + r.randint(0, 2)
+            ln = r.randint(4, 7)
+            for j in range(ln):
+                xx = x + (1 if (j // 2) % 2 else 0)
+                t.set(xx, fy + j, mc[k % 2])
+            t.set(x, fy + ln, mc[2])
+            t.set(x - 1, fy, mc[2])
+    elif kind == "barnacle":
+        for _ in range(3):
+            x, y = r.randint(2, 12), r.randint(fy + 1, T - 4)
+            c = shade(wc[3], 1.05)
+            t.rect(x, y, 2, 2, c)
+            t.set(x, y, shade(c, 1.2))
+            t.set(x + 1, y + 1, wc[2])
+    elif kind == "coralface":
+        c = ex[0]
+        x = r.randint(3, 10)
+        t.hline(x, x + 3, fy + 1, c)
+        t.hline(x + 1, x + 2, fy + 2, shade(c, 0.8))
+        t.set(x, fy, shade(c, 1.3))
+        t.set(x + 3, fy, shade(c, 1.3))
+        t.set(x + 5, fy + 3, ex[1])
+    elif kind == "crystalface":
+        x = r.randint(3, 11)
+        for dx, h in ((0, 4), (2, 2)):
+            t.vline(x + dx, fy + 1, fy + h, cc[0])
+            t.set(x + dx, fy + h, cc[2])
+            t.vline(x + dx + 1, fy + 1, fy + h - 1, cc[1])
+    elif kind == "drip":
+        for _ in range(2):
+            x = r.randint(2, 13)
+            t.vline(x, fy + 1, fy + r.randint(2, 5), shade(wc[2], 0.85))
+    elif kind == "rust":
+        c = ex[0]
+        x = r.randint(2, 11)
+        for j in range(r.randint(3, 6)):
+            t.set(x + (j % 2), fy + j, c)
+            t.set(x + 1 + (j % 2), fy + j, shade(c, 0.75))
+    elif kind == "glowcrack":
+        c = ex[0]
+        x = r.randint(3, 12)
+        for j in range(5):
+            t.set(x, fy + j, c if j % 2 == 0 else shade(c, 1.25))
+            x += r.choice([-1, 0, 1])
+    return t
+
+
+def anim_decor(kind, region, seed, frames=4):
+    """Decoración de suelo animada (4 cuadros, fondo transparente)."""
+    p = REGIONS[region]
+    r = rng(seed)
+    ex = cols(p["wallA_extra"])
+    mc = cols(p["meadow"])
+    cc = cols(p["crystal"])
+    fc = cols(p["floor_c"])
+    ground = shade(fc[0], 0.72)
+    out = []
+    cx, cy = 8, 13
+    for f in range(frames):
+        t = Tile()
+        if kind == "kelp":
+            # alga alta que se mece desde la base
+            sway = [0, 1, 2, 1][f]
+            for j in range(11):
+                k = j / 10
+                x = cx + round(sway * k * k * 1.5)
+                t.set(x, cy - j, mc[0] if j % 3 else mc[1])
+                if j in (3, 6, 9):
+                    t.set(x + (1 if j % 2 else -1), cy - j, mc[2])
+                    t.set(x + (2 if j % 2 else -2), cy - j - 1, mc[1])
+            t.hline(cx - 1, cx + 1, cy + 1, ground)
+        elif kind == "anemone":
+            c = ex[2] if region not in ("fosa",) else ex[0]
+            t.rect(cx - 2, cy - 1, 5, 2, shade(c, 0.65))
+            for k in range(-2, 3):
+                ph = (f + k) % 4
+                h = [2, 3, 4, 3][ph]
+                lean = [-1, 0, 1, 0][ph] if abs(k) == 2 else 0
+                t.vline(cx + k * 1 + lean, cy - 1 - h, cy - 2, c)
+                t.set(cx + k + lean, cy - 1 - h, shade(c, 1.35))
+            t.hline(cx - 2, cx + 2, cy + 1, ground)
+        elif kind == "bubbles":
+            # grieta en el fondo que suelta burbujas en hilera
+            t.hline(cx - 2, cx + 2, cy, shade(fc[1], 0.6))
+            t.set(cx, cy - 1, shade(fc[1], 0.5))
+            for b in range(2):
+                y = cy - 2 - ((f + b * 2) % 4) * 3
+                x = cx + (1 if (f + b) % 2 else 0)
+                t.set(x, y, hexc("#e8f8ff"))
+                if (f + b) % 4 >= 2:
+                    t.set(x + 1, y, hexc("#a8d8f0"))
+        elif kind == "fanworm":
+            # gusano abanico: se abre y se esconde despacio
+            c = ex[1]
+            t.vline(cx, cy - 2, cy, shade(c, 0.5))
+            o = [3, 2, 1, 2][f]
+            for k in range(-o, o + 1):
+                t.set(cx + k, cy - 3 - (o - abs(k)) // 2, c if k % 2 else shade(c, 1.3))
+            t.hline(cx - 1, cx + 1, cy + 1, ground)
+        elif kind == "glowplant":
+            # planta con bulbos que laten
+            b = [0.75, 1.0, 1.25, 1.0][f]
+            t.vline(cx, cy - 5, cy, mc[1])
+            t.line(cx, cy - 2, cx - 3, cy - 4, mc[1])
+            t.line(cx, cy - 3, cx + 3, cy - 5, mc[1])
+            for (x, y) in ((cx, cy - 6), (cx - 3, cy - 5), (cx + 3, cy - 6)):
+                t.set(x, y, shade(cc[0], b))
+                t.set(x, y - 1, shade(cc[2], b) if f == 2 else shade(cc[0], b * 0.85))
+            t.hline(cx - 1, cx + 1, cy + 1, ground)
+        out.append(t)
+    return out
+
+
 # ------------------------------------------------------------------ armado del atlas
 def build(region):
     p = REGIONS[region]
-    atlas = Canvas(16 * T, 40 * T)
+    atlas = Canvas(16 * T, 52 * T)
     seed = sum(ord(c) for c in region) * 31
 
     fc = cols(p["floor_c"])
@@ -1152,6 +1496,46 @@ def build(region):
     for i, kind in enumerate(DECOR.get(region, DECOR["luma"])):
         for v in range(2):
             atlas.blit(decor_sprite(kind, region, fc[0], seed + 900 + i * 7 + v * 131), (i * 2 + v) * T, 38 * T)
+    # fila 40: decoración sobre las paredes (se apoya en la superficie de la pared A)
+    for i, kind in enumerate(WALL_DECOR.get(region, WALL_DECOR["luma"])):
+        for v in range(2):
+            atlas.blit(decor_sprite(kind, region, wa[0], seed + 1400 + i * 11 + v * 97), (i * 2 + v) * T, 40 * T)
+    # filas 41-42: manchas de suelo
+    pa, pb = patch_tiles(p, region, seed)
+    for m in range(16):
+        atlas.blit(pa[m], m * T, 41 * T)
+        atlas.blit(pb[m], m * T, 42 * T)
+    # fila 43: praderas variante y rala
+    mcol = cols(p["meadow"])
+    vb, vf = meadow_variant(mcol, floors[1], seed + 1500)
+    sb, sf = meadow_variant(mcol, floors[2], seed + 1600, sparse=True)
+    for i in range(4):
+        atlas.blit(vb[i], i * T, 43 * T)
+        atlas.blit(vf[i], (4 + i) * T, 43 * T)
+        atlas.blit(sb[i], (8 + i) * T, 43 * T)
+        atlas.blit(sf[i], (12 + i) * T, 43 * T)
+    # filas 46-51: las tres praderas con el ciclo corrido 1, 2 y 3 cuadros, para que el vaivén
+    # avance como una ola (el motor elige la fase por posición)
+    ma, maf = bases, fronts
+    for k in range(1, 4):
+        ry = 46 + (k - 1) * 2
+        for i in range(4):
+            j = (i + k) % 4
+            atlas.blit(ma[j], i * T, ry * T)
+            atlas.blit(maf[j], (4 + i) * T, ry * T)
+            atlas.blit(vb[j], (8 + i) * T, ry * T)
+            atlas.blit(vf[j], (12 + i) * T, ry * T)
+            atlas.blit(sb[j], i * T, (ry + 1) * T)
+            atlas.blit(sf[j], (4 + i) * T, (ry + 1) * T)
+    # fila 44: decoración animada
+    for k, kind in enumerate(ANIM_DECOR.get(region, ANIM_DECOR["luma"])):
+        for i, t in enumerate(anim_decor(kind, region, seed + 1700 + k)):
+            atlas.blit(t, (k * 4 + i) * T, 44 * T)
+    # fila 45: pradera abierta + colgantes de acantilado
+    atlas.blit(meadow_parted(mcol), 0, 45 * T)
+    atlas.blit(meadow_parted(mcol, sparse=True), T, 45 * T)
+    for k, kind in enumerate(FACE_DECOR.get(region, FACE_DECOR["luma"])):
+        atlas.blit(face_decor(kind, region, seed + 1800 + k), (4 + k) * T, 45 * T)
     atlas.save(f"assets/tiles/{region}.png")
 
 
@@ -1166,8 +1550,14 @@ def main():
         "kelp_gate": [0, 4], "kelp_stump": [1, 4], "cracked": [2, 4], "rubble": [3, 4], "shadow": [4, 4], "glow": [5, 4],
         "sonic_door": [6, 4], "sonic_open": [7, 4], "wallA_full": [8, 4, 4], "wallB_full": [12, 4, 4],
         "wallA_row": 5, "wallB_row": 21, "alt_edge_row": 37, "decor_row": 38, "shadow_row": 39,
+        "wall_decor_row": 40, "patch_rows": [41, 42], "meadow_b": [0, 43], "meadow_b_front": [4, 43],
+        "meadow_sparse": [8, 43], "meadow_sparse_front": [12, 43], "anim_decor_row": 44,
+        "meadow_parted": [0, 45], "meadow_parted_sparse": [1, 45], "face_decor": [4, 45, 4],
+        "meadow_phase_row": 46,
         "regions": {k: {"obstacles": v["obstacles"],
-                        "blend": (v["alt"] if v["alt"] != "silt" else v["floor"]) in BLEND_KINDS} for k, v in REGIONS.items()},
+                        "blend": (v["alt"] if v["alt"] != "silt" else v["floor"]) in BLEND_KINDS,
+                        "anim_decor_speed": [ANIM_DECOR_SPEED[a] for a in ANIM_DECOR.get(k, ANIM_DECOR["luma"])]}
+                    for k, v in REGIONS.items()},
     }
     with open(os.path.join(ROOT, "data/tile_layout.json"), "w") as f:
         json.dump(layout, f, indent=1)

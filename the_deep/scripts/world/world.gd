@@ -24,6 +24,7 @@ var caustics: ColorRect
 var dark_rect: ColorRect
 var snow: CPUParticles2D
 var zone_fx: ZoneFx
+var fish_shadows: FishShadows
 var player: Player
 var follower: NPC = null
 var npcs: Dictionary = {}
@@ -68,6 +69,7 @@ var _boss_def: Dictionary = {}
 var _boss_starting := false
 var _harpoon: Node2D = null
 var _boss_cam := Vector2.ZERO
+var _parted := {}   # casillas de pradera abiertas por el jugador → tile de frente original
 var debug_cam = null
 var _f_trail: Array = []
 var _f_ptile := Vector2i.ZERO
@@ -125,6 +127,8 @@ func _ready() -> void:
 	add_child(snow)
 	zone_fx = ZoneFx.new()
 	add_child(zone_fx)
+	fish_shadows = FishShadows.new()
+	add_child(fish_shadows)
 	# jugador
 	player = Player.new()
 	player.name = "Player"
@@ -209,8 +213,9 @@ func load_map(id: String, at: Vector2i, dir: String) -> void:
 	bmap["rows"] = rows
 	var built := MapBuilder.build(bmap, Game.state["opened"], id)
 	_layers = built["layers"]
-	for k in ["floor", "detail", "shadow", "wall", "front"]:
+	for k in ["floor", "patch", "detail", "shadow", "wall", "walldeco", "front"]:
 		map_root.add_child(_layers[k])
+	_parted.clear()
 	static_lights = built["lights"]
 	# cáusticas
 	if meta.get("caustics", false):
@@ -242,6 +247,10 @@ func load_map(id: String, at: Vector2i, dir: String) -> void:
 	snow.emitting = meta.get("snow", false)
 	snow.visible = snow.emitting
 	zone_fx.setup(str(meta.get("tileset", "")), meta.get("underwater", false))
+	fish_shadows.visible = meta.get("caustics", false) and meta.get("underwater", false)
+	for f in fish_shadows.get_children():
+		f.queue_free()
+	fish_shadows._group.clear()
 	_spawn_markers()
 	_spawn_creatures()
 	player.set_swim(meta.get("underwater", false))
@@ -648,6 +657,7 @@ func on_player_arrived(t: Vector2i) -> void:
 		return
 	check_watch()
 	var ch := char_at(t)
+	_part_meadow(t)
 	if ch == "\"":
 		Audio.sfx("rustle", randf_range(0.9, 1.15), -8.0)
 		_spawn_leaf_fx(t)
@@ -681,6 +691,28 @@ func on_player_arrived(t: Vector2i) -> void:
 			return
 		if p.kind == "item" and p.tile == t and p.visible and p.def.get("auto", false):
 			_pickup(p)
+
+
+## La pradera se abre donde está el jugador y se vuelve a cerrar detrás de él.
+func _part_meadow(t: Vector2i) -> void:
+	var front: TileMapLayer = _layers.get("front")
+	if front == null:
+		return
+	for c in _parted.keys():
+		if c != t:
+			var orig: Vector2i = _parted[c]
+			_parted.erase(c)
+			get_tree().create_timer(0.35).timeout.connect(func():
+				if is_instance_valid(front) and not _parted.has(c):
+					front.set_cell(c, 0, orig))
+	if char_at(t) != "\"" or _parted.has(t):
+		return
+	var cur := front.get_cell_atlas_coords(t)
+	if cur.y < 0 or front.tile_set.get_source(0).texture.get_height() < 46 * T:
+		return
+	_parted[t] = cur
+	var sparse := MapBuilder.meadow_variant(rows, t.x, t.y) == "s"
+	front.set_cell(t, 0, Vector2i(1 if sparse else 0, 45))
 
 
 func _try_warp(m: Dictionary, at: Vector2i) -> void:
@@ -1693,6 +1725,7 @@ func _update_camera(snap: bool) -> void:
 	snow.position = camera.position + Vector2(vs.x / 2.0, -10)
 	snow.emission_rect_extents = Vector2(vs.x / 2.0 + 20, 10)
 	zone_fx.follow(camera.position, vs)
+	fish_shadows.set_view(Rect2(camera.position, vs))
 
 
 func shake(strength: float, dur: float) -> void:

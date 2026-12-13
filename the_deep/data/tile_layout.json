@@ -110,6 +110,42 @@
  "alt_edge_row": 37,
  "decor_row": 38,
  "shadow_row": 39,
+ "wall_decor_row": 40,
+ "patch_rows": [
+  41,
+  42
+ ],
+ "meadow_b": [
+  0,
+  43
+ ],
+ "meadow_b_front": [
+  4,
+  43
+ ],
+ "meadow_sparse": [
+  8,
+  43
+ ],
+ "meadow_sparse_front": [
+  12,
+  43
+ ],
+ "anim_decor_row": 44,
+ "meadow_parted": [
+  0,
+  45
+ ],
+ "meadow_parted_sparse": [
+  1,
+  45
+ ],
+ "face_decor": [
+  4,
+  45,
+  4
+ ],
+ "meadow_phase_row": 46,
  "regions": {
   "luma": {
    "obstacles": [
@@ -122,7 +158,13 @@
     "brain2",
     "fan2"
    ],
-   "blend": true
+   "blend": true,
+   "anim_decor_speed": [
+    3.0,
+    4.0,
+    6.0,
+    2.5
+   ]
   },
   "bosque": {
    "obstacles": [
@@ -135,7 +177,13 @@
     "mossrock2",
     "fern2"
    ],
-   "blend": true
+   "blend": true,
+   "anim_decor_speed": [
+    3.0,
+    3.0,
+    6.0,
+    2.0
+   ]
   },
   "cuevas": {
    "obstacles": [
@@ -148,7 +196,13 @@
     "boulder2",
     "mushroom2"
    ],
-   "blend": true
+   "blend": true,
+   "anim_decor_speed": [
+    2.0,
+    6.0,
+    2.5,
+    2.0
+   ]
   },
   "ciudad": {
    "obstacles": [
@@ -161,7 +215,13 @@
     "urn2",
     "garden"
    ],
-   "blend": true
+   "blend": true,
+   "anim_decor_speed": [
+    3.0,
+    4.0,
+    6.0,
+    2.5
+   ]
   },
   "olvidada": {
    "obstacles": [
@@ -174,7 +234,13 @@
     "locker",
     "pipe2"
    ],
-   "blend": false
+   "blend": false,
+   "anim_decor_speed": [
+    3.0,
+    6.0,
+    2.5,
+    6.0
+   ]
   },
   "borde": {
    "obstacles": [
@@ -187,7 +253,13 @@
     "boulder2",
     "seapen2"
    ],
-   "blend": true
+   "blend": true,
+   "anim_decor_speed": [
+    2.5,
+    6.0,
+    4.0,
+    2.0
+   ]
   },
   "volcan": {
    "obstacles": [
@@ -200,7 +272,13 @@
     "obsidian_s",
     "obsidian_s2"
    ],
-   "blend": true
+   "blend": true,
+   "anim_decor_speed": [
+    6.0,
+    6.0,
+    2.5,
+    2.0
+   ]
   },
   "fosa": {
    "obstacles": [
@@ -213,7 +291,13 @@
     "biocoral3",
     "seapen2"
    ],
-   "blend": true
+   "blend": true,
+   "anim_decor_speed": [
+    2.0,
+    4.0,
+    6.0,
+    2.0
+   ]
   },
   "pelagia": {
    "obstacles": [
@@ -226,7 +310,13 @@
     "bench",
     "pipe"
    ],
-   "blend": false
+   "blend": false,
+   "anim_decor_speed": [
+    6.0,
+    6.0,
+    6.0,
+    6.0
+   ]
   },
   "nucleo": {
    "obstacles": [
@@ -239,7 +329,13 @@
     "debris",
     "barrel"
    ],
-   "blend": false
+   "blend": false,
+   "anim_decor_speed": [
+    2.0,
+    6.0,
+    2.0,
+    6.0
+   ]
   }
  }
 }
