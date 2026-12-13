@@ -1,0 +1,26 @@
+{
+ "foto_imposible": {
+  "title": "ABYSSDEX: entrada especial",
+  "text": "DRAGONCILLO — Fotografía imposible.\n\nPrimer registro fotográfico confirmado. El ejemplar apareció cuando el observador permaneció inmóvil durante varios minutos en la pradera sur del bosque sumergido.\n\nNota de Iris: «Sus aletas imitan hojas de alga. No se esconde de nosotros: se esconde del movimiento. Quizá el océano entero funcione así: hay cosas que solo aparecen cuando dejamos de correr.»"
+ },
+ "doc_corazon": {
+  "title": "Registro: Corazón de la Marea",
+  "text": "PROYECTO CORAZÓN DE LA MAREA — Nota de diseño, fase 1.\n\nObjetivo: conectar los hábitats del sector mediante una red de estaciones capaz de distribuir corrientes y alertar sobre cambios ambientales.\n\nEl núcleo recibe datos de cada hábitat y ajusta los conductos para mantener el equilibrio. Las balizas del arrecife sincronizan la red con un pulso triple.\n\nEmblema del proyecto: un círculo con tres marcas. «Tres hábitats, un solo latido.»\n\nSupervisión: equipo de ingeniería de la estación de investigación profunda."
+ },
+ "doc_protocolo": {
+  "title": "Protocolo de aislamiento",
+  "text": "[REGISTRO DE AUDIO TRANSCRITO]\n\n...los datos de los hábitats no coinciden. El sistema reporta valores contradictorios desde hace once días.\n\nSe aprueba la medida de emergencia. El núcleo quedará aislado de la red hasta que el ecosistema sea estable.\n\n*PROTOCOLO DE AISLAMIENTO — EJECUCIÓN AUTOMÁTICA*\n\nCondición de apertura: ecosistema estable.\nCondición de revisión: [CAMPO VACÍO]\n\nFirmas del equipo de ingeniería: 4 de 4. Entre ellas, E. Voss."
+ },
+ "doc_elias": {
+  "title": "Nota personal de Elías",
+  "text": "Si alguien encuentra esta caja, probablemente ya me fui de esta estación.\n\nFirmé el protocolo porque tenía miedo. Los datos no tenían sentido y nadie sabía qué hacer. Aislar el núcleo parecía lo prudente: una pausa, unos días, mientras entendíamos.\n\nNadie escribió cuándo debía terminar la pausa. Yo tampoco lo pregunté.\n\nMe dije que cerrar la puerta era cuidar. Ahora sé que también era huir.\n\nSi vuelvo algún día, quiero hacerlo para abrirla bien.\n\n— E. V."
+ },
+ "doc_ciudad": {
+  "title": "Crónica de la ciudad",
+  "text": "Nuestros abuelos llegaron a estas ruinas cuando las corrientes todavía cantaban por los conductos.\n\nUn día los conductos se callaron. Los jardines se marchitaron y las luces se apagaron una por una.\n\nLos investigadores de arriba dijeron que volverían con una solución. No volvieron.\n\nDesde entonces, la ciudad cuida sus propios caminos."
+ },
+ "doc_eco": {
+  "title": "Registros de ECO",
+  "text": "REGISTRO UNO: el sistema fue creado para distribuir corrientes y alertar sobre cambios ambientales.\n\nREGISTRO DOS: los datos de los hábitats no coincidieron. El sistema priorizó la seguridad del núcleo.\n\nREGISTRO TRES: la orden de aislamiento no incluyó una condición de revisión.\n\nNUEVA INFORMACIÓN RECIBIDA. SOLICITANDO DECISIÓN DE RESTAURACIÓN."
+ }
+}

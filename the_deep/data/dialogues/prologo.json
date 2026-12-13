@@ -1,0 +1,502 @@
+{
+ "pro_llegada": [
+  {
+   "do": [
+    "chapter:PRÓLOGO|Una señal bajo el arrecife",
+    "wait:0.3",
+    "emote:tomi:!",
+    "face:tomi:player"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "sonriente",
+   "text": "¡Ey! ¡Por fin llegaste! Pensé que el transporte se había perdido entre las corrientes."
+  },
+  {
+   "do": [
+    "emote:player:..."
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Soy Tomi. Me encargo de que el equipo no explote, no se moje por dentro y, con suerte, no desaparezca."
+  },
+  {
+   "who": "tomi",
+   "expr": "contento",
+   "text": "Ven. La directora Nara quiere conocerte antes de tu primera salida."
+  },
+  {
+   "do": [
+    "quest:start:p_senal",
+    "move:tomi:RUUULUUU:0.22",
+    "flag:pro_llegada",
+    "hide:tomi",
+    "refresh"
+   ]
+  }
+ ],
+ "tomi_espera_nara": [
+  {
+   "who": "tomi",
+   "expr": "bromeando",
+   "text": "La directora está ahí, junto al sonar. Tranqui, sólo muerde los lunes."
+  },
+  {
+   "who": "tomi",
+   "expr": "feliz",
+   "text": "Es broma. Es la persona más tranquila de toda la estación."
+  }
+ ],
+ "iris_reunion_espera": [
+  {
+   "who": "iris",
+   "expr": "feliz",
+   "text": "¡Hola, hola! Soy Iris. Habla primero con Nara, después te cuento todo sobre la ABYSSDEX."
+  }
+ ],
+ "pro_reunion": [
+  {
+   "do": [
+    "face:nara:player"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "amable",
+   "text": "Te damos la bienvenida a Pelagia. Aquí estudiamos la vida del arrecife y las corrientes que lo mantienen sano."
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Tu primera tarea será sencilla: acompaña a Tomi, revisa el equipo y observa las criaturas cercanas. No te alejes de las balizas."
+  },
+  {
+   "do": [
+    "face:iris:player"
+   ]
+  },
+  {
+   "who": "iris",
+   "expr": "entusiasmada",
+   "text": "¡Y si ves una especie que no está en la ABYSSDEX, avísame! Cada observación cuenta."
+  },
+  {
+   "do": [
+    "face:tomi:iris"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "bromeando",
+   "text": "Traducción: Iris quiere llenar su enciclopedia antes del almuerzo."
+  },
+  {
+   "do": [
+    "face:iris:tomi"
+   ]
+  },
+  {
+   "who": "iris",
+   "expr": "ofendida divertida",
+   "text": "¡La ciencia no tiene horario de almuerzo!"
+  },
+  {
+   "who": "nara",
+   "expr": "sonriente",
+   "text": "Ya verás que te acostumbrarás a ellos. Habla con todos antes de salir."
+  },
+  {
+   "do": [
+    "face:tomi:player"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Tu equipo está en el taller, al oeste del pasillo: traje con máscara, tanque y escáner. Te espero en la esclusa."
+  },
+  {
+   "do": [
+    "flag:pro_reunion",
+    "quest:next:p_senal",
+    "move_async:iris:DDDDRRRRRRRRUU:0.24",
+    "move:tomi:DDDRDDDLDD:0.22",
+    "hide:tomi",
+    "hide:iris",
+    "refresh"
+   ]
+  }
+ ],
+ "nara_prepara": [
+  {
+   "who": "nara",
+   "expr": "tranquila",
+   "text": "El taller está al oeste del pasillo. Tomi deja todo ordenado... casi siempre."
+  }
+ ],
+ "nara_sal": [
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "No confundas una lectura extraña con una amenaza. Primero observa, registra y compara."
+  }
+ ],
+ "tomi_falta_equipo": [
+  {
+   "who": "tomi",
+   "expr": "pensativo",
+   "text": "Te falta equipo. El traje, el tanque y el escáner están en el taller, al oeste."
+  },
+  {
+   "who": "tomi",
+   "expr": "bromeando",
+   "text": "Puedes bucear sin tanque, claro. Una vez. Muy corto."
+  }
+ ],
+ "pel_esclusa_aun_no": [
+  {
+   "text": "La esclusa está cerrada. Primero deberías presentarte con la directora."
+  }
+ ],
+ "pel_esclusa_tomi": [
+  {
+   "if": "flag:equipo_listo",
+   "goto": "ok"
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "¡Ey, ey! Sin equipo no se sale. Pasa por el taller primero."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ok"
+  },
+  {
+   "call": "pro_salida"
+  }
+ ],
+ "tomi_antes_salida": [
+  {
+   "who": "tomi",
+   "expr": "contento",
+   "text": "¿Tanque revisado? ¿Escáner cargado? Perfecto. Si algo empieza a hacer un ruido raro, probablemente sea normal. Probablemente."
+  }
+ ],
+ "pro_salida": [
+  {
+   "who": "tomi",
+   "expr": "contento",
+   "text": "¿Tanque revisado? ¿Escáner cargado? Perfecto. Si algo empieza a hacer un ruido raro, probablemente sea normal. Probablemente."
+  },
+  {
+   "who": "tomi",
+   "expr": "serio",
+   "text": "Bajo el agua, el oxígeno baja con el tiempo. Mira la barra azul de arriba. Si se vacía, empiezas a perder salud."
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Las columnas de burbujas son respiraderos: quédate encima y recuperas aire. Y la esclusa siempre te trae de vuelta."
+  },
+  {
+   "who": "tomi",
+   "expr": "feliz",
+   "text": "Para registrar una criatura, acércate y pulsa *A*. Si la cámara la tiene en foco, aparece un icono arriba a la derecha."
+  },
+  {
+   "who": "tomi",
+   "expr": "pensativo",
+   "text": "¿Listo para tu primera inmersión?",
+   "choices": [
+    {
+     "text": "¡Vamos!"
+    },
+    {
+     "text": "Un momento.",
+     "goto": "espera"
+    }
+   ]
+  },
+  {
+   "do": [
+    "flag:pro_salida",
+    "quest:next:p_senal",
+    "follower:tomi",
+    "sfx:esclusa",
+    "warp:luma:21:4:down:dive"
+   ]
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "espera"
+  },
+  {
+   "who": "tomi",
+   "expr": "bromeando",
+   "text": "Tomate tu tiempo. Las criaturas no se van a ningún lado. Bueno, algunas sí."
+  }
+ ],
+ "pro_tutorial_luma": [
+  {
+   "do": [
+    "wait:0.4"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "feliz",
+   "text": "¡Bienvenido al Arrecife de Luma! Bueno, técnicamente es mi segunda casa."
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Busquemos algo para tu primer registro. Algo pequeño, que no muerda. Idealmente."
+  }
+ ],
+ "luma_aun_no_volver": [
+  {
+   "who": "tomi",
+   "expr": "bromeando",
+   "text": "¿Ya? ¡Si recién llegamos! Registremos al menos una criatura para Iris, o no nos deja entrar."
+  }
+ ],
+ "pro_senal": [
+  {
+   "do": [
+    "music_stop",
+    "wait:0.6",
+    "pulse",
+    "pulse",
+    "pulse",
+    "wait:0.3",
+    "emote:tomi:!"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "confundido",
+   "text": "¿Escuchaste eso? No venía de mi equipo."
+  },
+  {
+   "who": "orin",
+   "expr": "alerta",
+   "text": "Pelagia a equipo de campo. Detectamos tres pulsos en el canal profundo. Repito: tres pulsos.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "inquieto",
+   "text": "Ese canal está vacío. No hay ninguna baliza registrada allí."
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "No investiguen todavía. Regresen a la estación.",
+   "radio": true
+  },
+  {
+   "do": [
+    "sonar_fx",
+    "pulse",
+    "pulse",
+    "pulse"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "mirando el sonar",
+   "text": "Espera... acaba de repetirse."
+  },
+  {
+   "who": "orin",
+   "expr": "sorprendido",
+   "text": "La señal respondió a nuestro sonar. No es una interferencia.",
+   "radio": true
+  },
+  {
+   "who": "nara",
+   "expr": "firme",
+   "text": "Regresen. Ahora. Revisaremos los datos en Pelagia.",
+   "radio": true
+  },
+  {
+   "do": [
+    "quest:next:p_senal",
+    "music:tension"
+   ]
+  }
+ ],
+ "pro_regreso": [
+  {
+   "do": [
+    "fade_out:0.3",
+    "warp:pelagia:13:2:up",
+    "face:nara:player",
+    "fade_in:0.3"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Volvieron los dos. Bien. Orin, ¿qué tenemos?"
+  },
+  {
+   "who": "orin",
+   "expr": "serio",
+   "text": "Reproduzco los pulsos en el sonar principal... Esperen.",
+   "radio": true
+  },
+  {
+   "do": [
+    "pulse",
+    "flag:sonar_simbolo",
+    "sfx:sonar"
+   ]
+  },
+  {
+   "text": "En la pantalla del sonar aparece un símbolo desconocido: *tres círculos rodeando un punto*."
+  },
+  {
+   "who": "orin",
+   "expr": "sorprendido",
+   "text": "Respuesta recibida desde las profundidades. Es idéntica a nuestros pulsos.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "preocupado",
+   "text": "¿Idéntica? Eso no es un eco. Eso lo hace alguien."
+  },
+  {
+   "who": "nara",
+   "expr": "preocupada",
+   "text": "O algo."
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Nadie vuelve a ese canal hasta que entendamos qué es. Descansen. Mañana seguimos."
+  },
+  {
+   "do": [
+    "follower_off",
+    "quest:done:p_senal",
+    "music_map",
+    "fade_out:0.6",
+    "warp:pelagia:2:16:up",
+    "fade_in:0.6"
+   ]
+  },
+  {
+   "text": "Fin del prólogo. Tu cama en el dormitorio de Pelagia sirve para descansar y guardar."
+  },
+  {
+   "do": [
+    "chapter:CAPÍTULO 1|El arrecife que escucha",
+    "objective:Hablar con Nara en la sala central.",
+    "save_prompt"
+   ]
+  }
+ ],
+ "orin_inicio": [
+  {
+   "if": "flag:pro_senal",
+   "goto": "senal"
+  },
+  {
+   "who": "orin",
+   "expr": "normal",
+   "text": "...Hola. Orin. Comunicaciones."
+  },
+  {
+   "who": "orin",
+   "expr": "pensativo",
+   "text": "Si allá abajo escuchas algo raro, no lo ignores. Casi nunca es nada. Casi."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "senal"
+  },
+  {
+   "who": "orin",
+   "expr": "serio",
+   "text": "La señal no es ruido. Tiene pausas, repeticiones y una estructura. Alguien —o algo— está intentando comunicarse."
+  }
+ ],
+ "orin_senal": [
+  {
+   "who": "orin",
+   "expr": "serio",
+   "text": "La señal no es ruido. Tiene pausas, repeticiones y una estructura. Alguien —o algo— está intentando comunicarse."
+  }
+ ],
+ "elias_antes": [
+  {
+   "who": "elias",
+   "expr": "serio",
+   "text": "Hay lugares que uno reconoce incluso después de muchos años. No siempre es fácil volver."
+  }
+ ],
+ "elias_despues": [
+  {
+   "who": "elias",
+   "expr": "sereno",
+   "text": "Gracias por escucharme. No espero que olvides lo que pasó. Solo quiero ayudar a corregirlo."
+  }
+ ],
+ "iris_vacia": [
+  {
+   "who": "iris",
+   "expr": "entusiasmada",
+   "text": "La ABYSSDEX está casi vacía. ¡Eso es fantástico! Significa que tenemos muchísimo por descubrir."
+  }
+ ],
+ "iris_progreso": [
+  {
+   "who": "iris",
+   "expr": "feliz",
+   "text": "¡Cada registro nuevo es un pedacito del mapa de la vida del arrecife!"
+  },
+  {
+   "who": "iris",
+   "expr": "pensativo",
+   "text": "Si fotografías a la misma especie tres veces, la ABYSSDEX aprende cómo se comporta."
+  }
+ ],
+ "iris_diez": [
+  {
+   "who": "iris",
+   "expr": "sorprendida",
+   "text": "Diez especies registradas. Ya se empieza a notar cómo cada una ocupa su propio espacio en el arrecife."
+  },
+  {
+   "do": [
+    "flag:iris_diez"
+   ]
+  }
+ ],
+ "tomi_generico": [
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Si fabricas algo en el banco de trabajo, tráeme los planos después. Me encanta ver qué rompiste... digo, qué armaste."
+  }
+ ],
+ "nara_generico": [
+  {
+   "who": "nara",
+   "expr": "tranquila",
+   "text": "Primero observa, registra y compara. El océano siempre deja pistas."
+  }
+ ]
+}

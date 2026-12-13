@@ -1,0 +1,399 @@
+{
+ "c4_cuevas": [
+  {
+   "text": "La lámpara ilumina paredes de cristal. Cada paso devuelve un eco largo."
+  },
+  {
+   "who": "orin",
+   "expr": "pensativo",
+   "text": "Tu señal llega entrecortada. Las cuevas rebotan el sonar... sigue hacia el este.",
+   "radio": true
+  }
+ ],
+ "c4_llegada": [
+  {
+   "text": "Columnas antiguas, jardines cerrados y túneles por donde corre el agua. Aquí vive gente."
+  },
+  {
+   "text": "Los habitantes se detienen al verte pasar. Nadie saluda."
+  },
+  {
+   "who": "iris",
+   "expr": "fascinada",
+   "text": "¡Una comunidad entera! ¿Cuánto tiempo llevarán aquí abajo?",
+   "radio": true
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Ve despacio. Somos visitantes.",
+   "radio": true
+  }
+ ],
+ "c4_sena": [
+  {
+   "do": [
+    "flag:c4_sena"
+   ]
+  },
+  {
+   "text": "Un grupo de habitantes bloquea el acceso a un conducto dañado. Mara se adelanta."
+  },
+  {
+   "who": "mara",
+   "expr": "normal",
+   "text": "Llegaste. Ven, quiero presentarte a alguien."
+  },
+  {
+   "who": "sena",
+   "expr": "firme",
+   "text": "No necesitamos más investigadores prometiendo soluciones."
+  },
+  {
+   "who": "mara",
+   "expr": "decidida",
+   "text": "Esta persona nos ayudó cuando nadie más vino."
+  },
+  {
+   "text": "...",
+   "choices": [
+    {
+     "text": "Quiero ayudar."
+    },
+    {
+     "text": "Necesito llegar a la estación antigua."
+    }
+   ]
+  },
+  {
+   "who": "sena",
+   "expr": "seria",
+   "text": "Las dos cosas pueden ser ciertas. Repara el conducto y hablaremos."
+  },
+  {
+   "who": "sena",
+   "expr": "normal",
+   "text": "Soy Sena. Este conducto llevaba la corriente a los jardines bajos. Desde que se rompió, todo aquí se apaga."
+  },
+  {
+   "who": "tomi",
+   "expr": "pensativo",
+   "text": "Un conducto de la red vieja... Si tiene la misma junta que los de la estación, puedo pasarte el diseño de una pieza nueva.",
+   "radio": true
+  },
+  {
+   "do": [
+    "recipe:pieza_conducto",
+    "jingle:item",
+    "toast:Receta aprendida: Pieza de conducto"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Chatarra, una aleación y un circuito. Cora, la del trueque, quizá tenga lo que falta.",
+   "radio": true
+  },
+  {
+   "who": "mara",
+   "expr": "sonríe",
+   "text": "Hay un banco de trabajo en la casa de Sena. Úsalo; yo respondo por ti."
+  },
+  {
+   "do": [
+    "objective:Fabricar una pieza de conducto (banco de trabajo)."
+   ]
+  }
+ ],
+ "sena_conducto": [
+  {
+   "who": "sena",
+   "expr": "seria",
+   "text": "La corriente no espera. Trae la pieza y veremos si tus manos valen tanto como tus palabras."
+  }
+ ],
+ "mara_ciudad": [
+  {
+   "who": "mara",
+   "expr": "normal",
+   "text": "Sena es dura, pero es justa. Si cumples, lo va a recordar."
+  }
+ ],
+ "c4_conducto_falta": [
+  {
+   "text": "El conducto tiene una junta rota. Hace falta una *pieza de conducto* para reemplazarla."
+  }
+ ],
+ "ciudad_conducto": [
+  {
+   "text": "Un conducto enorme. El agua debería pasar por aquí, pero apenas gotea."
+  }
+ ],
+ "c4_reparar": [
+  {
+   "do": [
+    "take:pieza_conducto"
+   ]
+  },
+  {
+   "text": "Retiras la junta rota y encajas la pieza nueva. Algo cruje en lo profundo de la ciudad..."
+  },
+  {
+   "do": [
+    "sfx:panel",
+    "wait:0.4",
+    "shake:2.5:1.2",
+    "sfx:rumble",
+    "flag:conducto_reparado",
+    "refresh",
+    "open_tile:20:29",
+    "open_tile:21:29",
+    "open_tile:22:29",
+    "flash",
+    "sfx:door_sonic"
+   ]
+  },
+  {
+   "text": "Después de reparar el conducto, las luces de la ciudad vuelven a encenderse."
+  },
+  {
+   "do": [
+    "music:ciudad"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "feliz",
+   "text": "¡Funciona! Ya sabía yo. Bueno, lo sospechaba. Bueno, lo deseaba muchísimo.",
+   "radio": true
+  },
+  {
+   "do": [
+    "objective:Hablar con la guardiana Sena en su casa, al norte de la plaza."
+   ]
+  }
+ ],
+ "ciudad_conducto_ok": [
+  {
+   "text": "El conducto zumba. Una corriente constante fluye hacia los jardines bajos."
+  }
+ ],
+ "c4_sena_gracias": [
+  {
+   "do": [
+    "face:sena:player"
+   ]
+  },
+  {
+   "who": "sena",
+   "expr": "agradecida",
+   "text": "Cumpliste tu palabra. La corriente vuelve a pasar por los jardines."
+  },
+  {
+   "who": "sena",
+   "expr": "más amable",
+   "text": "Mi gente vio luces en la fosa. Si buscas respuestas, allí encontrarás una entrada."
+  },
+  {
+   "who": "mara",
+   "expr": "sonriente",
+   "text": "Te dije que este lugar tenía más historias de las que parece."
+  },
+  {
+   "who": "sena",
+   "expr": "normal",
+   "text": "Para llegar al borde de la fosa tendrás que cruzar el túnel de corriente, al sureste. Sin anclaje, el agua te devolverá aquí."
+  },
+  {
+   "do": [
+    "item_get:botas_anclaje"
+   ]
+  },
+  {
+   "who": "sena",
+   "expr": "normal",
+   "text": "Y toma esto. Lo escribió mi abuela; habla de cuando los conductos eran nuevos."
+  },
+  {
+   "do": [
+    "item_get:doc_ciudad"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "serio",
+   "text": "Ojo: el borde azul está a más de doscientos metros. Con el traje básico, la presión te aplasta como una lata.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "animado",
+   "text": "Te mando los planos de un *traje reforzado*. Aleación, fibra y mineral. Cora seguro te ayuda con la aleación.",
+   "radio": true
+  },
+  {
+   "do": [
+    "recipe:traje_reforzado",
+    "recipe:aletas_turbo",
+    "jingle:item",
+    "toast:Recetas: Traje reforzado, Aletas turbo"
+   ]
+  },
+  {
+   "do": [
+    "quest:done:c4_ciudad",
+    "flag:c4_completo"
+   ]
+  },
+  {
+   "who": "sena",
+   "expr": "seria",
+   "text": "Ahora puedes comerciar con nosotros. Cora te tratará bien... más o menos."
+  },
+  {
+   "do": [
+    "chapter:CAPÍTULO 5|El borde azul",
+    "quest:start:c5_borde"
+   ]
+  }
+ ],
+ "sena_generico": [
+  {
+   "who": "sena",
+   "expr": "normal",
+   "text": "La ciudad vuelve a tener corriente. Los niños ya se pelean por quién nada primero en los jardines."
+  }
+ ],
+ "sena_final": [
+  {
+   "who": "sena",
+   "expr": "serena",
+   "text": "Dicen que la red volvió a cambiar. Aquí cuidamos nuestros caminos, como siempre. Pero ahora sabemos a quién avisar."
+  }
+ ],
+ "cora_desconfia": [
+  {
+   "who": "cora",
+   "expr": "desconfiada",
+   "text": "¿Pelagia? No hago trueques con gente que no conozco. Habla primero con Sena."
+  }
+ ],
+ "cora_trueque": [
+  {
+   "who": "cora",
+   "expr": "normal",
+   "text": "¿Qué traes? Aquí no hay monedas: conchas, perlas, chatarra. Todo vale algo si sabes mirar."
+  },
+  {
+   "do": [
+    "shop:ciudad"
+   ]
+  },
+  {
+   "who": "cora",
+   "expr": "bromeando",
+   "text": "Vuelve cuando quieras. Y trae perlas."
+  }
+ ],
+ "ciudad_vecino": [
+  {
+   "if": "flag:conducto_reparado",
+   "goto": "ok"
+  },
+  {
+   "who": "vecino1",
+   "expr": "serio",
+   "text": "Los de la superficie vienen, miden, prometen y se van. ¿Tú también?"
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ok"
+  },
+  {
+   "who": "vecino1",
+   "expr": "feliz",
+   "text": "¡Arreglaste el conducto! Mi huerto de algas ya está levantando cabeza."
+  }
+ ],
+ "ciudad_vecina": [
+  {
+   "if": "flag:conducto_reparado",
+   "goto": "ok"
+  },
+  {
+   "who": "vecino2",
+   "expr": "preocupada",
+   "text": "Desde que se cortó la corriente, las rayas dejaron de venir a la plaza."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ok"
+  },
+  {
+   "who": "vecino2",
+   "expr": "feliz",
+   "text": "Mira las luces de la plaza... Hacía años que no se veían todas encendidas."
+  }
+ ],
+ "ciudad_banco": [
+  {
+   "do": [
+    "craft"
+   ]
+  }
+ ],
+ "ciudad_cartel": [
+  {
+   "text": "«CIUDAD DE LAS CORRIENTES. Respeta los jardines. Respeta la corriente.»"
+  }
+ ],
+ "ciudad_estante": [
+  {
+   "text": "Tablillas de coral con dibujos de conductos y rutas de agua."
+  }
+ ],
+ "ciudad_farol": [
+  {
+   "if": "flag:conducto_reparado",
+   "goto": "on"
+  },
+  {
+   "text": "Un farol apagado. Su cristal está frío."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "on"
+  },
+  {
+   "text": "El farol brilla con una luz cálida y constante."
+  }
+ ],
+ "ciudad_mural": [
+  {
+   "text": "Un mural antiguo: tres círculos unidos por líneas de agua alrededor de un punto central."
+  }
+ ],
+ "ciudad_jardin": [
+  {
+   "text": "«JARDINES BAJOS — cultivados por todas las familias de la ciudad.»"
+  }
+ ],
+ "ciudad_tunel_cerrado": [
+  {
+   "text": "La corriente del túnel es demasiado fuerte. Sena dijo que nadie cruza sin su permiso... y sin anclaje."
+  }
+ ],
+ "tomi_c4": [
+  {
+   "who": "tomi",
+   "expr": "pensativo",
+   "text": "Una ciudad entera montada sobre conductos de la red vieja. Me encantaría desarmar uno. Con permiso. Probablemente."
+  }
+ ]
+}

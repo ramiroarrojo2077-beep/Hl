@@ -1,0 +1,333 @@
+{
+ "p_senal": {
+  "title": "Una señal bajo el arrecife",
+  "type": "main",
+  "desc": "Primera temporada de prácticas en la Estación Pelagia.",
+  "steps": [
+   {
+    "text": "Hablar con la directora Nara en la sala central."
+   },
+   {
+    "text": "Recoger el traje, el tanque y el escáner en el taller.",
+    "auto": "item:traje_basico & item:tanque_basico & item:camara",
+    "on_done": [
+     "flag:equipo_listo"
+    ]
+   },
+   {
+    "text": "Reunirte con Tomi en la esclusa del muelle."
+   },
+   {
+    "text": "Registrar una criatura del arrecife con el escáner."
+   },
+   {
+    "text": "Regresar a Pelagia por la esclusa."
+   }
+  ],
+  "rewards": [],
+  "chapter": "Prólogo"
+ },
+ "c1_balizas": {
+  "title": "El arrecife que escucha",
+  "type": "main",
+  "desc": "Las balizas del arrecife de Luma están perdiendo sincronización.",
+  "steps": [
+   {
+    "text": "Recuperar los tres módulos de memoria de las balizas de Luma.",
+    "auto": "count:modulo_baliza>=3"
+   },
+   {
+    "text": "Examinar la compuerta del jardín de coral, al sureste.",
+    "auto": "flag:puerta_marcada"
+   },
+   {
+    "text": "Volver a Pelagia y entregar los módulos a Nara."
+   }
+  ],
+  "rewards": [
+   "flag:c1_completo",
+   "recipe:botiquin"
+  ],
+  "chapter": "Capítulo 1"
+ },
+ "c2_bosque": {
+  "title": "El bosque sumergido",
+  "type": "main",
+  "desc": "Las rutas del bosque de algas están bloqueadas por plantas endurecidas. Alguien vive allí.",
+  "steps": [
+   {
+    "text": "Atravesar el arrecife hacia el este y buscar el refugio del bosque.",
+    "auto": "flag:c2_mara"
+   },
+   {
+    "text": "Fabricar un cortador de algas en un banco de trabajo.",
+    "auto": "item:cortador"
+   },
+   {
+    "text": "Despejar el sendero norte del bosque (3 matas endurecidas).",
+    "auto": "var:algas_cortadas>=3"
+   },
+   {
+    "text": "Investigar lo que hay al final del sendero.",
+    "auto": "item:doc_corazon"
+   },
+   {
+    "text": "Volver con Mara al refugio de las luces verdes."
+   },
+   {
+    "text": "Regresar a Pelagia y hablar con Elías en el archivo."
+   }
+  ],
+  "rewards": [
+   "recipe:sopa"
+  ],
+  "chapter": "Capítulo 2"
+ },
+ "c3_estacion": {
+  "title": "La estación olvidada",
+  "type": "main",
+  "desc": "Elías reconoce el emblema. Detrás de la compuerta del jardín de coral hay una instalación abandonada.",
+  "steps": [
+   {
+    "text": "Reunirte con el equipo en la compuerta del jardín de coral (sureste de Luma).",
+    "auto": "flag:c3_llegada"
+   },
+   {
+    "text": "Explorar la estación olvidada y encontrar sus registros.",
+    "auto": "flag:c3_registro"
+   }
+  ],
+  "rewards": [
+   "recipe:lampara",
+   "recipe:tanque_reforzado"
+  ],
+  "chapter": "Capítulo 3"
+ },
+ "c4_ciudad": {
+  "title": "La ciudad de las corrientes",
+  "type": "main",
+  "desc": "El registro menciona un nodo de distribución en una ciudad construida sobre los conductos, más allá de las cuevas.",
+  "steps": [
+   {
+    "text": "Fabricar una lámpara de profundidad para cruzar las cuevas oscuras.",
+    "auto": "item:lampara"
+   },
+   {
+    "text": "Atravesar las cuevas de cristal hacia el este.",
+    "auto": "flag:c4_llegada"
+   },
+   {
+    "text": "Encontrar a Mara en la ciudad.",
+    "auto": "flag:c4_sena"
+   },
+   {
+    "text": "Fabricar una pieza de conducto (banco de trabajo).",
+    "auto": "item:pieza_conducto | flag:conducto_reparado"
+   },
+   {
+    "text": "Reparar el conducto dañado, al este de la plaza.",
+    "auto": "flag:conducto_reparado"
+   },
+   {
+    "text": "Hablar con la guardiana Sena en su casa, al norte de la plaza."
+   }
+  ],
+  "rewards": [
+   "recipe:pieza_conducto"
+  ],
+  "chapter": "Capítulo 4"
+ },
+ "c5_borde": {
+  "title": "El borde azul",
+  "type": "main",
+  "desc": "Sena habló de luces en la fosa. La señal se vuelve más clara cerca del borde azul.",
+  "steps": [
+   {
+    "text": "Fabricar un traje reforzado para resistir la presión.",
+    "auto": "item:traje_reforzado"
+   },
+   {
+    "text": "Cruzar el túnel de corriente (sureste de la ciudad) hacia el borde azul.",
+    "auto": "flag:c5_llegada"
+   },
+   {
+    "text": "Seguir la señal hasta la terminal del borde azul.",
+    "auto": "flag:eco_contacto"
+   }
+  ],
+  "rewards": [],
+  "chapter": "Capítulo 5"
+ },
+ "c6_memoria": {
+  "title": "Lo que recuerda el océano",
+  "type": "main",
+  "desc": "ECO espera la validación de sus responsables. Los tres nodos de memoria guardan lo que pasó.",
+  "steps": [
+   {
+    "text": "Activar los tres nodos de memoria: respiraderos, cámara sellada del borde y fondo de la fosa.",
+    "auto": "var:nodos>=3"
+   },
+   {
+    "text": "Volver a Pelagia y reunirte con el equipo en la sala central."
+   }
+  ],
+  "rewards": [],
+  "chapter": "Capítulo 6"
+ },
+ "final": {
+  "title": "El Corazón de la Marea",
+  "type": "main",
+  "desc": "ECO solicita una decisión de restauración. Todo el equipo espera en el núcleo.",
+  "steps": [
+   {
+    "text": "Llegar al núcleo por la puerta del extremo sur de la fosa.",
+    "auto": "flag:final_llegada"
+   },
+   {
+    "text": "Elegir una solución en una de las tres consolas del núcleo."
+   }
+  ],
+  "rewards": [],
+  "chapter": "Final"
+ },
+ "e_rutas": {
+  "title": "Rutas que vuelven",
+  "type": "side",
+  "desc": "La red restaurada cambia las rutas de las criaturas. Iris quiere observar cómo se reparten.",
+  "steps": [
+   {
+    "text": "Registrar 30 especies en la ABYSSDEX.",
+    "auto": "species>=30"
+   },
+   {
+    "text": "Contarle a Iris lo que observaste."
+   }
+  ],
+  "rewards": [
+   "give:perla:5"
+  ],
+  "chapter": "Epílogo"
+ },
+ "e_seguimiento": {
+  "title": "Expediciones de seguimiento",
+  "type": "side",
+  "desc": "La red pequeña necesita ojos en cada región. Nara organiza expediciones de control.",
+  "steps": [
+   {
+    "text": "Registrar 30 especies en la ABYSSDEX.",
+    "auto": "species>=30"
+   },
+   {
+    "text": "Entregar el informe a Nara."
+   }
+  ],
+  "rewards": [
+   "give:perla:5"
+  ],
+  "chapter": "Epílogo"
+ },
+ "e_natural": {
+  "title": "Recuperación natural",
+  "type": "side",
+  "desc": "Sin la red, las corrientes cambian solas. Aparecen especies en lugares inesperados.",
+  "steps": [
+   {
+    "text": "Registrar 30 especies en la ABYSSDEX.",
+    "auto": "species>=30"
+   },
+   {
+    "text": "Contarle a Iris dónde aparecieron."
+   }
+  ],
+  "rewards": [
+   "give:perla:5"
+  ],
+  "chapter": "Epílogo"
+ },
+ "s_concha": {
+  "title": "La concha que canta",
+  "type": "side",
+  "desc": "Peri perdió una concha que suena cuando pasa una corriente. Cree que se la llevó el agua hacia las cuevas.",
+  "steps": [
+   {
+    "text": "Buscar la concha cantora en las cuevas de cristal.",
+    "auto": "item:concha_cantora"
+   },
+   {
+    "text": "Devolverle la concha a Peri en el refugio."
+   }
+  ],
+  "rewards": [
+   "register:caracola",
+   "flag:deco_concha"
+  ]
+ },
+ "s_jardin": {
+  "title": "Jardín sin corriente",
+  "type": "side",
+  "desc": "Abel necesita restaurar el flujo de agua de su vivero en el bosque. Tres válvulas están trabadas.",
+  "steps": [
+   {
+    "text": "Abrir las tres válvulas del vivero de Abel, al sureste del bosque.",
+    "auto": "var:valvulas>=3"
+   },
+   {
+    "text": "Volver con Abel al refugio."
+   }
+  ],
+  "rewards": [
+   "give:semillas_coral"
+  ]
+ },
+ "s_foto": {
+  "title": "Fotografía imposible",
+  "type": "side",
+  "desc": "Iris busca una criatura tímida del bosque que solo aparece cuando nadie se mueve.",
+  "steps": [
+   {
+    "text": "Registrar al Dragoncillo en la pradera sur del bosque (quédate quieto).",
+    "auto": "known:dragoncillo"
+   },
+   {
+    "text": "Mostrarle el registro a Iris."
+   }
+  ],
+  "rewards": [
+   "flag:foto_imposible"
+  ]
+ },
+ "s_caja": {
+  "title": "La caja de Elías",
+  "type": "side",
+  "desc": "Elías dejó una caja de registros personales en los dormitorios de la estación olvidada.",
+  "steps": [
+   {
+    "text": "Buscar la caja de Elías en los dormitorios de la estación olvidada.",
+    "auto": "item:caja_elias"
+   },
+   {
+    "text": "Llevarle la caja a Elías, en el archivo de Pelagia."
+   }
+  ],
+  "rewards": [
+   "flag:caja_elias_leida"
+  ]
+ },
+ "s_luces": {
+  "title": "Luces para todos",
+  "type": "side",
+  "desc": "Mara quiere instalar balizas en la ruta oscura del bosque, entre el refugio y las cuevas.",
+  "steps": [
+   {
+    "text": "Fabricar tres balizas portátiles e instalarlas en los postes de la ruta oscura del bosque.",
+    "auto": "flag:luz_l & flag:luz_n & flag:luz_o"
+   },
+   {
+    "text": "Contarle a Mara que la ruta está iluminada."
+   }
+  ],
+  "rewards": [
+   "flag:atajo_bosque"
+  ]
+ }
+}

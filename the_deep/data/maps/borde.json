@@ -1,0 +1,208 @@
+{
+ "name": "El Borde Azul",
+ "short": "Borde azul",
+ "region": "borde",
+ "tileset": "borde",
+ "underwater": true,
+ "depth": 200,
+ "o2": 1.6,
+ "pressure": 1,
+ "music": "borde",
+ "ambient": 0.4,
+ "tint": [
+  0.8,
+  0.9,
+  1.15
+ ],
+ "snow": true,
+ "pois": [
+  {
+   "name": "Terminal de ECO",
+   "x": 40,
+   "y": 17
+  },
+  {
+   "name": "Cámara sellada",
+   "x": 5,
+   "y": 30
+  },
+  {
+   "name": "Hacia los respiraderos",
+   "x": 53,
+   "y": 18
+  },
+  {
+   "name": "Descenso a la fosa",
+   "x": 36,
+   "y": 33
+  }
+ ],
+ "spawns": [
+  {
+   "s": "hacha",
+   "n": 3
+  },
+  {
+   "s": "calamar",
+   "n": 2
+  },
+  {
+   "s": "pepino",
+   "n": 2
+  },
+  {
+   "s": "dumbo",
+   "n": 1
+  },
+  {
+   "s": "isopodo",
+   "n": 1
+  },
+  {
+   "s": "peine",
+   "n": 2
+  },
+  {
+   "s": "ballena",
+   "n": 1,
+   "chance": 0.5
+  },
+  {
+   "s": "marelux",
+   "n": 1,
+   "if": "ending:A | ending:B"
+  }
+ ],
+ "on_enter": [
+  {
+   "if": "quest:c5_borde:active & !flag:c5_llegada",
+   "once": "c5_llegada",
+   "d": "c5_llegada"
+  }
+ ],
+ "markers": {
+  "W": {
+   "kind": "warp",
+   "to": "ciudad",
+   "dir": "left",
+   "tx": 52,
+   "ty": 33
+  },
+  "A": {
+   "kind": "spawn"
+  },
+  "T": {
+   "kind": "prop",
+   "sprite": "terminal",
+   "talk": [
+    {
+     "if": "quest:c5_borde:active & !flag:eco_contacto",
+     "d": "c5_eco"
+    },
+    {
+     "if": "quest:c6_memoria:active",
+     "d": "eco_memoria"
+    },
+    {
+     "if": "ending:A | ending:B | ending:C",
+     "d": "eco_final"
+    },
+    {
+     "d": "eco_terminal"
+    }
+   ]
+  },
+  "j": {
+   "kind": "npc",
+   "char": "tomi",
+   "face": "right",
+   "cond": "quest:c5_borde:active & !flag:eco_contacto",
+   "talk": [
+    {
+     "d": "c5_tomi_terminal"
+    }
+   ]
+  },
+  "N": {
+   "kind": "prop",
+   "sprite": "memory_node_off",
+   "id": "nodo_2",
+   "sprite_if": [
+    {
+     "if": "flag:nodo_2",
+     "sprite": "memory_node"
+    }
+   ],
+   "talk": [
+    {
+     "if": "flag:nodo_2",
+     "d": "nodo_ya"
+    },
+    {
+     "if": "quest:c6_memoria:active",
+     "d": "c6_nodo_2"
+    },
+    {
+     "d": "nodo_inactivo"
+    }
+   ]
+  },
+  "V": {
+   "kind": "warp",
+   "to": "volcan",
+   "dir": "right",
+   "tx": 2,
+   "ty": 16
+  },
+  "B": {
+   "kind": "spawn"
+  },
+  "F": {
+   "kind": "warp",
+   "to": "fosa",
+   "dir": "down",
+   "style": "dive",
+   "tx": 20,
+   "ty": 2
+  },
+  "C": {
+   "kind": "spawn"
+  },
+  "P": {
+   "kind": "prop",
+   "sprite": "sign",
+   "d": "borde_cartel"
+  },
+  "x": {
+   "kind": "chest",
+   "item": "aleacion",
+   "n": 2
+  },
+  "y": {
+   "kind": "chest",
+   "item": "capsula_o2",
+   "n": 3
+  },
+  "r": {
+   "kind": "item",
+   "sprite": "res_biogel",
+   "item": "biogel",
+   "n": 1,
+   "respawn": 300
+  },
+  "o": {
+   "kind": "item",
+   "sprite": "res_ore",
+   "item": "mineral",
+   "n": 2,
+   "respawn": 300
+  },
+  "z": {
+   "kind": "hidden",
+   "item": "perla",
+   "n": 3,
+   "id": "borde_oculto",
+   "quiet": false
+  }
+ }
+}

@@ -1,0 +1,293 @@
+{
+ "name": "Ciudad de las corrientes",
+ "short": "Ciudad",
+ "region": "ciudad",
+ "tileset": "ciudad",
+ "underwater": true,
+ "depth": 80,
+ "o2": 1.35,
+ "music": "ciudad",
+ "ambient": 0.62,
+ "tint": [
+  0.9,
+  1.0,
+  1.05
+ ],
+ "caustics": true,
+ "caustics_strength": 0.06,
+ "snow": true,
+ "pois": [
+  {
+   "name": "Plaza",
+   "x": 21,
+   "y": 20
+  },
+  {
+   "name": "Conducto dañado",
+   "x": 46,
+   "y": 11
+  },
+  {
+   "name": "Trueque de Cora",
+   "x": 12,
+   "y": 16
+  },
+  {
+   "name": "Casa de Sena",
+   "x": 22,
+   "y": 6
+  },
+  {
+   "name": "Jardines bajos",
+   "x": 29,
+   "y": 33
+  },
+  {
+   "name": "Túnel de corriente",
+   "x": 53,
+   "y": 33
+  }
+ ],
+ "spawns": [
+  {
+   "s": "camaron",
+   "n": 2
+  },
+  {
+   "s": "guardian",
+   "n": 1
+  },
+  {
+   "s": "ermitano",
+   "n": 2
+  },
+  {
+   "s": "peine",
+   "n": 2
+  },
+  {
+   "s": "rayaluz",
+   "n": 4
+  },
+  {
+   "s": "pulpin",
+   "n": 1
+  },
+  {
+   "s": "morenita",
+   "n": 1
+  },
+  {
+   "s": "mantaruina",
+   "n": 1,
+   "if": "flag:conducto_reparado"
+  }
+ ],
+ "on_enter": [
+  {
+   "if": "quest:c4_ciudad:active & !flag:c4_llegada",
+   "once": "c4_llegada",
+   "d": "c4_llegada"
+  }
+ ],
+ "markers": {
+  "W": {
+   "kind": "warp",
+   "to": "cuevas",
+   "dir": "left",
+   "style": "cave",
+   "tx": 50,
+   "ty": 24
+  },
+  "A": {
+   "kind": "spawn"
+  },
+  "Z": {
+   "kind": "warp",
+   "to": "borde",
+   "dir": "right",
+   "req": "flag:c4_completo",
+   "fail": "ciudad_tunel_cerrado",
+   "tx": 2,
+   "ty": 6
+  },
+  "U": {
+   "kind": "prop",
+   "sprite": "conduit",
+   "frame": 0,
+   "frame_if": [
+    {
+     "if": "flag:conducto_reparado",
+     "frame": 1
+    }
+   ],
+   "talk": [
+    {
+     "if": "flag:conducto_reparado",
+     "d": "ciudad_conducto_ok"
+    },
+    {
+     "if": "flag:c4_sena & item:pieza_conducto",
+     "d": "c4_reparar"
+    },
+    {
+     "if": "flag:c4_sena",
+     "d": "c4_conducto_falta"
+    },
+    {
+     "d": "ciudad_conducto"
+    }
+   ]
+  },
+  "s": {
+   "kind": "npc",
+   "char": "sena",
+   "face": "left",
+   "cond": "!flag:conducto_reparado",
+   "talk": [
+    {
+     "if": "!flag:c4_sena",
+     "d": "c4_sena"
+    },
+    {
+     "d": "sena_conducto"
+    }
+   ]
+  },
+  "m": {
+   "kind": "npc",
+   "char": "mara",
+   "face": "right",
+   "cond": "quest:c4_ciudad:active & !flag:c4_completo",
+   "talk": [
+    {
+     "if": "!flag:c4_sena",
+     "d": "c4_sena"
+    },
+    {
+     "d": "mara_ciudad"
+    }
+   ]
+  },
+  "Y": {
+   "kind": "trigger",
+   "cond": "quest:c4_ciudad:active & !flag:c4_sena",
+   "d": "c4_sena"
+  },
+  "S": {
+   "kind": "npc",
+   "char": "sena",
+   "face": "down",
+   "cond": "flag:conducto_reparado",
+   "talk": [
+    {
+     "if": "!flag:c4_completo",
+     "d": "c4_sena_gracias"
+    },
+    {
+     "if": "ending:A | ending:B | ending:C",
+     "d": "sena_final"
+    },
+    {
+     "d": "sena_generico"
+    }
+   ]
+  },
+  "B": {
+   "kind": "prop",
+   "sprite": "workbench",
+   "d": "ciudad_banco"
+  },
+  "c": {
+   "kind": "npc",
+   "char": "cora",
+   "face": "down",
+   "talk": [
+    {
+     "if": "flag:c4_sena",
+     "d": "cora_trueque"
+    },
+    {
+     "d": "cora_desconfia"
+    }
+   ]
+  },
+  "i": {
+   "kind": "npc",
+   "char": "vecino1",
+   "face": "down",
+   "wander": 2,
+   "talk": [
+    {
+     "d": "ciudad_vecino"
+    }
+   ]
+  },
+  "u": {
+   "kind": "npc",
+   "char": "vecino2",
+   "face": "right",
+   "wander": 1,
+   "talk": [
+    {
+     "d": "ciudad_vecina"
+    }
+   ]
+  },
+  "l": {
+   "kind": "prop",
+   "sprite": "lamppost_off",
+   "sprite_if": [
+    {
+     "if": "flag:conducto_reparado",
+     "sprite": "lamppost"
+    }
+   ],
+   "d": "ciudad_farol"
+  },
+  "F": {
+   "kind": "prop",
+   "sprite": "mural",
+   "d": "ciudad_mural"
+  },
+  "x": {
+   "kind": "chest",
+   "item": "aleacion",
+   "n": 2
+  },
+  "y": {
+   "kind": "chest",
+   "item": "circuito",
+   "n": 1
+  },
+  "g": {
+   "kind": "prop",
+   "sprite": "plaque",
+   "d": "ciudad_jardin"
+  },
+  "P": {
+   "kind": "prop",
+   "sprite": "sign",
+   "d": "ciudad_cartel"
+  },
+  "h": {
+   "kind": "prop",
+   "sprite": "shelf",
+   "d": "ciudad_estante"
+  },
+  "o": {
+   "kind": "item",
+   "sprite": "res_ore",
+   "item": "mineral",
+   "n": 1,
+   "respawn": 300
+  },
+  "p": {
+   "kind": "item",
+   "sprite": "res_scrap",
+   "item": "chatarra",
+   "n": 2,
+   "respawn": 300
+  }
+ }
+}

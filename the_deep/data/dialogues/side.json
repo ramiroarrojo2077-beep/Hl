@@ -1,0 +1,628 @@
+{
+ "s_concha_ofrece": [
+  {
+   "who": "peri",
+   "expr": "triste",
+   "text": "Perdí mi concha cantora. Suena cuando pasa la corriente, como si silbara."
+  },
+  {
+   "who": "peri",
+   "expr": "preocupada",
+   "text": "La corriente se la llevó hacia el este. Mara dice que por ahí hay cuevas de cristal..."
+  },
+  {
+   "text": "...",
+   "choices": [
+    {
+     "text": "La buscaré.",
+     "goto": "si"
+    },
+    {
+     "text": "Ahora no puedo.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "label": "si"
+  },
+  {
+   "do": [
+    "quest:start:s_concha"
+   ]
+  },
+  {
+   "who": "peri",
+   "expr": "feliz",
+   "text": "¿De verdad? ¡Gracias! Es blanca con rayas rosas. La vas a escuchar antes de verla."
+  }
+ ],
+ "s_concha_activa": [
+  {
+   "who": "peri",
+   "expr": "pensativa",
+   "text": "Cuando la encuentres, acércala a una corriente. Vas a ver que canta."
+  }
+ ],
+ "s_concha_cueva": [
+  {
+   "do": [
+    "sfx:discover_small"
+   ]
+  },
+  {
+   "text": "La concha vibra con la corriente de la cueva: tres notas, una pausa, tres notas."
+  },
+  {
+   "who": "orin",
+   "expr": "sorprendido",
+   "text": "Espera. Eso que suena... coincide con una parte de la señal. Exactamente la misma secuencia.",
+   "radio": true
+  },
+  {
+   "who": "iris",
+   "expr": "fascinada",
+   "text": "¿Una concha que aprendió el ritmo de la red? Necesito registrar esto.",
+   "radio": true
+  }
+ ],
+ "s_concha_entrega": [
+  {
+   "do": [
+    "take:concha_cantora"
+   ]
+  },
+  {
+   "who": "peri",
+   "expr": "feliz",
+   "text": "¡Mi concha! ¡Y canta igual que siempre!"
+  },
+  {
+   "who": "peri",
+   "expr": "sorprendida",
+   "text": "¿Que suena como la señal? Entonces el mar me la prestó para que te la trajera a ti."
+  },
+  {
+   "who": "peri",
+   "expr": "feliz",
+   "text": "Tengo otra pequeña. Llévala a tu estación: así no se sienten solos."
+  },
+  {
+   "do": [
+    "quest:done:s_concha"
+   ]
+  },
+  {
+   "text": "ABYSSDEX: registro especial de la Caracola Cantora. Una concha decorativa se instaló en la sala central de Pelagia."
+  }
+ ],
+ "peri_gracias": [
+  {
+   "who": "peri",
+   "expr": "feliz",
+   "text": "¡Escucha! Cuando la corriente se queda quieta, la concha también se calla. Como las luces del bosque."
+  }
+ ],
+ "pel_concha": [
+  {
+   "text": "La concha cantora de Peri. Cuando pasa la ventilación, silba tres notas."
+  }
+ ],
+ "s_jardin_ofrece": [
+  {
+   "who": "abel",
+   "expr": "preocupado",
+   "text": "Mi vivero se queda sin agua. Las tres válvulas que lo alimentan se trabaron con las algas."
+  },
+  {
+   "who": "abel",
+   "expr": "normal",
+   "text": "Sin corriente, las plantas no respiran. El agua quieta se queda sin oxígeno y sin alimento."
+  },
+  {
+   "text": "...",
+   "choices": [
+    {
+     "text": "Yo las abro.",
+     "goto": "si"
+    },
+    {
+     "text": "Quizá más tarde.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "label": "si"
+  },
+  {
+   "do": [
+    "quest:start:s_jardin"
+   ]
+  },
+  {
+   "who": "abel",
+   "expr": "feliz",
+   "text": "Toma la llave. El vivero está al sureste del bosque, pasando la pradera."
+  },
+  {
+   "do": [
+    "item_get:llave_valvula"
+   ]
+  }
+ ],
+ "s_jardin_activa": [
+  {
+   "who": "abel",
+   "expr": "normal",
+   "text": "Cada válvula abre un tramo del vivero. Fíjate cómo cambian las plantas cuando pasa el agua."
+  }
+ ],
+ "s_jardin_valvula_1": [
+  {
+   "text": "Encajas la llave y giras con fuerza. La válvula cede con un chirrido..."
+  },
+  {
+   "do": [
+    "sfx:panel",
+    "flag:valvula_1",
+    "addvar:valvulas",
+    "refresh",
+    "sfx:bubbles"
+   ]
+  },
+  {
+   "text": "El agua vuelve a correr. Las algas cercanas se estiran hacia la corriente."
+  },
+  {
+   "if": "var:valvulas>=3",
+   "goto": "ok"
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ok"
+  },
+  {
+   "text": "Las tres válvulas están abiertas. Todo el vivero se mueve con la corriente."
+  }
+ ],
+ "s_jardin_valvula_2": [
+  {
+   "text": "Encajas la llave y giras con fuerza. La válvula cede con un chirrido..."
+  },
+  {
+   "do": [
+    "sfx:panel",
+    "flag:valvula_2",
+    "addvar:valvulas",
+    "refresh",
+    "sfx:bubbles"
+   ]
+  },
+  {
+   "text": "El agua vuelve a correr. Las algas cercanas se estiran hacia la corriente."
+  },
+  {
+   "if": "var:valvulas>=3",
+   "goto": "ok"
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ok"
+  },
+  {
+   "text": "Las tres válvulas están abiertas. Todo el vivero se mueve con la corriente."
+  }
+ ],
+ "s_jardin_valvula_3": [
+  {
+   "text": "Encajas la llave y giras con fuerza. La válvula cede con un chirrido..."
+  },
+  {
+   "do": [
+    "sfx:panel",
+    "flag:valvula_3",
+    "addvar:valvulas",
+    "refresh",
+    "sfx:bubbles"
+   ]
+  },
+  {
+   "text": "El agua vuelve a correr. Las algas cercanas se estiran hacia la corriente."
+  },
+  {
+   "if": "var:valvulas>=3",
+   "goto": "ok"
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ok"
+  },
+  {
+   "text": "Las tres válvulas están abiertas. Todo el vivero se mueve con la corriente."
+  }
+ ],
+ "s_jardin_valvula_ok": [
+  {
+   "text": "La válvula está abierta. El agua corre sin problemas."
+  }
+ ],
+ "s_jardin_entrega": [
+  {
+   "do": [
+    "take:llave_valvula"
+   ]
+  },
+  {
+   "who": "abel",
+   "expr": "feliz",
+   "text": "¡Lo sentí desde aquí! El agua del refugio cambió de sabor. Sabe a vivero."
+  },
+  {
+   "who": "abel",
+   "expr": "pensativo",
+   "text": "¿Viste? Las plantas no necesitan que las toquemos. Necesitan que el agua pase. Igual que la gente."
+  },
+  {
+   "who": "abel",
+   "expr": "feliz",
+   "text": "Llévate estas semillas de coral decorativo. Y mira el semillero: ahí quedan las mías."
+  },
+  {
+   "do": [
+    "quest:done:s_jardin"
+   ]
+  }
+ ],
+ "abel_gracias": [
+  {
+   "who": "abel",
+   "expr": "feliz",
+   "text": "El vivero está precioso. Si plantas esas semillas en Pelagia, que sea cerca de una corriente."
+  }
+ ],
+ "iris_foto_ofrece": [
+  {
+   "who": "iris",
+   "expr": "entusiasmada",
+   "text": "¡Tengo un reto para ti! En el bosque vive el Dragoncillo. Nadie lo ha fotografiado."
+  },
+  {
+   "who": "iris",
+   "expr": "pensativa",
+   "text": "Dicen que solo aparece cuando todo está quieto. Ni corrientes, ni buceadores nerviosos."
+  },
+  {
+   "text": "...",
+   "choices": [
+    {
+     "text": "Acepto el reto.",
+     "goto": "si"
+    },
+    {
+     "text": "Suena imposible.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "label": "si"
+  },
+  {
+   "do": [
+    "quest:start:s_foto"
+   ]
+  },
+  {
+   "who": "iris",
+   "expr": "feliz",
+   "text": "¡Sabía que dirías que sí! Busca en la pradera de algas del sur. Y no te muevas. Nada. Ni un poquito."
+  }
+ ],
+ "iris_foto_activa": [
+  {
+   "if": "known:dragoncillo",
+   "goto": "ok"
+  },
+  {
+   "who": "iris",
+   "expr": "normal",
+   "text": "Paciencia. Quédate quieto en la pradera sur del bosque y deja que él venga a ti."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ok"
+  },
+  {
+   "who": "iris",
+   "expr": "sorprendida",
+   "text": "¿Lo... lo registraste? ¡Déjame ver!"
+  },
+  {
+   "who": "iris",
+   "expr": "feliz",
+   "text": "¡Es perfecto! Mira las aletas, parecen hojas de alga. Esto va directo a la ABYSSDEX con una entrada especial."
+  },
+  {
+   "do": [
+    "quest:done:s_foto",
+    "lore:foto_imposible"
+   ]
+  }
+ ],
+ "s_caja_ofrece": [
+  {
+   "who": "elias",
+   "expr": "pensativo",
+   "text": "Tengo que pedirte algo, y no es fácil. En los dormitorios de la estación dejé una caja con mis registros."
+  },
+  {
+   "who": "elias",
+   "expr": "triste",
+   "text": "Nunca volví a buscarla. Creo que tenía miedo de lo que había escrito."
+  },
+  {
+   "text": "...",
+   "choices": [
+    {
+     "text": "Te la traeré.",
+     "goto": "si"
+    },
+    {
+     "text": "Ahora no.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "label": "si"
+  },
+  {
+   "do": [
+    "quest:start:s_caja"
+   ]
+  },
+  {
+   "who": "elias",
+   "expr": "normal",
+   "text": "Gracias. Es una caja metálica con mis iniciales. Estaba junto a mi litera, en el ala oeste."
+  }
+ ],
+ "s_caja_encontrar": [
+  {
+   "text": "La caja metálica de Elías. Las iniciales «E. V.» siguen grabadas en la tapa."
+  },
+  {
+   "do": [
+    "item_get:caja_elias",
+    "refresh"
+   ]
+  }
+ ],
+ "s_caja_entrega": [
+  {
+   "do": [
+    "take:caja_elias",
+    "flag:caja_elias_entregada"
+   ]
+  },
+  {
+   "who": "elias",
+   "expr": "serio",
+   "text": "Es ella. No pensé que volvería a verla."
+  },
+  {
+   "text": "Elías abre la caja. Dentro hay una nota doblada en cuatro. La lee en silencio y te la entrega."
+  },
+  {
+   "do": [
+    "give:doc_elias",
+    "lore:doc_elias",
+    "quest:done:s_caja"
+   ]
+  },
+  {
+   "who": "elias",
+   "expr": "sereno",
+   "text": "Gracias por traerla. Y por escucharme. Llevar esto encima tantos años pesaba más que la caja."
+  }
+ ],
+ "s_luces_ofrece": [
+  {
+   "who": "mara",
+   "expr": "pensativa",
+   "text": "Hay una ruta al este del bosque que lleva a las cuevas. Es más corta, pero es oscura y peligrosa."
+  },
+  {
+   "who": "mara",
+   "expr": "seria",
+   "text": "Quiero poner balizas pequeñas en los postes viejos. Nadie más debería perderse ahí."
+  },
+  {
+   "text": "...",
+   "choices": [
+    {
+     "text": "Te ayudo.",
+     "goto": "si"
+    },
+    {
+     "text": "Ahora no puedo.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "label": "si"
+  },
+  {
+   "do": [
+    "quest:start:s_luces",
+    "recipe:baliza_portatil",
+    "jingle:item",
+    "toast:Receta aprendida: Baliza portátil"
+   ]
+  },
+  {
+   "who": "mara",
+   "expr": "feliz",
+   "text": "Con un cristal y un poco de chatarra se arma una. Hacen falta tres, una para cada poste."
+  }
+ ],
+ "s_luces_activa": [
+  {
+   "who": "mara",
+   "expr": "normal",
+   "text": "Tres postes en la ruta oscura, al este del claro grande. Cuando estén encendidos, la roca del fondo se puede mover."
+  }
+ ],
+ "s_luces_falta": [
+  {
+   "text": "El poste está vacío. Hace falta una *baliza portátil*."
+  }
+ ],
+ "s_luces_poste_ok": [
+  {
+   "text": "La baliza ilumina el camino con una luz verde y tranquila."
+  }
+ ],
+ "s_luces_poner_l": [
+  {
+   "do": [
+    "take:baliza_portatil",
+    "flag:luz_l",
+    "refresh",
+    "sfx:equip"
+   ]
+  },
+  {
+   "text": "Colocas la baliza en el poste. Una luz verde se enciende sobre la ruta."
+  },
+  {
+   "if": "flag:luz_l & flag:luz_n & flag:luz_o",
+   "goto": "todas"
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "todas"
+  },
+  {
+   "do": [
+    "wait:0.4",
+    "sfx:rumble",
+    "shake:2:0.8",
+    "open_tile:46:17"
+   ]
+  },
+  {
+   "text": "Las tres luces laten juntas. Al fondo de la ruta, la roca que bloqueaba el pasaje se desplaza."
+  },
+  {
+   "who": "mara",
+   "expr": "feliz",
+   "text": "¡Las veo desde el refugio! Gracias. Ahora el camino a las cuevas es de todos.",
+   "radio": true
+  }
+ ],
+ "s_luces_poner_n": [
+  {
+   "do": [
+    "take:baliza_portatil",
+    "flag:luz_n",
+    "refresh",
+    "sfx:equip"
+   ]
+  },
+  {
+   "text": "Colocas la baliza en el poste. Una luz verde se enciende sobre la ruta."
+  },
+  {
+   "if": "flag:luz_l & flag:luz_n & flag:luz_o",
+   "goto": "todas"
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "todas"
+  },
+  {
+   "do": [
+    "wait:0.4",
+    "sfx:rumble",
+    "shake:2:0.8",
+    "open_tile:46:17"
+   ]
+  },
+  {
+   "text": "Las tres luces laten juntas. Al fondo de la ruta, la roca que bloqueaba el pasaje se desplaza."
+  },
+  {
+   "who": "mara",
+   "expr": "feliz",
+   "text": "¡Las veo desde el refugio! Gracias. Ahora el camino a las cuevas es de todos.",
+   "radio": true
+  }
+ ],
+ "s_luces_poner_o": [
+  {
+   "do": [
+    "take:baliza_portatil",
+    "flag:luz_o",
+    "refresh",
+    "sfx:equip"
+   ]
+  },
+  {
+   "text": "Colocas la baliza en el poste. Una luz verde se enciende sobre la ruta."
+  },
+  {
+   "if": "flag:luz_l & flag:luz_n & flag:luz_o",
+   "goto": "todas"
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "todas"
+  },
+  {
+   "do": [
+    "wait:0.4",
+    "sfx:rumble",
+    "shake:2:0.8",
+    "open_tile:46:17"
+   ]
+  },
+  {
+   "text": "Las tres luces laten juntas. Al fondo de la ruta, la roca que bloqueaba el pasaje se desplaza."
+  },
+  {
+   "who": "mara",
+   "expr": "feliz",
+   "text": "¡Las veo desde el refugio! Gracias. Ahora el camino a las cuevas es de todos.",
+   "radio": true
+  }
+ ],
+ "s_luces_entrega": [
+  {
+   "who": "mara",
+   "expr": "feliz",
+   "text": "La ruta está iluminada. Los del refugio ya la llaman «el paso de las luces»."
+  },
+  {
+   "do": [
+    "quest:done:s_luces"
+   ]
+  }
+ ]
+}

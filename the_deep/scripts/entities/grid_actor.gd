@@ -1,0 +1,157 @@
+class_name GridActor
+extends Node2D
+## Personaje que se mueve de casilla en casilla (jugador, NPCs, acompañantes).
+## Hoja: 3 filas (abajo, arriba, izquierda) x 3 cuadros (quieto, paso A, paso B); derecha = espejo.
+
+signal step_finished(tile: Vector2i)
+
+const T := 16
+const DIR_ROW := {"down": 0, "up": 1, "left": 2, "right": 2}
+
+var tile := Vector2i.ZERO
+var facing := "down"
+var moving := false
+var swim := false
+var sheet_dry: Texture2D
+var sheet_swim: Texture2D
+var sprite: Sprite2D
+var shadow: Sprite2D
+var emote: Sprite2D
+var world  # World
+var _step_parity := false
+var _swim_t := 0.0
+var _move_tween: Tween
+var solid := true
+var char_id := ""
+
+
+func setup_sprites(id: String) -> void:
+	char_id = id
+	sheet_dry = load("res://assets/sprites/chars/%s.png" % id)
+	var sp := "res://assets/sprites/chars/%s_swim.png" % id
+	sheet_swim = load(sp) if ResourceLoader.exists(sp) else sheet_dry
+	shadow = Sprite2D.new()
+	shadow.texture = preload("res://assets/fx/shadow.png")
+	shadow.position = Vector2(8, 15)
+	add_child(shadow)
+	sprite = Sprite2D.new()
+	sprite.centered = false
+	sprite.region_enabled = true
+	sprite.position = Vector2(0, -9)
+	add_child(sprite)
+	emote = Sprite2D.new()
+	emote.texture = preload("res://assets/fx/emotes.png")
+	emote.region_enabled = true
+	emote.centered = false
+	emote.position = Vector2(0, -26)
+	emote.visible = false
+	emote.z_index = 20
+	add_child(emote)
+	_apply_frame(0)
+
+
+func place(t: Vector2i, dir: String = "") -> void:
+	tile = t
+	position = Vector2(t * T)
+	if dir != "":
+		facing = dir
+	_apply_frame(0)
+
+
+func set_swim(v: bool) -> void:
+	swim = v
+	_apply_frame(0)
+
+
+func face(dir: String) -> void:
+	facing = dir
+	_apply_frame(0)
+
+
+func face_toward(t: Vector2i) -> void:
+	var d := t - tile
+	if absi(d.x) > absi(d.y):
+		face("right" if d.x > 0 else "left")
+	elif d.y != 0:
+		face("down" if d.y > 0 else "up")
+
+
+func _apply_frame(f: int) -> void:
+	if sprite == null:
+		return
+	sprite.texture = sheet_swim if swim else sheet_dry
+	var row: int = DIR_ROW[facing]
+	sprite.region_rect = Rect2(f * 16, row * 24, 16, 24)
+	sprite.flip_h = facing == "right"
+
+
+## Mueve una casilla en 'dir' durante 'dur' segundos. Devuelve false si está bloqueado.
+func step(dir: String, dur: float, check := true) -> bool:
+	if moving:
+		return false
+	facing = dir
+	var target: Vector2i = tile + Game.DIRS[dir]
+	if check and world and not world.is_passable(target, self):
+		_apply_frame(0)
+		return false
+	moving = true
+	if world:
+		world.reserve(self, tile, target)
+	tile = target
+	_step_parity = not _step_parity
+	var f := 1 if _step_parity else 2
+	_apply_frame(f)
+	if _move_tween:
+		_move_tween.kill()
+	_move_tween = create_tween()
+	_move_tween.tween_property(self, "position", Vector2(target * T), dur)
+	_move_tween.parallel().tween_callback(_apply_frame.bind(0)).set_delay(dur * 0.55)
+	_move_tween.tween_callback(_on_step_done)
+	return true
+
+
+func _on_step_done() -> void:
+	moving = false
+	if world:
+		world.release(self)
+	step_finished.emit(tile)
+
+
+func _process(delta: float) -> void:
+	# Al nadar quieto, patea suavemente y flota un píxel arriba y abajo.
+	if swim and not moving and sprite:
+		_swim_t += delta
+		var k := int(_swim_t * 4.0) % 4
+		var f: int = [0, 1, 0, 2][k]
+		sprite.region_rect.position.x = f * 16
+		sprite.position.y = -9 - (1 if int(_swim_t * 2.0) % 2 == 0 else 0)
+	elif sprite:
+		sprite.position.y = -9
+
+
+func show_emote(kind: String, dur := 1.2) -> void:
+	var idx: int = {"!": 0, "?": 1, "...": 2, "♪": 3}.get(kind, 0)
+	emote.region_rect = Rect2(idx * 16, 0, 16, 16)
+	emote.visible = true
+	emote.position = Vector2(0, -22)
+	var t := create_tween()
+	t.tween_property(emote, "position:y", -28.0, 0.12)
+	t.tween_property(emote, "position:y", -26.0, 0.08)
+	t.tween_interval(dur)
+	t.tween_callback(func(): emote.visible = false)
+
+
+## Recorre un camino tipo "UULLD" (para escenas). Ignora colisiones con otros actores si force.
+func walk_path(path: String, dur := 0.25) -> void:
+	for c in path:
+		var dir: String = {"U": "up", "D": "down", "L": "left", "R": "right"}.get(c, "")
+		if dir == "":
+			continue
+		var tries := 0
+		while not step(dir, dur):
+			tries += 1
+			await get_tree().create_timer(0.15).timeout
+			if tries > 12:
+				step(dir, dur, false)
+				break
+		await step_finished

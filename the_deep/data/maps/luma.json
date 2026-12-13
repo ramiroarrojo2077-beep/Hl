@@ -1,0 +1,339 @@
+{
+ "name": "Arrecife de Luma",
+ "short": "Luma",
+ "region": "luma",
+ "tileset": "luma",
+ "underwater": true,
+ "depth": 12,
+ "o2": 1.0,
+ "music": "luma",
+ "ambient": 1.0,
+ "tint": [
+  1,
+  1,
+  1
+ ],
+ "caustics": true,
+ "caustics_strength": 0.18,
+ "snow": false,
+ "music_if": [
+  {
+   "if": "flag:pro_senal & !flag:pro_regreso",
+   "m": "tension"
+  }
+ ],
+ "pois": [
+  {
+   "name": "Esclusa de Pelagia",
+   "x": 21,
+   "y": 3
+  },
+  {
+   "name": "Baliza oeste",
+   "x": 5,
+   "y": 10
+  },
+  {
+   "name": "Baliza de la pradera",
+   "x": 36,
+   "y": 6
+  },
+  {
+   "name": "Baliza sur",
+   "x": 7,
+   "y": 24
+  },
+  {
+   "name": "Jardín de coral",
+   "x": 37,
+   "y": 24
+  },
+  {
+   "name": "Canal profundo",
+   "x": 24,
+   "y": 27
+  },
+  {
+   "name": "Restos del velero",
+   "x": 5,
+   "y": 15
+  }
+ ],
+ "spawns": [
+  {
+   "s": "burbujin",
+   "n": 3
+  },
+  {
+   "s": "rayaluz",
+   "n": 6
+  },
+  {
+   "s": "coralito",
+   "n": 2,
+   "area": [
+    3,
+    4,
+    12,
+    6
+   ]
+  },
+  {
+   "s": "coralito",
+   "n": 1,
+   "area": [
+    3,
+    18,
+    10,
+    6
+   ]
+  },
+  {
+   "s": "pinzarena",
+   "n": 2
+  },
+  {
+   "s": "estrellon",
+   "n": 2
+  },
+  {
+   "s": "medulina",
+   "n": 3
+  },
+  {
+   "s": "anguijardin",
+   "n": 2,
+   "area": [
+    20,
+    8,
+    8,
+    4
+   ]
+  },
+  {
+   "s": "tortuluma",
+   "n": 1,
+   "chance": 0.7
+  },
+  {
+   "s": "flamaleta",
+   "n": 1,
+   "area": [
+    30,
+    20,
+    10,
+    8
+   ],
+   "if": "flag:pro_regreso"
+  },
+  {
+   "s": "babosin",
+   "n": 1,
+   "chance": 0.5
+  },
+  {
+   "s": "marelux",
+   "n": 1,
+   "if": "ending:A"
+  }
+ ],
+ "watch": [
+  {
+   "if": "flag:pro_salida & !flag:pro_senal & species>=1",
+   "once": "pro_senal",
+   "d": "pro_senal"
+  },
+  {
+   "if": "quest:c1_balizas:active & count:modulo_baliza>=1 & !flag:c1_tomi_se_va",
+   "once": "c1_tomi_se_va",
+   "d": "c1_tomi_se_va"
+  },
+  {
+   "if": "quest:c1_balizas:active & count:modulo_baliza>=3 & !flag:c1_puerta",
+   "once": "c1_puerta",
+   "d": "c1_puerta"
+  }
+ ],
+ "on_enter": [
+  {
+   "if": "flag:pro_salida & !flag:pro_tutorial_luma",
+   "once": "pro_tutorial_luma",
+   "d": "pro_tutorial_luma"
+  }
+ ],
+ "markers": {
+  "E": {
+   "kind": "warp",
+   "to": "pelagia",
+   "dir": "up",
+   "floor": "0",
+   "style": "dive",
+   "d_if": [
+    {
+     "if": "flag:pro_salida & !flag:pro_senal",
+     "d": "luma_aun_no_volver"
+    }
+   ],
+   "tx": 14,
+   "ty": 13
+  },
+  "P": {
+   "kind": "prop",
+   "sprite": "sign",
+   "d": "luma_cartel"
+  },
+  "V": {
+   "kind": "prop",
+   "sprite": "hull",
+   "floor": "#",
+   "solid": false,
+   "d": ""
+  },
+  "x": {
+   "kind": "chest",
+   "item": "capsula_o2",
+   "n": 2
+  },
+  "a": {
+   "kind": "prop",
+   "sprite": "beacon",
+   "id": "baliza_a",
+   "sprite_if": [
+    {
+     "if": "flag:c1_completo",
+     "sprite": "beacon"
+    },
+    {
+     "if": "flag:baliza_a",
+     "sprite": "beacon_off"
+    }
+   ],
+   "talk": [
+    {
+     "if": "quest:c1_balizas:active & !flag:baliza_a",
+     "d": "c1_baliza_a"
+    },
+    {
+     "d": "luma_baliza"
+    }
+   ]
+  },
+  "b": {
+   "kind": "prop",
+   "sprite": "beacon",
+   "id": "baliza_b",
+   "sprite_if": [
+    {
+     "if": "flag:c1_completo",
+     "sprite": "beacon"
+    },
+    {
+     "if": "flag:baliza_b",
+     "sprite": "beacon_off"
+    }
+   ],
+   "talk": [
+    {
+     "if": "quest:c1_balizas:active & !flag:baliza_b",
+     "d": "c1_baliza_b"
+    },
+    {
+     "d": "luma_baliza"
+    }
+   ]
+  },
+  "c": {
+   "kind": "prop",
+   "sprite": "beacon",
+   "id": "baliza_c",
+   "sprite_if": [
+    {
+     "if": "flag:c1_completo",
+     "sprite": "beacon"
+    },
+    {
+     "if": "flag:baliza_c",
+     "sprite": "beacon_off"
+    }
+   ],
+   "talk": [
+    {
+     "if": "quest:c1_balizas:active & !flag:baliza_c",
+     "d": "c1_baliza_c"
+    },
+    {
+     "d": "luma_baliza"
+    }
+   ]
+  },
+  "H": {
+   "kind": "prop",
+   "sprite": "coral_door",
+   "id": "puerta_coral",
+   "frame": 0,
+   "frame_if": [
+    {
+     "if": "flag:c1_puerta",
+     "frame": 1
+    }
+   ],
+   "talk": [
+    {
+     "if": "!flag:c1_puerta",
+     "d": "luma_coral_cerrado"
+    },
+    {
+     "if": "flag:c3_inicio",
+     "d": "luma_coral_entrar"
+    },
+    {
+     "d": "luma_coral_no_entrar"
+    }
+   ]
+  },
+  "s": {
+   "kind": "item",
+   "sprite": "res_shells",
+   "item": "concha",
+   "n": 2,
+   "respawn": 240
+  },
+  "k": {
+   "kind": "item",
+   "sprite": "res_kelp",
+   "item": "fibra_alga",
+   "n": 2,
+   "respawn": 200
+  },
+  "p": {
+   "kind": "item",
+   "sprite": "res_scrap",
+   "item": "chatarra",
+   "n": 1,
+   "respawn": 400
+  },
+  "q": {
+   "kind": "item",
+   "sprite": "res_pearl",
+   "item": "perla",
+   "n": 1,
+   "respawn": 900
+  },
+  "z": {
+   "kind": "hidden",
+   "item": "perla",
+   "n": 2,
+   "id": "luma_perla_canal",
+   "quiet": false
+  },
+  "F": {
+   "kind": "warp",
+   "to": "bosque",
+   "dir": "right",
+   "req": "flag:c2_inicio",
+   "fail": "luma_bosque_cerrado",
+   "tx": 1,
+   "ty": 15
+  }
+ }
+}

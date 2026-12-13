@@ -1,0 +1,180 @@
+{
+ "name": "Refugio de las Luces Verdes",
+ "short": "Refugio",
+ "region": "bosque",
+ "tileset": "pelagia",
+ "detail": false,
+ "underwater": false,
+ "depth": 22,
+ "music": "refugio",
+ "ambient": 1.0,
+ "tint": [
+  0.95,
+  1.05,
+  0.95
+ ],
+ "pois": [
+  {
+   "name": "Refugio",
+   "x": 11,
+   "y": 8
+  }
+ ],
+ "markers": {
+  "W": {
+   "kind": "prop",
+   "sprite": "workbench",
+   "d": "ref_banco"
+  },
+  "h": {
+   "kind": "prop",
+   "sprite": "shelf",
+   "d": "ref_estante"
+  },
+  "Q": {
+   "kind": "prop",
+   "sprite": "aquarium",
+   "d": "ref_acuario"
+  },
+  "R": {
+   "kind": "prop",
+   "sprite": "radio",
+   "d": "ref_radio"
+  },
+  "m": {
+   "kind": "npc",
+   "char": "mara",
+   "face": "down",
+   "talk": [
+    {
+     "if": "quest:c2_bosque:active & step:c2_bosque<=1",
+     "d": "c2_mara_refugio"
+    },
+    {
+     "if": "quest:c2_bosque:active & step:c2_bosque==4",
+     "d": "c2_mara_fragmento"
+    },
+    {
+     "if": "quest:c2_bosque:active",
+     "d": "mara_sendero"
+    },
+    {
+     "if": "quest:s_luces:none & flag:c4_completo",
+     "d": "s_luces_ofrece"
+    },
+    {
+     "if": "quest:s_luces:active & step:s_luces>=1",
+     "d": "s_luces_entrega"
+    },
+    {
+     "if": "quest:s_luces:active",
+     "d": "s_luces_activa"
+    },
+    {
+     "if": "ending:A | ending:B | ending:C",
+     "d": "mara_final"
+    },
+    {
+     "d": "mara_refugio"
+    }
+   ]
+  },
+  "p": {
+   "kind": "npc",
+   "char": "peri",
+   "face": "down",
+   "wander": 2,
+   "talk": [
+    {
+     "if": "quest:s_concha:none",
+     "d": "s_concha_ofrece"
+    },
+    {
+     "if": "quest:s_concha:active & item:concha_cantora",
+     "d": "s_concha_entrega"
+    },
+    {
+     "if": "quest:s_concha:active",
+     "d": "s_concha_activa"
+    },
+    {
+     "d": "peri_gracias"
+    }
+   ]
+  },
+  "a": {
+   "kind": "npc",
+   "char": "abel",
+   "face": "left",
+   "talk": [
+    {
+     "if": "quest:s_jardin:none",
+     "d": "s_jardin_ofrece"
+    },
+    {
+     "if": "quest:s_jardin:active & var:valvulas>=3",
+     "d": "s_jardin_entrega"
+    },
+    {
+     "if": "quest:s_jardin:active",
+     "d": "s_jardin_activa"
+    },
+    {
+     "d": "abel_gracias"
+    }
+   ]
+  },
+  "t": {
+   "kind": "npc",
+   "char": "tecnico",
+   "face": "down",
+   "wander": 1,
+   "talk": [
+    {
+     "d": "ruy_refugio"
+    }
+   ]
+  },
+  "g": {
+   "kind": "prop",
+   "sprite": "seed_box",
+   "cond": "quest:s_jardin:done",
+   "d": "ref_semillero"
+  },
+  "S": {
+   "kind": "prop",
+   "sprite": "sign",
+   "d": "ref_cartel"
+  },
+  "j": {
+   "kind": "npc",
+   "char": "vecino2",
+   "face": "right",
+   "wander": 1,
+   "talk": [
+    {
+     "d": "ref_vecina"
+    }
+   ]
+  },
+  "B": {
+   "kind": "prop",
+   "sprite": "bed",
+   "block": [
+    [
+     0,
+     -1
+    ]
+   ],
+   "d": "ref_cama"
+  },
+  "D": {
+   "kind": "warp",
+   "to": "bosque",
+   "dir": "down",
+   "style": "door",
+   "tx": 10,
+   "ty": 6
+  }
+ }
+}

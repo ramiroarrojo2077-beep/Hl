@@ -1,0 +1,234 @@
+{
+ "name": "Estación olvidada",
+ "short": "Est. olvidada",
+ "region": "olvidada",
+ "tileset": "olvidada",
+ "underwater": true,
+ "depth": 40,
+ "o2": 1.2,
+ "music": "olvidada",
+ "ambient": 0.55,
+ "tint": [
+  0.85,
+  0.92,
+  1.0
+ ],
+ "snow": true,
+ "pois": [
+  {
+   "name": "Sala de control",
+   "x": 19,
+   "y": 4
+  },
+  {
+   "name": "Dormitorios",
+   "x": 4,
+   "y": 6
+  },
+  {
+   "name": "Depósito",
+   "x": 30,
+   "y": 4
+  },
+  {
+   "name": "Pasaje a las cuevas",
+   "x": 39,
+   "y": 19
+  }
+ ],
+ "spawns": [
+  {
+   "s": "erizon",
+   "n": 2
+  },
+  {
+   "s": "babosin",
+   "n": 1
+  },
+  {
+   "s": "morenita",
+   "n": 1,
+   "area": [
+    30,
+    14,
+    7,
+    9
+   ]
+  },
+  {
+   "s": "medulina",
+   "n": 2
+  }
+ ],
+ "on_enter": [
+  {
+   "if": "quest:c3_estacion:active & !flag:c3_llegada",
+   "once": "c3_llegada",
+   "d": "c3_llegada"
+  }
+ ],
+ "markers": {
+  "A": {
+   "kind": "spawn"
+  },
+  "L": {
+   "kind": "warp",
+   "to": "luma",
+   "dir": "down",
+   "style": "cave",
+   "tx": 37,
+   "ty": 25
+  },
+  "H": {
+   "kind": "prop",
+   "sprite": "hatch",
+   "frame": 0,
+   "cond": "!flag:c3_compuerta",
+   "d": "olv_compuerta"
+  },
+  "e": {
+   "kind": "npc",
+   "char": "elias",
+   "face": "up",
+   "cond": "quest:c3_estacion:active & !flag:c3_registro",
+   "talk": [
+    {
+     "d": "c3_elias_dentro"
+    }
+   ]
+  },
+  "n": {
+   "kind": "npc",
+   "char": "nara",
+   "face": "up",
+   "cond": "quest:c3_estacion:active & !flag:c3_registro",
+   "talk": [
+    {
+     "d": "c3_nara_dentro"
+    }
+   ]
+  },
+  "j": {
+   "kind": "npc",
+   "char": "tomi",
+   "face": "up",
+   "cond": "quest:c3_estacion:active & !flag:c3_registro",
+   "talk": [
+    {
+     "d": "c3_tomi_dentro"
+    }
+   ]
+  },
+  "i": {
+   "kind": "npc",
+   "char": "iris",
+   "face": "left",
+   "cond": "quest:c3_estacion:active & !flag:c3_registro",
+   "talk": [
+    {
+     "d": "c3_iris_dentro"
+    }
+   ]
+  },
+  "T": {
+   "kind": "prop",
+   "sprite": "terminal",
+   "talk": [
+    {
+     "if": "quest:c3_estacion:active & !flag:c3_registro",
+     "d": "c3_registro"
+    },
+    {
+     "d": "olv_terminal"
+    }
+   ]
+  },
+  "t": {
+   "kind": "prop",
+   "sprite": "terminal_off",
+   "d": "olv_terminal_off"
+  },
+  "M": {
+   "kind": "prop",
+   "sprite": "emblem",
+   "d": "olv_emblema"
+  },
+  "b": {
+   "kind": "prop",
+   "sprite": "bed",
+   "block": [
+    [
+     0,
+     -1
+    ]
+   ],
+   "d": "olv_litera"
+  },
+  "c": {
+   "kind": "prop",
+   "sprite": "box",
+   "id": "caja_elias_prop",
+   "cond": "!item:caja_elias & !flag:caja_elias_entregada",
+   "talk": [
+    {
+     "if": "quest:s_caja:active",
+     "d": "s_caja_encontrar"
+    },
+    {
+     "d": "olv_caja"
+    }
+   ]
+  },
+  "x": {
+   "kind": "chest",
+   "item": "circuito",
+   "n": 2
+  },
+  "y": {
+   "kind": "chest",
+   "item": "capsula_o2",
+   "n": 2
+  },
+  "r": {
+   "kind": "item",
+   "sprite": "res_crystal",
+   "item": "cristal",
+   "n": 2,
+   "respawn": 500
+  },
+  "p": {
+   "kind": "item",
+   "sprite": "res_scrap",
+   "item": "chatarra",
+   "n": 2,
+   "respawn": 400
+  },
+  "z": {
+   "kind": "hidden",
+   "item": "circuito",
+   "n": 1,
+   "id": "olv_oculto",
+   "quiet": false
+  },
+  "K": {
+   "kind": "warp",
+   "to": "cuevas",
+   "dir": "right",
+   "style": "cave",
+   "req": "flag:c3_registro",
+   "fail": "olv_pasaje_cerrado",
+   "tx": 2,
+   "ty": 16
+  },
+  "P": {
+   "kind": "prop",
+   "sprite": "sign",
+   "d": "olv_cartel"
+  },
+  "W": {
+   "kind": "prop",
+   "sprite": "workbench",
+   "d": "olv_banco"
+  }
+ }
+}

@@ -1,0 +1,141 @@
+{
+ "regions": {
+  "pelagia": {
+   "name": "Estación Pelagia",
+   "short": "Pelagia",
+   "color": "#e8b84a",
+   "x": 120,
+   "y": 14,
+   "depth": "0 m",
+   "maps": [
+    "pelagia"
+   ],
+   "links": [
+    "luma"
+   ]
+  },
+  "luma": {
+   "name": "Arrecife de Luma",
+   "short": "Luma",
+   "color": "#f07888",
+   "x": 120,
+   "y": 34,
+   "depth": "3-15 m",
+   "maps": [
+    "luma"
+   ],
+   "links": [
+    "bosque"
+   ]
+  },
+  "bosque": {
+   "name": "Bosque sumergido",
+   "short": "Bosque",
+   "color": "#58b858",
+   "x": 178,
+   "y": 44,
+   "depth": "15-35 m",
+   "maps": [
+    "bosque",
+    "refugio"
+   ],
+   "links": [
+    "luma",
+    "cuevas"
+   ]
+  },
+  "olvidada": {
+   "name": "Estación olvidada",
+   "short": "Est. olvidada",
+   "color": "#8a98a8",
+   "x": 70,
+   "y": 52,
+   "depth": "40 m",
+   "maps": [
+    "olvidada"
+   ],
+   "links": [
+    "luma",
+    "cuevas"
+   ]
+  },
+  "cuevas": {
+   "name": "Cuevas de cristal",
+   "short": "Cuevas",
+   "color": "#7a68d8",
+   "x": 44,
+   "y": 74,
+   "depth": "40-70 m",
+   "maps": [
+    "cuevas"
+   ],
+   "links": [
+    "olvidada",
+    "ciudad",
+    "bosque"
+   ]
+  },
+  "ciudad": {
+   "name": "Ciudad de las corrientes",
+   "short": "Ciudad",
+   "color": "#48c8c0",
+   "x": 104,
+   "y": 82,
+   "depth": "60-90 m",
+   "maps": [
+    "ciudad"
+   ],
+   "links": [
+    "cuevas",
+    "borde",
+    "bosque"
+   ]
+  },
+  "borde": {
+   "name": "El borde azul",
+   "short": "Borde azul",
+   "color": "#3a78e8",
+   "x": 160,
+   "y": 92,
+   "depth": "200 m",
+   "maps": [
+    "borde"
+   ],
+   "links": [
+    "ciudad",
+    "volcan",
+    "fosa"
+   ]
+  },
+  "volcan": {
+   "name": "Respiraderos volcánicos",
+   "short": "Volcanes",
+   "color": "#f07838",
+   "x": 210,
+   "y": 104,
+   "depth": "800 m",
+   "maps": [
+    "volcan"
+   ],
+   "links": [
+    "borde"
+   ]
+  },
+  "fosa": {
+   "name": "La fosa",
+   "short": "Fosa",
+   "color": "#6848b8",
+   "x": 140,
+   "y": 112,
+   "depth": "2000 m",
+   "maps": [
+    "fosa",
+    "nucleo"
+   ],
+   "links": [
+    "borde"
+   ]
+  }
+ },
+ "watch": []
+}

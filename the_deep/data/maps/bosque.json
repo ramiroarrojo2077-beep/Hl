@@ -1,0 +1,377 @@
+{
+ "name": "Bosque Sumergido",
+ "short": "Bosque",
+ "region": "bosque",
+ "tileset": "bosque",
+ "underwater": true,
+ "depth": 24,
+ "o2": 1.15,
+ "music": "bosque",
+ "ambient": 0.82,
+ "tint": [
+  0.86,
+  1.0,
+  0.9
+ ],
+ "caustics": true,
+ "caustics_strength": 0.1,
+ "snow": true,
+ "pois": [
+  {
+   "name": "Refugio de las Luces Verdes",
+   "x": 10,
+   "y": 5
+  },
+  {
+   "name": "Puerta enterrada",
+   "x": 42,
+   "y": 5
+  },
+  {
+   "name": "Vivero de Abel",
+   "x": 27,
+   "y": 22
+  },
+  {
+   "name": "Ruta de las luces",
+   "x": 28,
+   "y": 15
+  }
+ ],
+ "spawns": [
+  {
+   "s": "musgoral",
+   "n": 3
+  },
+  {
+   "s": "pulpin",
+   "n": 2
+  },
+  {
+   "s": "erizon",
+   "n": 2
+  },
+  {
+   "s": "babosin",
+   "n": 2
+  },
+  {
+   "s": "cabrilla",
+   "n": 2,
+   "area": [
+    28,
+    18,
+    14,
+    12
+   ]
+  },
+  {
+   "s": "pinzarena",
+   "n": 2
+  },
+  {
+   "s": "medulina",
+   "n": 2
+  },
+  {
+   "s": "dragoncillo",
+   "n": 1,
+   "area": [
+    6,
+    23,
+    15,
+    6
+   ]
+  }
+ ],
+ "watch": [
+  {
+   "if": "quest:c2_bosque:active & step:c2_bosque>=2 & var:algas_cortadas>=3 & !flag:c2_sendero_libre",
+   "once": "c2_sendero_libre",
+   "d": "c2_sendero_libre"
+  }
+ ],
+ "on_enter": [
+  {
+   "if": "quest:c2_bosque:active & !flag:c2_bosque_llegada",
+   "once": "c2_bosque_llegada",
+   "d": "c2_bosque_llegada"
+  }
+ ],
+ "markers": {
+  "W": {
+   "kind": "warp",
+   "to": "luma",
+   "dir": "left",
+   "tx": 41,
+   "ty": 15
+  },
+  "R": {
+   "kind": "warp",
+   "to": "refugio",
+   "dir": "up",
+   "style": "door",
+   "d_if": [
+    {
+     "if": "quest:c2_bosque:active & !flag:c2_mara",
+     "d": "c2_refugio_cerrado"
+    }
+   ],
+   "tx": 10,
+   "ty": 11
+  },
+  "Q": {
+   "kind": "prop",
+   "sprite": "shelter_pod",
+   "d": "bosque_refugio"
+  },
+  "m": {
+   "kind": "npc",
+   "char": "mara",
+   "face": "right",
+   "cond": "!flag:c2_mara",
+   "talk": [
+    {
+     "d": "c2_mara"
+    }
+   ]
+  },
+  "Y": {
+   "kind": "trigger",
+   "cond": "quest:c2_bosque:active & !flag:c2_mara",
+   "d": "c2_mara"
+  },
+  "S": {
+   "kind": "prop",
+   "sprite": "sign",
+   "d": "bosque_cartel"
+  },
+  "g": {
+   "kind": "prop",
+   "sprite": "lamppost",
+   "d": "bosque_farola"
+  },
+  "G": {
+   "kind": "prop",
+   "sprite": "ruin_gate",
+   "frame": 0,
+   "d": "bosque_puerta_enterrada"
+  },
+  "d": {
+   "kind": "item",
+   "item": "doc_corazon",
+   "quiet": false,
+   "id": "bosque_doc_corazon",
+   "cond": "quest:c2_bosque:active | quest:c2_bosque:done"
+  },
+  "x": {
+   "kind": "chest",
+   "item": "biogel",
+   "n": 3
+  },
+  "J": {
+   "kind": "prop",
+   "sprite": "valve",
+   "id": "valvula_1",
+   "frame": 0,
+   "frame_if": [
+    {
+     "if": "flag:valvula_1",
+     "frame": 1
+    }
+   ],
+   "talk": [
+    {
+     "if": "flag:valvula_1",
+     "d": "s_jardin_valvula_ok"
+    },
+    {
+     "if": "quest:s_jardin:active & item:llave_valvula",
+     "d": "s_jardin_valvula_1"
+    },
+    {
+     "d": "bosque_valvula"
+    }
+   ]
+  },
+  "u": {
+   "kind": "prop",
+   "sprite": "valve",
+   "id": "valvula_2",
+   "frame": 0,
+   "frame_if": [
+    {
+     "if": "flag:valvula_2",
+     "frame": 1
+    }
+   ],
+   "talk": [
+    {
+     "if": "flag:valvula_2",
+     "d": "s_jardin_valvula_ok"
+    },
+    {
+     "if": "quest:s_jardin:active & item:llave_valvula",
+     "d": "s_jardin_valvula_2"
+    },
+    {
+     "d": "bosque_valvula"
+    }
+   ]
+  },
+  "w": {
+   "kind": "prop",
+   "sprite": "valve",
+   "id": "valvula_3",
+   "frame": 0,
+   "frame_if": [
+    {
+     "if": "flag:valvula_3",
+     "frame": 1
+    }
+   ],
+   "talk": [
+    {
+     "if": "flag:valvula_3",
+     "d": "s_jardin_valvula_ok"
+    },
+    {
+     "if": "quest:s_jardin:active & item:llave_valvula",
+     "d": "s_jardin_valvula_3"
+    },
+    {
+     "d": "bosque_valvula"
+    }
+   ]
+  },
+  "l": {
+   "kind": "prop",
+   "sprite": "lamppost_off",
+   "id": "poste_luz_l",
+   "sprite_if": [
+    {
+     "if": "flag:luz_l",
+     "sprite": "lamppost"
+    }
+   ],
+   "talk": [
+    {
+     "if": "flag:luz_l",
+     "d": "s_luces_poste_ok"
+    },
+    {
+     "if": "quest:s_luces:active & item:baliza_portatil",
+     "d": "s_luces_poner_l"
+    },
+    {
+     "if": "quest:s_luces:active",
+     "d": "s_luces_falta"
+    },
+    {
+     "d": "bosque_poste"
+    }
+   ]
+  },
+  "n": {
+   "kind": "prop",
+   "sprite": "lamppost_off",
+   "id": "poste_luz_n",
+   "sprite_if": [
+    {
+     "if": "flag:luz_n",
+     "sprite": "lamppost"
+    }
+   ],
+   "talk": [
+    {
+     "if": "flag:luz_n",
+     "d": "s_luces_poste_ok"
+    },
+    {
+     "if": "quest:s_luces:active & item:baliza_portatil",
+     "d": "s_luces_poner_n"
+    },
+    {
+     "if": "quest:s_luces:active",
+     "d": "s_luces_falta"
+    },
+    {
+     "d": "bosque_poste"
+    }
+   ]
+  },
+  "o": {
+   "kind": "prop",
+   "sprite": "lamppost_off",
+   "id": "poste_luz_o",
+   "sprite_if": [
+    {
+     "if": "flag:luz_o",
+     "sprite": "lamppost"
+    }
+   ],
+   "talk": [
+    {
+     "if": "flag:luz_o",
+     "d": "s_luces_poste_ok"
+    },
+    {
+     "if": "quest:s_luces:active & item:baliza_portatil",
+     "d": "s_luces_poner_o"
+    },
+    {
+     "if": "quest:s_luces:active",
+     "d": "s_luces_falta"
+    },
+    {
+     "d": "bosque_poste"
+    }
+   ]
+  },
+  "C": {
+   "kind": "warp",
+   "to": "cuevas",
+   "dir": "right",
+   "style": "cave",
+   "req": "flag:luz_l & flag:luz_n & flag:luz_o",
+   "fail": "bosque_atajo_cerrado",
+   "tx": 2,
+   "ty": 5
+  },
+  "k": {
+   "kind": "item",
+   "sprite": "res_kelp",
+   "item": "fibra_alga",
+   "n": 2,
+   "respawn": 200
+  },
+  "b": {
+   "kind": "item",
+   "sprite": "res_biogel",
+   "item": "biogel",
+   "n": 1,
+   "respawn": 300
+  },
+  "s": {
+   "kind": "item",
+   "sprite": "res_shells",
+   "item": "concha",
+   "n": 2,
+   "respawn": 240
+  },
+  "p": {
+   "kind": "item",
+   "sprite": "res_scrap",
+   "item": "chatarra",
+   "n": 1,
+   "respawn": 400
+  },
+  "z": {
+   "kind": "hidden",
+   "item": "perla",
+   "n": 2,
+   "id": "bosque_perla",
+   "quiet": false
+  }
+ }
+}

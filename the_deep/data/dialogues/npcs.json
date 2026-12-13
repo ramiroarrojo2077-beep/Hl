@@ -1,0 +1,88 @@
+{
+ "mara_refugio": [
+  {
+   "who": "mara",
+   "expr": "normal",
+   "text": "Si sigues las luces verdes llegarás al jardín. Si ves luces blancas, detente y revisa el mapa."
+  }
+ ],
+ "ref_vecina": [
+  {
+   "if": "flag:conducto_reparado",
+   "goto": "ciudad"
+  },
+  {
+   "who": "vecino2",
+   "expr": "normal",
+   "text": "Aquí vivimos pocos, pero nos cuidamos. Si te falta aire, la cama del fondo es tuya."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ciudad"
+  },
+  {
+   "who": "vecino2",
+   "expr": "feliz",
+   "text": "Dicen que en la ciudad volvió la corriente. ¡A ver si ahora nos visitan más seguido!"
+  }
+ ],
+ "ruy_refugio": [
+  {
+   "if": "flag:c4_completo",
+   "goto": "luego"
+  },
+  {
+   "who": "tecnico",
+   "expr": "normal",
+   "text": "Soy Ruy. Mantengo las luces del refugio. Se alimentan de la corriente, igual que las del bosque."
+  },
+  {
+   "who": "tecnico",
+   "expr": "pensativo",
+   "text": "Lo raro es que a veces se encienden solas. Como si alguien, en algún lugar, apretara un interruptor."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "luego"
+  },
+  {
+   "who": "tecnico",
+   "expr": "feliz",
+   "text": "Desde que arreglaron el conducto de la ciudad, las luces parpadean menos. Todo está conectado, ¿no?"
+  }
+ ],
+ "cuevas_cartel": [
+  {
+   "text": "Una marca tallada en la roca: una flecha hacia el este y tres puntos alrededor de uno."
+  }
+ ],
+ "cuevas_grabado": [
+  {
+   "text": "Dibujos antiguos en la piedra: una concha, olas y tres círculos. Alguien escuchó el mar aquí hace mucho tiempo."
+  }
+ ],
+ "cuevas_atajo_cerrado": [
+  {
+   "text": "Un pasaje hacia el oeste, completamente a oscuras. Sin luces en el camino, es demasiado arriesgado."
+  }
+ ],
+ "volcan_cartel": [
+  {
+   "text": "«ZONA TÉRMICA. Temperatura del agua: 60 °C. Usar módulo térmico.»"
+  }
+ ],
+ "nodo_inactivo": [
+  {
+   "text": "Una columna de cristal apagada con el emblema del proyecto. Parece esperar una orden."
+  }
+ ],
+ "nodo_ya": [
+  {
+   "text": "El nodo de memoria late con una luz violeta, sincronizado con los otros."
+  }
+ ]
+}

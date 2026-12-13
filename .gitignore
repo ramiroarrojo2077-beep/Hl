@@ -1,2 +1,7 @@
 node_modules/
 .env
+the_deep/.godot/
+build/
+__pycache__/
+*.keystore
+*.p12

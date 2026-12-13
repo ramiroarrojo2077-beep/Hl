@@ -1,0 +1,67 @@
+{
+ "ciudad": {
+  "name": "Trueque de Cora",
+  "offers": [
+   {
+    "item": "capsula_o2",
+    "n": 2,
+    "cost": {
+     "concha": 3
+    }
+   },
+   {
+    "item": "racion",
+    "n": 2,
+    "cost": {
+     "fibra_alga": 2
+    }
+   },
+   {
+    "item": "botiquin",
+    "cost": {
+     "perla": 1
+    }
+   },
+   {
+    "item": "aleacion",
+    "cost": {
+     "chatarra": 3,
+     "mineral": 1
+    }
+   },
+   {
+    "item": "circuito",
+    "cost": {
+     "cristal": 2,
+     "chatarra": 1
+    }
+   },
+   {
+    "item": "biogel",
+    "n": 2,
+    "cost": {
+     "perla": 1
+    }
+   },
+   {
+    "item": "aletas_turbo",
+    "cost": {
+     "perla": 4,
+     "aleacion": 2
+    },
+    "once": true,
+    "if": "flag:conducto_reparado"
+   },
+   {
+    "item": "tanque_reforzado",
+    "cost": {
+     "perla": 3,
+     "aleacion": 2,
+     "circuito": 1
+    },
+    "once": true,
+    "if": "flag:conducto_reparado"
+   }
+  ]
+ }
+}

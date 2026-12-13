@@ -1,0 +1,146 @@
+{
+ "capsula_o2": {
+  "out": "capsula_o2",
+  "n": 1,
+  "in": {
+   "concha": 2,
+   "fibra_alga": 1
+  },
+  "unlock": "default"
+ },
+ "racion": {
+  "out": "racion",
+  "n": 2,
+  "in": {
+   "fibra_alga": 3
+  },
+  "unlock": "default"
+ },
+ "botiquin": {
+  "out": "botiquin",
+  "n": 1,
+  "in": {
+   "biogel": 2,
+   "fibra_alga": 1
+  },
+  "unlock": "story"
+ },
+ "sopa": {
+  "out": "sopa",
+  "n": 1,
+  "in": {
+   "fibra_alga": 2,
+   "concha": 1,
+   "perla": 1
+  },
+  "unlock": "story"
+ },
+ "cortador": {
+  "out": "cortador",
+  "n": 1,
+  "in": {
+   "chatarra": 2,
+   "fibra_alga": 3
+  },
+  "unlock": "story"
+ },
+ "lampara": {
+  "out": "lampara",
+  "n": 1,
+  "in": {
+   "cristal": 3,
+   "chatarra": 2,
+   "circuito": 1
+  },
+  "unlock": "story"
+ },
+ "tanque_reforzado": {
+  "out": "tanque_reforzado",
+  "n": 1,
+  "in": {
+   "chatarra": 3,
+   "mineral": 2,
+   "concha": 2
+  },
+  "unlock": "story"
+ },
+ "traje_reforzado": {
+  "out": "traje_reforzado",
+  "n": 1,
+  "in": {
+   "aleacion": 2,
+   "fibra_alga": 3,
+   "mineral": 2
+  },
+  "unlock": "story"
+ },
+ "modulo_termico": {
+  "out": "modulo_termico",
+  "n": 1,
+  "in": {
+   "mineral": 2,
+   "circuito": 2,
+   "cristal": 2
+  },
+  "unlock": "story"
+ },
+ "tanque_abisal": {
+  "out": "tanque_abisal",
+  "n": 1,
+  "in": {
+   "aleacion": 2,
+   "mineral": 3,
+   "biogel": 2
+  },
+  "unlock": "story"
+ },
+ "traje_abisal": {
+  "out": "traje_abisal",
+  "n": 1,
+  "in": {
+   "obsidiana": 3,
+   "aleacion": 2,
+   "azufre": 2
+  },
+  "unlock": "story"
+ },
+ "sonar_res": {
+  "out": "sonar_res",
+  "n": 1,
+  "in": {
+   "cristal": 2,
+   "circuito": 2,
+   "perla": 1
+  },
+  "unlock": "story"
+ },
+ "aletas_turbo": {
+  "out": "aletas_turbo",
+  "n": 1,
+  "in": {
+   "fibra_alga": 4,
+   "chatarra": 2,
+   "perla": 2
+  },
+  "unlock": "story"
+ },
+ "baliza_portatil": {
+  "out": "baliza_portatil",
+  "n": 1,
+  "in": {
+   "chatarra": 1,
+   "cristal": 1
+  },
+  "unlock": "story"
+ },
+ "pieza_conducto": {
+  "out": "pieza_conducto",
+  "n": 1,
+  "in": {
+   "chatarra": 3,
+   "aleacion": 1,
+   "circuito": 1
+  },
+  "unlock": "story"
+ }
+}

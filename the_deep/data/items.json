@@ -1,0 +1,389 @@
+{
+ "concha": {
+  "name": "Concha",
+  "cat": "material",
+  "desc": "Concha vacía del arrecife. Su nácar sirve para sellar equipos.",
+  "icon": 0,
+  "stack": 99
+ },
+ "fibra_alga": {
+  "name": "Fibra de alga",
+  "cat": "material",
+  "desc": "Fibras resistentes de alga gigante. Se trenzan para hacer cuerdas y juntas.",
+  "icon": 1,
+  "stack": 99
+ },
+ "chatarra": {
+  "name": "Chatarra",
+  "cat": "material",
+  "desc": "Restos metálicos de equipos antiguos. Tomi dice que todo sirve para algo.",
+  "icon": 2,
+  "stack": 99
+ },
+ "cristal": {
+  "name": "Cristal lumínico",
+  "cat": "material",
+  "desc": "Cristal que guarda luz de las cuevas. Alimenta lámparas y sensores.",
+  "icon": 3,
+  "stack": 99
+ },
+ "mineral": {
+  "name": "Mineral de hierro",
+  "cat": "material",
+  "desc": "Roca con vetas de hierro. Base de los tanques y trajes reforzados.",
+  "icon": 4,
+  "stack": 99
+ },
+ "perla": {
+  "name": "Perla",
+  "cat": "material",
+  "desc": "Perla brillante. Muy valorada en la ciudad de las corrientes.",
+  "icon": 5,
+  "stack": 99
+ },
+ "biogel": {
+  "name": "Biogel",
+  "cat": "material",
+  "desc": "Gel luminoso de origen biológico. Tiene propiedades curativas.",
+  "icon": 6,
+  "stack": 99
+ },
+ "obsidiana": {
+  "name": "Obsidiana",
+  "cat": "material",
+  "desc": "Vidrio volcánico. Aísla del calor y de la presión.",
+  "icon": 7,
+  "stack": 99
+ },
+ "azufre": {
+  "name": "Azufre",
+  "cat": "material",
+  "desc": "Cristales amarillos de las fuentes termales.",
+  "icon": 8,
+  "stack": 99
+ },
+ "circuito": {
+  "name": "Circuito antiguo",
+  "cat": "material",
+  "desc": "Placa de la red de estaciones. Todavía conduce energía.",
+  "icon": 9,
+  "stack": 99
+ },
+ "aleacion": {
+  "name": "Aleación antigua",
+  "cat": "material",
+  "desc": "Metal ligero y resistente de las ruinas. Nadie sabe cómo se fabricó.",
+  "icon": 10,
+  "stack": 99
+ },
+ "capsula_o2": {
+  "name": "Cápsula de O2",
+  "cat": "consumible",
+  "desc": "Recupera 50 de oxígeno al instante.",
+  "icon": 11,
+  "use": {
+   "o2": 50
+  },
+  "stack": 99
+ },
+ "racion": {
+  "name": "Ración de algas",
+  "cat": "consumible",
+  "desc": "Recupera 40 de energía. Sabe mejor de lo que parece.",
+  "icon": 12,
+  "use": {
+   "energy": 40
+  },
+  "stack": 99
+ },
+ "sopa": {
+  "name": "Sopa marina",
+  "cat": "consumible",
+  "desc": "Receta de Mara. Recupera 80 de energía y 20 de salud.",
+  "icon": 13,
+  "use": {
+   "energy": 80,
+   "health": 20
+  },
+  "stack": 99
+ },
+ "botiquin": {
+  "name": "Botiquín",
+  "cat": "consumible",
+  "desc": "Recupera 50 de salud.",
+  "icon": 14,
+  "use": {
+   "health": 50
+  },
+  "stack": 99
+ },
+ "camara": {
+  "name": "Cámara-escáner",
+  "cat": "herramienta",
+  "desc": "Fotografía y registra criaturas en la ABYSSDEX. Acércate y pulsa A.",
+  "icon": 15,
+  "key": true,
+  "stack": 1
+ },
+ "sonar": {
+  "name": "Módulo de sonar",
+  "cat": "herramienta",
+  "desc": "Emite un pulso que revela objetos ocultos y criaturas escondidas. Botón SONAR.",
+  "icon": 16,
+  "key": true,
+  "stack": 1
+ },
+ "sonar_res": {
+  "name": "Sonar resonante",
+  "cat": "herramienta",
+  "desc": "Mejora del sonar: su pulso triple abre puertas sónicas y activa nodos de memoria.",
+  "icon": 17,
+  "key": true,
+  "stack": 1
+ },
+ "radiobaliza": {
+  "name": "Radiobaliza",
+  "cat": "herramienta",
+  "desc": "Llama al minisubmarino de Pelagia. Úsala fuera de la estación para volver a casa.",
+  "icon": 18,
+  "key": true,
+  "use": {
+   "dialogue": "sub_llamar"
+  },
+  "stack": 1
+ },
+ "cortador": {
+  "name": "Cortador de algas",
+  "cat": "herramienta",
+  "desc": "Corta las algas endurecidas que bloquean los senderos.",
+  "icon": 19,
+  "key": true,
+  "stack": 1
+ },
+ "lampara": {
+  "name": "Lámpara de profundidad",
+  "cat": "herramienta",
+  "desc": "Ilumina las zonas oscuras. Permite entrar a cuevas y fosas.",
+  "icon": 20,
+  "key": true,
+  "stats": {
+   "light": 64
+  },
+  "stack": 1
+ },
+ "botas_anclaje": {
+  "name": "Botas de anclaje",
+  "cat": "herramienta",
+  "desc": "Te mantienen firme: puedes caminar contra las corrientes.",
+  "icon": 21,
+  "key": true,
+  "stack": 1
+ },
+ "modulo_termico": {
+  "name": "Módulo térmico",
+  "cat": "herramienta",
+  "desc": "Regula la temperatura del traje en aguas muy calientes o heladas.",
+  "icon": 22,
+  "key": true,
+  "stats": {
+   "thermal": 1
+  },
+  "stack": 1
+ },
+ "tanque_basico": {
+  "name": "Tanque básico",
+  "cat": "equipo",
+  "desc": "Tanque de prácticas de Pelagia. Capacidad: 100.",
+  "icon": 23,
+  "slot": "tank",
+  "stats": {
+   "o2": 100
+  },
+  "stack": 1
+ },
+ "tanque_reforzado": {
+  "name": "Tanque reforzado",
+  "cat": "equipo",
+  "desc": "Más oxígeno para expediciones largas. Capacidad: 160.",
+  "icon": 24,
+  "slot": "tank",
+  "stats": {
+   "o2": 160
+  },
+  "stack": 1
+ },
+ "tanque_abisal": {
+  "name": "Tanque abisal",
+  "cat": "equipo",
+  "desc": "Tanque de alta presión. Capacidad: 240.",
+  "icon": 25,
+  "slot": "tank",
+  "stats": {
+   "o2": 240
+  },
+  "stack": 1
+ },
+ "traje_basico": {
+  "name": "Traje básico",
+  "cat": "equipo",
+  "desc": "Traje de buceo estándar. Resiste hasta 40 m.",
+  "icon": 26,
+  "slot": "suit",
+  "stats": {
+   "pressure": 0
+  },
+  "stack": 1
+ },
+ "traje_reforzado": {
+  "name": "Traje reforzado",
+  "cat": "equipo",
+  "desc": "Placas de aleación. Resiste la presión del Borde Azul.",
+  "icon": 27,
+  "slot": "suit",
+  "stats": {
+   "pressure": 1
+  },
+  "stack": 1
+ },
+ "traje_abisal": {
+  "name": "Traje abisal",
+  "cat": "equipo",
+  "desc": "Traje de obsidiana y aleación. Resiste la presión de la fosa.",
+  "icon": 28,
+  "slot": "suit",
+  "stats": {
+   "pressure": 2
+  },
+  "stack": 1
+ },
+ "aletas_basicas": {
+  "name": "Aletas básicas",
+  "cat": "equipo",
+  "desc": "Aletas de goma. Hacen su trabajo.",
+  "icon": 29,
+  "slot": "fins",
+  "stats": {
+   "speed": 0.0
+  },
+  "stack": 1
+ },
+ "aletas_turbo": {
+  "name": "Aletas turbo",
+  "cat": "equipo",
+  "desc": "Aletas con canales de fibra. Nadas un 25% más rápido.",
+  "icon": 30,
+  "slot": "fins",
+  "stats": {
+   "speed": 0.25
+  },
+  "stack": 1
+ },
+ "modulo_baliza": {
+  "name": "Módulo de memoria",
+  "cat": "especial",
+  "desc": "Módulo de una baliza del arrecife. Guarda datos de sincronización.",
+  "icon": 31,
+  "stack": 3,
+  "key": true
+ },
+ "fragmento_emblema": {
+  "name": "Fragmento con emblema",
+  "cat": "especial",
+  "desc": "Metal con un círculo y tres marcas. Mara lo encontró junto a una puerta enterrada.",
+  "icon": 32,
+  "key": true,
+  "stack": 1
+ },
+ "concha_cantora": {
+  "name": "Concha que canta",
+  "cat": "especial",
+  "desc": "Suena cuando pasa una corriente: tres notas, como la señal.",
+  "icon": 33,
+  "key": true,
+  "stack": 1
+ },
+ "caja_elias": {
+  "name": "Caja de registros",
+  "cat": "especial",
+  "desc": "Caja personal de Elías, olvidada en la estación.",
+  "icon": 34,
+  "key": true,
+  "stack": 1
+ },
+ "llave_valvula": {
+  "name": "Llave de válvula",
+  "cat": "especial",
+  "desc": "Herramienta del jardinero Abel para abrir las válvulas del vivero.",
+  "icon": 35,
+  "key": true,
+  "stack": 1
+ },
+ "baliza_portatil": {
+  "name": "Baliza portátil",
+  "cat": "especial",
+  "desc": "Pequeña baliza luminosa para marcar rutas peligrosas.",
+  "icon": 36,
+  "stack": 9
+ },
+ "pieza_conducto": {
+  "name": "Pieza de conducto",
+  "cat": "especial",
+  "desc": "Repuesto para el conducto dañado de la ciudad.",
+  "icon": 37,
+  "key": true,
+  "stack": 1
+ },
+ "semillas_coral": {
+  "name": "Semillas de coral",
+  "cat": "especial",
+  "desc": "Regalo de Abel. Plantalas en Pelagia y crecerá un jardín.",
+  "icon": 38,
+  "key": true,
+  "stack": 1
+ },
+ "doc_corazon": {
+  "name": "Registro: Corazón de la Marea",
+  "cat": "archivo",
+  "desc": "Registro hallado en el bosque.",
+  "icon": 39,
+  "key": true,
+  "read": "doc_corazon",
+  "stack": 1
+ },
+ "doc_protocolo": {
+  "name": "Protocolo de aislamiento",
+  "cat": "archivo",
+  "desc": "Archivo de la estación olvidada.",
+  "icon": 40,
+  "key": true,
+  "read": "doc_protocolo",
+  "stack": 1
+ },
+ "doc_elias": {
+  "name": "Nota de Elías",
+  "cat": "archivo",
+  "desc": "Nota personal encontrada en su caja.",
+  "icon": 41,
+  "key": true,
+  "read": "doc_elias",
+  "stack": 1
+ },
+ "doc_ciudad": {
+  "name": "Crónica de la ciudad",
+  "cat": "archivo",
+  "desc": "Historia de la ciudad de las corrientes.",
+  "icon": 42,
+  "key": true,
+  "read": "doc_ciudad",
+  "stack": 1
+ },
+ "doc_eco": {
+  "name": "Registros de ECO",
+  "cat": "archivo",
+  "desc": "Los tres registros de memoria recuperados.",
+  "icon": 43,
+  "key": true,
+  "read": "doc_eco",
+  "stack": 1
+ }
+}

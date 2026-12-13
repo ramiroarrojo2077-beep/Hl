@@ -1,0 +1,353 @@
+{
+ "c2_inicio": [
+  {
+   "do": [
+    "face:nara:player",
+    "flag:c2_inicio"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "normal",
+   "text": "Las balizas vuelven a latir juntas. Orin dice que la señal se calmó... pero no desapareció."
+  },
+  {
+   "who": "nara",
+   "expr": "pensativa",
+   "text": "Hay algo más. Desde el bosque sumergido, al este del arrecife, llegan lecturas de luces que no deberían estar ahí."
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Las rutas del bosque están bloqueadas por algas endurecidas. Ve con cuidado y vuelve si el aire empieza a faltar."
+  },
+  {
+   "do": [
+    "chapter:CAPÍTULO 2|El bosque sumergido",
+    "quest:start:c2_bosque"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "tranquila",
+   "text": "El paso al bosque está al este de Luma, después de la corriente. Ya lo abrí en el registro de rutas."
+  },
+  {
+   "do": [
+    "objective:Atravesar el arrecife hacia el este y buscar el refugio del bosque."
+   ]
+  }
+ ],
+ "nara_c2": [
+  {
+   "if": "step:c2_bosque>=5",
+   "goto": "elias"
+  },
+  {
+   "who": "nara",
+   "expr": "tranquila",
+   "text": "No confundas una lectura extraña con una amenaza. Primero observa, registra y compara."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "elias"
+  },
+  {
+   "who": "nara",
+   "expr": "preocupada",
+   "text": "Elías está en el archivo. No ha dicho una palabra desde la llamada."
+  }
+ ],
+ "c2_bosque_llegada": [
+  {
+   "text": "Las algas gigantes forman pasillos verdes. Entre los tallos, a lo lejos, parpadean luces verdes."
+  },
+  {
+   "who": "tomi",
+   "expr": "curioso",
+   "text": "¿Ves esas luces? En los mapas viejos esa zona figura como deshabitada. Raro, ¿no?",
+   "radio": true
+  }
+ ],
+ "c2_refugio_cerrado": [
+  {
+   "text": "La puerta de la cápsula está cerrada. Alguien vigila desde el otro lado del cristal."
+  }
+ ],
+ "c2_mara": [
+  {
+   "do": [
+    "flag:c2_mara",
+    "face:mara:player",
+    "emote:mara:!"
+   ]
+  },
+  {
+   "text": "Junto al refugio de luces verdes, una buceadora te observa con atención."
+  },
+  {
+   "who": "mara",
+   "expr": "desconfiada",
+   "text": "No te había visto antes. ¿Vienes de Pelagia?"
+  },
+  {
+   "text": "...",
+   "choices": [
+    {
+     "text": "Sí, estoy investigando la señal."
+    },
+    {
+     "text": "Solo estoy explorando."
+    }
+   ]
+  },
+  {
+   "who": "mara",
+   "expr": "seria",
+   "text": "Entonces quizá deberías escuchar esto. Las luces del bosque se encienden cuando la corriente se queda quieta."
+  },
+  {
+   "who": "mara",
+   "expr": "pensativa",
+   "text": "Mi abuelo decía que el océano tenía caminos que recordaban a quienes los construyeron."
+  },
+  {
+   "who": "iris",
+   "expr": "fascinada",
+   "text": "¿Una tradición local? Me encantaría registrar esa historia.",
+   "radio": true
+  },
+  {
+   "who": "mara",
+   "expr": "sonríe",
+   "text": "Primero ayúdanos a despejar el sendero. Después te cuento lo que quieras."
+  },
+  {
+   "who": "mara",
+   "expr": "normal",
+   "text": "Soy Mara. El sendero norte lleva semanas cerrado por algas endurecidas: con las manos no se cortan."
+  },
+  {
+   "who": "tomi",
+   "expr": "animado",
+   "text": "¡Eso es trabajo para un cortador! Te paso los planos. Fibras de alga y algo de chatarra, nada raro.",
+   "radio": true
+  },
+  {
+   "do": [
+    "recipe:cortador",
+    "jingle:item",
+    "toast:Receta aprendida: Cortador de algas"
+   ]
+  },
+  {
+   "who": "mara",
+   "expr": "normal",
+   "text": "Hay un banco de trabajo en el refugio. Pasa cuando quieras: aquí nadie se queda sin aire."
+  },
+  {
+   "do": [
+    "shelter:refugio:10:10",
+    "move_async:mara:UURR:0.24",
+    "wait:0.9",
+    "hide:mara"
+   ]
+  }
+ ],
+ "c2_mara_refugio": [
+  {
+   "who": "mara",
+   "expr": "normal",
+   "text": "El banco está junto a la entrada. Con un cortador, las matas del sendero norte caen enseguida."
+  },
+  {
+   "who": "mara",
+   "expr": "seria",
+   "text": "Si sigues las luces verdes llegarás al jardín. Si ves luces blancas, detente y revisa el mapa."
+  }
+ ],
+ "mara_sendero": [
+  {
+   "who": "mara",
+   "expr": "pensativa",
+   "text": "Al final del sendero hay una puerta medio enterrada. Nunca supimos quién la puso ahí."
+  }
+ ],
+ "c2_sendero_libre": [
+  {
+   "do": [
+    "sfx:discover_small"
+   ]
+  },
+  {
+   "text": "La última mata cae. Una corriente suave vuelve a recorrer el sendero... y, por un instante, las luces del bosque se apagan."
+  },
+  {
+   "who": "mara",
+   "expr": "sorprendida",
+   "text": "¿Lo viste? Las luces se encendieron todas a la vez. Nunca había pasado con alguien tan cerca.",
+   "radio": true
+  }
+ ],
+ "bosque_puerta_enterrada": [
+  {
+   "if": "flag:c3_inicio",
+   "goto": "luego"
+  },
+  {
+   "text": "Una puerta metálica, medio enterrada en la arena. En el centro, un emblema: un círculo con tres marcas."
+  },
+  {
+   "who": "orin",
+   "expr": "serio",
+   "text": "Ese emblema... la señal del sonar tenía la misma forma. Tres puntos alrededor de uno.",
+   "radio": true
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "luego"
+  },
+  {
+   "text": "La puerta enterrada sigue sellada. El emblema brilla débilmente cuando te acercas."
+  }
+ ],
+ "c2_mara_fragmento": [
+  {
+   "do": [
+    "face:mara:player",
+    "quest:next:c2_bosque"
+   ]
+  },
+  {
+   "who": "mara",
+   "expr": "feliz",
+   "text": "¡El sendero está libre! La corriente vuelve a pasar por el jardín. Gracias."
+  },
+  {
+   "who": "mara",
+   "expr": "normal",
+   "text": "Te prometí una historia, pero creo que esto te interesa más."
+  },
+  {
+   "do": [
+    "item_get:fragmento_emblema"
+   ]
+  },
+  {
+   "who": "mara",
+   "expr": "seria",
+   "text": "Lo encontramos cerca de una puerta enterrada. Nadie del refugio sabe qué significa."
+  },
+  {
+   "who": "elias",
+   "expr": "tenso",
+   "text": "¿Dijiste que tiene un círculo con tres marcas?",
+   "radio": true
+  },
+  {
+   "who": "nara",
+   "expr": "sorprendida",
+   "text": "Elías... ¿reconoces ese símbolo?",
+   "radio": true
+  },
+  {
+   "who": "elias",
+   "expr": "evasivo",
+   "text": "No por radio. Cuando vuelvan, les explicaré.",
+   "radio": true
+  },
+  {
+   "who": "mara",
+   "expr": "pensativa",
+   "text": "Parece que tu gente también tiene historias que contar."
+  },
+  {
+   "who": "mara",
+   "expr": "normal",
+   "text": "Puedes volver cuando quieras. Este refugio también es tuyo."
+  },
+  {
+   "do": [
+    "objective:Regresar a Pelagia y hablar con Elías en el archivo."
+   ]
+  }
+ ],
+ "c2_elias_explica": [
+  {
+   "do": [
+    "face:elias:player"
+   ]
+  },
+  {
+   "who": "elias",
+   "expr": "serio",
+   "text": "Viniste por el emblema. Lo sé."
+  },
+  {
+   "who": "elias",
+   "expr": "pensativo",
+   "text": "Hay lugares que uno reconoce incluso después de muchos años. No siempre es fácil volver."
+  },
+  {
+   "who": "elias",
+   "expr": "serio",
+   "text": "Ese círculo con tres marcas pertenece a un proyecto antiguo. Detrás de la compuerta del jardín de coral hay una instalación."
+  },
+  {
+   "who": "elias",
+   "expr": "triste",
+   "text": "No me pidas que lo cuente aquí. Prefiero mostrarlo. Allí todo tendrá más sentido... también para mí."
+  },
+  {
+   "do": [
+    "quest:done:c2_bosque",
+    "flag:c3_inicio"
+   ]
+  },
+  {
+   "who": "elias",
+   "expr": "normal",
+   "text": "Le avisaré a Nara. Iremos todos: nos vemos frente a la compuerta del jardín de coral."
+  },
+  {
+   "do": [
+    "chapter:CAPÍTULO 3|La estación olvidada",
+    "quest:start:c3_estacion"
+   ]
+  }
+ ],
+ "bosque_atajo_cerrado": [
+  {
+   "text": "Un pasaje oscuro se abre hacia el este, pero una roca bloquea la salida. Sin luces, nadie se atreve a cruzarlo."
+  }
+ ],
+ "bosque_cartel": [
+  {
+   "text": "«REFUGIO DE LAS LUCES VERDES. Si las luces están verdes, la corriente es segura. Si están blancas, espera.»"
+  }
+ ],
+ "bosque_farola": [
+  {
+   "text": "Una farola de cristal verde. Late al ritmo de la corriente."
+  }
+ ],
+ "bosque_refugio": [
+  {
+   "text": "Una cápsula-refugio cubierta de algas. Sus luces verdes iluminan el claro."
+  }
+ ],
+ "bosque_poste": [
+  {
+   "text": "Un poste vacío. Parece pensado para sostener una baliza pequeña."
+  }
+ ],
+ "bosque_valvula": [
+  {
+   "text": "Una válvula antigua, cubierta de algas. Está trabada; harían falta herramientas."
+  }
+ ]
+}

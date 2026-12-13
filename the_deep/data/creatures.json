@@ -1,0 +1,1417 @@
+{
+ "burbujin": {
+  "num": 1,
+  "name": "Burbujín",
+  "arch": "fish",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "luma"
+  ],
+  "depth": "3-15 m",
+  "rarity": 1,
+  "behavior": "curious",
+  "speed": 26,
+  "colors": [
+   "#58b8f8",
+   "#f8f8ff",
+   "#2878c8"
+  ],
+  "extra": {
+   "len": 9,
+   "hgt": 7,
+   "tail": "round",
+   "eye": "big",
+   "pattern": "belly"
+  },
+  "desc": "Pez diminuto y redondo que sigue a los buceadores soltando burbujas de saludo.",
+  "behavior_text": "Se acerca a todo lo que brilla. Si te quedas quieto, te rodea dos o tres veces antes de seguir su camino.",
+  "special": "Infla el cuerpo cuando se asusta.",
+  "glow": false,
+  "sheet": {
+   "x": 0,
+   "y": 0,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "rayaluz": {
+  "num": 2,
+  "name": "Rayaluz",
+  "arch": "fish",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "luma",
+   "ciudad"
+  ],
+  "depth": "5-20 m",
+  "rarity": 1,
+  "behavior": "school",
+  "speed": 34,
+  "colors": [
+   "#f8d848",
+   "#3a5a8a",
+   "#f8f0b0"
+  ],
+  "extra": {
+   "len": 11,
+   "hgt": 6,
+   "tail": "fork",
+   "eye": "small",
+   "pattern": "stripes"
+  },
+  "desc": "Nada en cardúmenes que cambian de dirección como un solo cuerpo.",
+  "behavior_text": "El cardumen sigue a un líder. Cuando algo grande se acerca, se dispersa y se vuelve a reunir más lejos.",
+  "special": "Sus rayas reflejan la luz del sol filtrada por el agua.",
+  "glow": false,
+  "sheet": {
+   "x": 64,
+   "y": 0,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "coralito": {
+  "num": 3,
+  "name": "Coralito",
+  "arch": "seahorse",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "luma"
+  ],
+  "depth": "4-12 m",
+  "rarity": 2,
+  "behavior": "shy",
+  "speed": 14,
+  "colors": [
+   "#f888a8",
+   "#f8c8d0",
+   "#c04870"
+  ],
+  "extra": {},
+  "desc": "Caballito de mar que se enrosca en las algas para descansar.",
+  "behavior_text": "Huye hacia las praderas de algas si te acercas rápido. Acércate despacio, sin correr.",
+  "special": "Cambia del rosa al naranja según el coral que lo rodea.",
+  "glow": false,
+  "sheet": {
+   "x": 128,
+   "y": 0,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "pinzarena": {
+  "num": 4,
+  "name": "Pinzarena",
+  "arch": "crab",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "luma",
+   "bosque"
+  ],
+  "depth": "2-18 m",
+  "rarity": 1,
+  "behavior": "crawl",
+  "speed": 12,
+  "colors": [
+   "#e8784a",
+   "#f8b890",
+   "#a8402a"
+  ],
+  "extra": {},
+  "desc": "Cangrejo de arena que camina de costado entre conchas y piedras.",
+  "behavior_text": "Recorre siempre la misma ruta entre dos refugios. Si le bloqueas el paso, levanta las pinzas.",
+  "special": "Entierra comida para más tarde y casi nunca la encuentra.",
+  "glow": false,
+  "sheet": {
+   "x": 192,
+   "y": 0,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "estrellon": {
+  "num": 5,
+  "name": "Estrellón",
+  "arch": "starfish",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "luma"
+  ],
+  "depth": "1-10 m",
+  "rarity": 1,
+  "behavior": "static",
+  "speed": 2,
+  "colors": [
+   "#f8a038",
+   "#f8d8a0",
+   "#c86018"
+  ],
+  "extra": {},
+  "desc": "Estrella de mar robusta que se mueve tan lento que parece decoración.",
+  "behavior_text": "Se desplaza menos de un metro por hora. Los registros muestran que gira para mirar hacia la corriente.",
+  "special": "Puede regenerar un brazo perdido.",
+  "glow": false,
+  "sheet": {
+   "x": 0,
+   "y": 16,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "medulina": {
+  "num": 6,
+  "name": "Medulina",
+  "arch": "jelly",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "luma",
+   "bosque"
+  ],
+  "depth": "3-25 m",
+  "rarity": 1,
+  "behavior": "drift",
+  "speed": 8,
+  "colors": [
+   "#c8a8f8",
+   "#f0e0ff",
+   "#8868c8"
+  ],
+  "extra": {
+   "tentacles": 4
+  },
+  "desc": "Medusa pequeña y transparente que flota con las corrientes.",
+  "behavior_text": "No nada contra la corriente: se deja llevar. Las corrientes del arrecife la arrastran de un lado a otro.",
+  "special": "Su campana late al ritmo de una respiración lenta.",
+  "glow": false,
+  "sheet": {
+   "x": 64,
+   "y": 16,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "anguijardin": {
+  "num": 7,
+  "name": "Anguijardín",
+  "arch": "gardeneel",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "luma"
+  ],
+  "depth": "6-14 m",
+  "rarity": 2,
+  "behavior": "burrow",
+  "speed": 0,
+  "colors": [
+   "#f8f0d0",
+   "#c8b888",
+   "#383838"
+  ],
+  "extra": {},
+  "desc": "Anguila que vive con la mitad del cuerpo enterrada en la arena.",
+  "behavior_text": "Se esconde bajo la arena cuando te acercas. Asoma de nuevo cuando te alejas o te quedas quieto.",
+  "special": "Las colonias se mecen todas en la misma dirección.",
+  "glow": false,
+  "sheet": {
+   "x": 128,
+   "y": 16,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "tortuluma": {
+  "num": 8,
+  "name": "Tortuluma",
+  "arch": "turtle",
+  "size": [
+   24,
+   16
+  ],
+  "regions": [
+   "luma"
+  ],
+  "depth": "2-30 m",
+  "rarity": 3,
+  "behavior": "calm",
+  "speed": 10,
+  "colors": [
+   "#78a858",
+   "#c8b878",
+   "#4a7038"
+  ],
+  "extra": {},
+  "desc": "Tortuga marina anciana que recorre las balizas del arrecife.",
+  "behavior_text": "Sigue una ruta que nadie entiende del todo. Los registros indican que pasa cerca de cada baliza antigua.",
+  "special": "Algunas tortugas del arrecife tienen más de cien años.",
+  "glow": false,
+  "sheet": {
+   "x": 0,
+   "y": 32,
+   "w": 24,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "flamaleta": {
+  "num": 9,
+  "name": "Flamaleta",
+  "arch": "fish",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "luma"
+  ],
+  "depth": "5-15 m",
+  "rarity": 2,
+  "behavior": "territorial",
+  "speed": 30,
+  "colors": [
+   "#f87028",
+   "#f8f8f0",
+   "#a83810"
+  ],
+  "extra": {
+   "len": 10,
+   "hgt": 7,
+   "tail": "fan",
+   "eye": "big",
+   "pattern": "bands"
+  },
+  "desc": "Pez naranja que defiende su anémona con valentía desproporcionada.",
+  "behavior_text": "Si invades su territorio te embiste. Mantén distancia: no hace daño grave, pero empuja.",
+  "special": "Comparte su hogar con una anémona que no lo pica.",
+  "glow": false,
+  "sheet": {
+   "x": 96,
+   "y": 32,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "musgoral": {
+  "num": 10,
+  "name": "Musgoral",
+  "arch": "leaffish",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "bosque"
+  ],
+  "depth": "8-20 m",
+  "rarity": 2,
+  "behavior": "shy",
+  "speed": 16,
+  "colors": [
+   "#78a848",
+   "#a8c868",
+   "#486828"
+  ],
+  "extra": {},
+  "desc": "Pez con forma de hoja que imita los restos de algas a la deriva.",
+  "behavior_text": "Se queda inmóvil para pasar desapercibido. Si corres hacia él, se esconde en la pradera.",
+  "special": "Su camuflaje engaña incluso al sonar.",
+  "glow": false,
+  "sheet": {
+   "x": 160,
+   "y": 32,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "pulpin": {
+  "num": 11,
+  "name": "Pulpín",
+  "arch": "octopus",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "bosque",
+   "ciudad"
+  ],
+  "depth": "5-25 m",
+  "rarity": 2,
+  "behavior": "curious",
+  "speed": 18,
+  "colors": [
+   "#e86888",
+   "#f8a8b8",
+   "#a83858"
+  ],
+  "extra": {},
+  "desc": "Pulpo pequeño y curioso que cambia de color según su ánimo.",
+  "behavior_text": "Investiga a los buceadores. A veces te sigue unos pasos y luego pierde el interés.",
+  "special": "Puede abrir frascos y válvulas por curiosidad.",
+  "glow": false,
+  "sheet": {
+   "x": 0,
+   "y": 48,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "erizon": {
+  "num": 12,
+  "name": "Erizón",
+  "arch": "urchin",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "bosque",
+   "cuevas"
+  ],
+  "depth": "4-30 m",
+  "rarity": 1,
+  "behavior": "static",
+  "speed": 0,
+  "colors": [
+   "#6848a8",
+   "#9878d8",
+   "#382868"
+  ],
+  "extra": {},
+  "desc": "Erizo de púas largas que tapiza las rocas del bosque.",
+  "behavior_text": "No se mueve, pero pincha. Rodealo con cuidado: tocarlo cuesta un poco de salud.",
+  "special": "Sus púas giran lentamente siguiendo las sombras.",
+  "glow": false,
+  "sheet": {
+   "x": 64,
+   "y": 48,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "caracola": {
+  "num": 13,
+  "name": "Caracola Cantora",
+  "arch": "snail",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "cuevas"
+  ],
+  "depth": "10-20 m",
+  "rarity": 4,
+  "behavior": "event",
+  "speed": 0,
+  "colors": [
+   "#f8b8d8",
+   "#f8e8f0",
+   "#c87898"
+  ],
+  "extra": {},
+  "desc": "Caracol que habita una concha en espiral que suena cuando pasa la corriente.",
+  "behavior_text": "Su canto coincide con un fragmento de la señal profunda. Sólo se registró una vez, gracias a Peri.",
+  "special": "La concha produce tres notas que se repiten como un pulso.",
+  "glow": false,
+  "cond": "never",
+  "sheet": {
+   "x": 128,
+   "y": 48,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "babosin": {
+  "num": 14,
+  "name": "Babosín",
+  "arch": "nudibranch",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "bosque",
+   "luma"
+  ],
+  "depth": "3-15 m",
+  "rarity": 2,
+  "behavior": "crawl",
+  "speed": 5,
+  "colors": [
+   "#5878f8",
+   "#f8d848",
+   "#f8f8ff"
+  ],
+  "extra": {},
+  "desc": "Babosa marina de colores brillantes que advierten: no soy sabrosa.",
+  "behavior_text": "Se desliza sobre las rocas buscando esponjas. Es lenta pero nunca se detiene.",
+  "special": "Sus colores varían entre individuos: no hay dos iguales.",
+  "glow": false,
+  "sheet": {
+   "x": 192,
+   "y": 48,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "cabrilla": {
+  "num": 15,
+  "name": "Cabrilla",
+  "arch": "fish",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "bosque"
+  ],
+  "depth": "10-30 m",
+  "rarity": 2,
+  "behavior": "territorial",
+  "speed": 28,
+  "colors": [
+   "#a86848",
+   "#e8b890",
+   "#683828"
+  ],
+  "extra": {
+   "len": 12,
+   "hgt": 7,
+   "tail": "square",
+   "eye": "small",
+   "pattern": "spots"
+  },
+  "desc": "Pez de roca que patrulla los claros del bosque de algas.",
+  "behavior_text": "Defiende su claro de cualquier intruso. Embiste si te acercas demasiado.",
+  "special": "Reconoce a los buceadores que ya vio antes.",
+  "glow": false,
+  "sheet": {
+   "x": 0,
+   "y": 64,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "dragoncillo": {
+  "num": 16,
+  "name": "Dragoncillo",
+  "arch": "seadragon",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "bosque"
+  ],
+  "depth": "8-16 m",
+  "rarity": 4,
+  "behavior": "still_only",
+  "speed": 8,
+  "colors": [
+   "#c8b848",
+   "#78a838",
+   "#e88838"
+  ],
+  "extra": {},
+  "desc": "Pariente lejano de los caballitos de mar, cubierto de apéndices con forma de hoja.",
+  "behavior_text": "Sólo aparece cuando el buceador permanece completamente quieto un buen rato.",
+  "special": "Es tan tímido que casi nadie lo ha visto con sus propios ojos.",
+  "glow": false,
+  "sheet": {
+   "x": 64,
+   "y": 64,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "ciegolum": {
+  "num": 17,
+  "name": "Ciegolum",
+  "arch": "fish",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "cuevas"
+  ],
+  "depth": "15-40 m",
+  "rarity": 1,
+  "behavior": "calm",
+  "speed": 18,
+  "colors": [
+   "#f0e0e8",
+   "#f8f8ff",
+   "#c8a8b8"
+  ],
+  "extra": {
+   "len": 10,
+   "hgt": 5,
+   "tail": "fork",
+   "eye": "none",
+   "pattern": "plain"
+  },
+  "desc": "Pez pálido sin ojos que se orienta por las vibraciones del agua.",
+  "behavior_text": "Nada tranquilo en la oscuridad. Reacciona al sonar girando hacia el origen del pulso.",
+  "special": "Sus escamas captan vibraciones a varios metros.",
+  "glow": false,
+  "sheet": {
+   "x": 128,
+   "y": 64,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "cristacangrejo": {
+  "num": 18,
+  "name": "Cristacangrejo",
+  "arch": "crab",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "cuevas"
+  ],
+  "depth": "20-45 m",
+  "rarity": 2,
+  "behavior": "territorial",
+  "speed": 14,
+  "colors": [
+   "#58c8e8",
+   "#c8f8ff",
+   "#2878a8"
+  ],
+  "extra": {
+   "crystal": true
+  },
+  "desc": "Cangrejo que incrusta cristales luminosos en su caparazón.",
+  "behavior_text": "Defiende sus cristales. Si te acercas, avanza de costado con las pinzas abiertas.",
+  "special": "Los cristales de su caparazón brillan más cuando está alerta.",
+  "glow": false,
+  "sheet": {
+   "x": 192,
+   "y": 64,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "lumiluz": {
+  "num": 19,
+  "name": "Lumiluz",
+  "arch": "jelly",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "cuevas",
+   "fosa"
+  ],
+  "depth": "20-200 m",
+  "rarity": 2,
+  "behavior": "drift",
+  "speed": 7,
+  "colors": [
+   "#78f8d8",
+   "#d8fff8",
+   "#28b898"
+  ],
+  "extra": {
+   "tentacles": 5,
+   "glow": true
+  },
+  "desc": "Medusa bioluminiscente que ilumina los pasadizos de las cuevas.",
+  "behavior_text": "Deriva lentamente. Su luz atrae a pequeños peces que la usan como faro.",
+  "special": "Emite luz propia: ilumina el entorno cercano.",
+  "glow": true,
+  "sheet": {
+   "x": 0,
+   "y": 80,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "morenita": {
+  "num": 20,
+  "name": "Morenita",
+  "arch": "eel",
+  "size": [
+   24,
+   16
+  ],
+  "regions": [
+   "cuevas",
+   "ciudad"
+  ],
+  "depth": "10-40 m",
+  "rarity": 2,
+  "behavior": "ambush",
+  "speed": 22,
+  "colors": [
+   "#6a7a38",
+   "#c8c878",
+   "#3a4a18"
+  ],
+  "extra": {
+   "spots": true
+  },
+  "desc": "Morena que acecha desde grietas y salientes.",
+  "behavior_text": "Espera escondida y sale disparada si pasas muy cerca. Luego vuelve a su grieta.",
+  "special": "Abre y cierra la boca para respirar: no está enojada, sólo respira.",
+  "glow": false,
+  "sheet": {
+   "x": 64,
+   "y": 80,
+   "w": 24,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "rayaeco": {
+  "num": 21,
+  "name": "Raya Eco",
+  "arch": "ray",
+  "size": [
+   24,
+   16
+  ],
+  "regions": [
+   "cuevas"
+  ],
+  "depth": "25-60 m",
+  "rarity": 3,
+  "behavior": "curious",
+  "speed": 20,
+  "colors": [
+   "#585878",
+   "#9898b8",
+   "#383850"
+  ],
+  "extra": {},
+  "desc": "Raya de aletas anchas que responde a los pulsos de sonar.",
+  "behavior_text": "Cuando usas el sonar cerca, se acerca a investigar el sonido.",
+  "special": "Imita con su cuerpo el patrón de pulsos que escucha.",
+  "glow": false,
+  "sheet": {
+   "x": 160,
+   "y": 80,
+   "w": 24,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "camaron": {
+  "num": 22,
+  "name": "Camarón Mosaico",
+  "arch": "shrimp",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "ciudad"
+  ],
+  "depth": "5-25 m",
+  "rarity": 2,
+  "behavior": "territorial",
+  "speed": 20,
+  "colors": [
+   "#38c8a8",
+   "#f86858",
+   "#f8d848"
+  ],
+  "extra": {},
+  "desc": "Camarón de colores de mosaico que vive entre las baldosas de la ciudad.",
+  "behavior_text": "Golpea con fuerza a lo que se acerca a su madriguera. Mejor fotografiarlo de lejos.",
+  "special": "Ve colores que los humanos no pueden ver.",
+  "glow": false,
+  "sheet": {
+   "x": 0,
+   "y": 96,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "guardian": {
+  "num": 23,
+  "name": "Mero Guardián",
+  "arch": "fish",
+  "size": [
+   24,
+   16
+  ],
+  "regions": [
+   "ciudad"
+  ],
+  "depth": "10-40 m",
+  "rarity": 3,
+  "behavior": "curious",
+  "speed": 14,
+  "colors": [
+   "#7a8a98",
+   "#c8d0d8",
+   "#4a5868"
+  ],
+  "extra": {
+   "len": 18,
+   "hgt": 10,
+   "tail": "round",
+   "eye": "small",
+   "pattern": "spots",
+   "big": true
+  },
+  "desc": "Mero enorme y tranquilo al que los habitantes de la ciudad consideran un vecino más.",
+  "behavior_text": "Se acerca a observar a los visitantes. Los habitantes dicen que recuerda a cada persona.",
+  "special": "Puede vivir más de cincuenta años.",
+  "glow": false,
+  "sheet": {
+   "x": 64,
+   "y": 96,
+   "w": 24,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "ermitano": {
+  "num": 24,
+  "name": "Ermitaño Urna",
+  "arch": "hermit",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "ciudad"
+  ],
+  "depth": "5-20 m",
+  "rarity": 2,
+  "behavior": "shy",
+  "speed": 10,
+  "colors": [
+   "#c87848",
+   "#e85848",
+   "#f8c898"
+  ],
+  "extra": {},
+  "desc": "Cangrejo ermitaño que usa urnas antiguas como caparazón.",
+  "behavior_text": "Se mete en su urna si corres hacia él. Espera quieto y vuelve a asomarse.",
+  "special": "Cambia de urna a medida que crece.",
+  "glow": false,
+  "sheet": {
+   "x": 160,
+   "y": 96,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "peine": {
+  "num": 25,
+  "name": "Peine de Corriente",
+  "arch": "combjelly",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "ciudad",
+   "borde"
+  ],
+  "depth": "10-80 m",
+  "rarity": 2,
+  "behavior": "drift",
+  "speed": 10,
+  "colors": [
+   "#a8e8f8",
+   "#f8f8ff",
+   "#68a8d8"
+  ],
+  "extra": {
+   "rainbow": true
+  },
+  "desc": "Ctenóforo transparente con hileras de luz que parpadean como un arcoíris.",
+  "behavior_text": "Viaja por los túneles de corriente. Donde hay corriente, hay peines.",
+  "special": "Sus filas de cilios descomponen la luz en colores.",
+  "glow": false,
+  "sheet": {
+   "x": 0,
+   "y": 112,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "mantaruina": {
+  "num": 26,
+  "name": "Mantaruina",
+  "arch": "manta",
+  "size": [
+   32,
+   24
+  ],
+  "regions": [
+   "ciudad"
+  ],
+  "depth": "10-50 m",
+  "rarity": 4,
+  "behavior": "event",
+  "speed": 16,
+  "colors": [
+   "#3a4a6a",
+   "#e8eef8",
+   "#202a40"
+  ],
+  "extra": {},
+  "desc": "Manta gigante que regresa a la ciudad cuando la corriente vuelve a pasar por los jardines.",
+  "behavior_text": "Planea en círculos amplios sobre la ciudad. Sólo aparece con el conducto reparado.",
+  "special": "Los habitantes la consideran señal de buena fortuna.",
+  "glow": false,
+  "cond": "flag:conducto_reparado",
+  "sheet": {
+   "x": 64,
+   "y": 112,
+   "w": 32,
+   "h": 24,
+   "frames": 4
+  }
+ },
+ "hacha": {
+  "num": 27,
+  "name": "Pez Hacha",
+  "arch": "fish",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "borde",
+   "fosa"
+  ],
+  "depth": "200-1000 m",
+  "rarity": 2,
+  "behavior": "school",
+  "speed": 24,
+  "colors": [
+   "#c8d8e8",
+   "#f8f8ff",
+   "#5a6a88"
+  ],
+  "extra": {
+   "len": 8,
+   "hgt": 8,
+   "tail": "fork",
+   "eye": "big",
+   "pattern": "belly",
+   "glow": true,
+   "hatchet": true
+  },
+  "desc": "Pez plateado y delgado que vive en la zona del crepúsculo.",
+  "behavior_text": "Sube y baja en grupo. Su vientre emite una luz tenue que lo oculta desde abajo.",
+  "special": "Fotóforos en el vientre: camuflaje con luz.",
+  "glow": true,
+  "sheet": {
+   "x": 192,
+   "y": 112,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "calamar": {
+  "num": 28,
+  "name": "Calamar Vítreo",
+  "arch": "squid",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "borde"
+  ],
+  "depth": "200-900 m",
+  "rarity": 3,
+  "behavior": "shy",
+  "speed": 22,
+  "colors": [
+   "#d8f0f8",
+   "#f8ffff",
+   "#88b8d8"
+  ],
+  "extra": {},
+  "desc": "Calamar casi transparente: sólo sus ojos y órganos son visibles.",
+  "behavior_text": "Se aleja disparado si te acercas rápido. Con paciencia, se puede observar de cerca.",
+  "special": "Su transparencia lo vuelve casi invisible en el agua azul.",
+  "glow": false,
+  "sheet": {
+   "x": 0,
+   "y": 136,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "pepino": {
+  "num": 29,
+  "name": "Pepino Abisal",
+  "arch": "cucumber",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "borde",
+   "fosa"
+  ],
+  "depth": "300-3000 m",
+  "rarity": 1,
+  "behavior": "crawl",
+  "speed": 3,
+  "colors": [
+   "#e888a8",
+   "#f8c8d8",
+   "#a84868"
+  ],
+  "extra": {},
+  "desc": "Pepino de mar rosado que filtra el fondo de la llanura abisal.",
+  "behavior_text": "Avanza muy despacio dejando surcos en el limo. Nunca se apura.",
+  "special": "Recicla los nutrientes que caen desde la superficie.",
+  "glow": false,
+  "sheet": {
+   "x": 64,
+   "y": 136,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "ballena": {
+  "num": 30,
+  "name": "Ballena Cantora",
+  "arch": "whale",
+  "size": [
+   48,
+   24
+  ],
+  "regions": [
+   "borde"
+  ],
+  "depth": "0-600 m",
+  "rarity": 5,
+  "behavior": "event",
+  "speed": 12,
+  "colors": [
+   "#4a5a7a",
+   "#c8d0e0",
+   "#2a3450"
+  ],
+  "extra": {},
+  "desc": "Ballena enorme cuyo canto atraviesa kilómetros de océano.",
+  "behavior_text": "Aparece en el Borde Azul después de que ECO recibe nueva información. Su canto se parece a la señal.",
+  "special": "Su canto puede oírse a cientos de kilómetros.",
+  "glow": false,
+  "cond": "flag:eco_contacto",
+  "sheet": {
+   "x": 0,
+   "y": 152,
+   "w": 48,
+   "h": 24,
+   "frames": 4
+  }
+ },
+ "dumbo": {
+  "num": 31,
+  "name": "Pulpo Dumbo",
+  "arch": "dumbo",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "borde",
+   "fosa"
+  ],
+  "depth": "400-4000 m",
+  "rarity": 3,
+  "behavior": "curious",
+  "speed": 12,
+  "colors": [
+   "#f8a878",
+   "#f8d8c0",
+   "#c87848"
+  ],
+  "extra": {},
+  "desc": "Pulpo de aletas como orejas que flota con suavidad en las profundidades.",
+  "behavior_text": "Curioso y sin miedo: se acerca a la luz de la lámpara.",
+  "special": "Aletea con sus 'orejas' para nadar.",
+  "glow": false,
+  "sheet": {
+   "x": 192,
+   "y": 152,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "gusano": {
+  "num": 32,
+  "name": "Gusano Termal",
+  "arch": "tubeworm",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "volcan"
+  ],
+  "depth": "800-2500 m",
+  "rarity": 1,
+  "behavior": "static",
+  "speed": 0,
+  "colors": [
+   "#e83838",
+   "#f8f0e8",
+   "#a82020"
+  ],
+  "extra": {},
+  "desc": "Gusano de tubo que vive junto a las fuentes hidrotermales.",
+  "behavior_text": "Retrae su penacho rojo cuando algo se acerca demasiado.",
+  "special": "Vive sin luz solar gracias a bacterias que usan el calor.",
+  "glow": false,
+  "sheet": {
+   "x": 0,
+   "y": 176,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "yeti": {
+  "num": 33,
+  "name": "Cangrejo Yeti",
+  "arch": "crab",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "volcan"
+  ],
+  "depth": "1000-2500 m",
+  "rarity": 2,
+  "behavior": "calm",
+  "speed": 10,
+  "colors": [
+   "#f0f0e8",
+   "#f8f8ff",
+   "#b8b8a8"
+  ],
+  "extra": {
+   "hairy": true
+  },
+  "desc": "Cangrejo pálido cubierto de pelos donde cultiva su propio alimento.",
+  "behavior_text": "Se agrupa cerca del agua caliente y mueve las pinzas como si bailara.",
+  "special": "Cultiva bacterias en los pelos de sus pinzas.",
+  "glow": false,
+  "sheet": {
+   "x": 64,
+   "y": 176,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "brasa": {
+  "num": 34,
+  "name": "Pez Brasa",
+  "arch": "fish",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "volcan"
+  ],
+  "depth": "500-2000 m",
+  "rarity": 3,
+  "behavior": "territorial",
+  "speed": 30,
+  "colors": [
+   "#3a2828",
+   "#f86828",
+   "#f8c848"
+  ],
+  "extra": {
+   "len": 11,
+   "hgt": 6,
+   "tail": "fork",
+   "eye": "small",
+   "pattern": "embers",
+   "glow": true
+  },
+  "desc": "Pez oscuro con aletas que brillan como carbones encendidos.",
+  "behavior_text": "Defiende las chimeneas calientes. Embiste a quien se acerca a su fuente.",
+  "special": "Tolera temperaturas que cocinarían a otros peces.",
+  "glow": true,
+  "sheet": {
+   "x": 128,
+   "y": 176,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "caracol": {
+  "num": 35,
+  "name": "Caracol Escamado",
+  "arch": "snail",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "volcan"
+  ],
+  "depth": "2000-3000 m",
+  "rarity": 3,
+  "behavior": "static",
+  "speed": 1,
+  "colors": [
+   "#3a3a48",
+   "#8a6a48",
+   "#1a1a20"
+  ],
+  "extra": {
+   "iron": true
+  },
+  "desc": "Caracol con escamas de hierro en el pie, único en el mundo.",
+  "behavior_text": "Apenas se mueve. Su caparazón metálico refleja la luz de la lava.",
+  "special": "Su armadura contiene hierro de las fuentes termales.",
+  "glow": false,
+  "sheet": {
+   "x": 192,
+   "y": 176,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "rape": {
+  "num": 36,
+  "name": "Rape Abisal",
+  "arch": "angler",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "fosa"
+  ],
+  "depth": "1000-4000 m",
+  "rarity": 3,
+  "behavior": "ambush",
+  "speed": 20,
+  "colors": [
+   "#3a3040",
+   "#6a5a70",
+   "#1a1420"
+  ],
+  "extra": {
+   "lure": true
+  },
+  "desc": "Pez de la fosa con un señuelo luminoso sobre la cabeza.",
+  "behavior_text": "Espera inmóvil con su luz encendida. Si te acercas, se lanza hacia ti y vuelve a su sitio.",
+  "special": "Su señuelo brilla gracias a bacterias luminosas.",
+  "glow": true,
+  "sheet": {
+   "x": 0,
+   "y": 192,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "dragon": {
+  "num": 37,
+  "name": "Pez Dragón",
+  "arch": "dragonfish",
+  "size": [
+   24,
+   16
+  ],
+  "regions": [
+   "fosa"
+  ],
+  "depth": "1000-2000 m",
+  "rarity": 3,
+  "behavior": "shy",
+  "speed": 26,
+  "colors": [
+   "#1a1a28",
+   "#48f8d8",
+   "#0a0a12"
+  ],
+  "extra": {
+   "glow": true
+  },
+  "desc": "Pez negro como la tinta con hileras de luces a lo largo del cuerpo.",
+  "behavior_text": "Huye de la luz. Apaga la lámpara un momento... o acércate con cuidado.",
+  "special": "Produce luz roja, invisible para la mayoría de las especies.",
+  "glow": true,
+  "sheet": {
+   "x": 64,
+   "y": 192,
+   "w": 24,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "isopodo": {
+  "num": 38,
+  "name": "Isópodo Gigante",
+  "arch": "isopod",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "fosa",
+   "borde"
+  ],
+  "depth": "300-2500 m",
+  "rarity": 2,
+  "behavior": "crawl",
+  "speed": 6,
+  "colors": [
+   "#c8b8a8",
+   "#e8dcd0",
+   "#8a7868"
+  ],
+  "extra": {},
+  "desc": "Crustáceo acorazado del tamaño de un gato que recorre el fondo.",
+  "behavior_text": "Patrulla el fondo en línea recta. Puede pasar meses sin comer.",
+  "special": "Se enrolla como una pelota si se siente amenazado.",
+  "glow": false,
+  "sheet": {
+   "x": 160,
+   "y": 192,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "corona": {
+  "num": 39,
+  "name": "Medusa Corona",
+  "arch": "jelly",
+  "size": [
+   16,
+   16
+  ],
+  "regions": [
+   "fosa"
+  ],
+  "depth": "500-4000 m",
+  "rarity": 3,
+  "behavior": "drift",
+  "speed": 6,
+  "colors": [
+   "#d83848",
+   "#f8a8b8",
+   "#801828"
+  ],
+  "extra": {
+   "tentacles": 6,
+   "glow": true,
+   "crown": true
+  },
+  "desc": "Medusa de color rojo intenso con una corona de tentáculos.",
+  "behavior_text": "Cuando algo la toca, se ilumina en anillos de luz para asustar.",
+  "special": "El rojo es invisible en la profundidad: ahí abajo es negra.",
+  "glow": true,
+  "sheet": {
+   "x": 0,
+   "y": 208,
+   "w": 16,
+   "h": 16,
+   "frames": 4
+  }
+ },
+ "marelux": {
+  "num": 40,
+  "name": "Marelux",
+  "arch": "manta",
+  "size": [
+   32,
+   24
+  ],
+  "regions": [
+   "nucleo",
+   "borde"
+  ],
+  "depth": "? m",
+  "rarity": 5,
+  "behavior": "event",
+  "speed": 14,
+  "colors": [
+   "#48c8d8",
+   "#d8fff8",
+   "#1a5a78"
+  ],
+  "extra": {
+   "glow": true
+  },
+  "desc": "Criatura luminosa nunca descrita, ligada al Corazón de la Marea.",
+  "behavior_text": "Aparece después de la decisión final. Su presencia cambia según el destino de la red.",
+  "special": "Su cuerpo emite el mismo patrón de tres pulsos que la señal.",
+  "glow": true,
+  "cond": "flag:final_visto",
+  "sheet": {
+   "x": 64,
+   "y": 208,
+   "w": 32,
+   "h": 24,
+   "frames": 4
+  }
+ }
+}

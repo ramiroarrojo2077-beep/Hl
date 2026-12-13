@@ -1,0 +1,122 @@
+{
+ "name": "Respiraderos volcánicos",
+ "short": "Volcanes",
+ "region": "volcan",
+ "tileset": "volcan",
+ "underwater": true,
+ "depth": 800,
+ "o2": 1.7,
+ "pressure": 1,
+ "temp": "hot",
+ "music": "volcan",
+ "ambient": 0.5,
+ "tint": [
+  1.15,
+  0.9,
+  0.8
+ ],
+ "snow": false,
+ "pois": [
+  {
+   "name": "Cámara del nodo",
+   "x": 41,
+   "y": 26
+  }
+ ],
+ "spawns": [
+  {
+   "s": "gusano",
+   "n": 3
+  },
+  {
+   "s": "yeti",
+   "n": 2
+  },
+  {
+   "s": "brasa",
+   "n": 3
+  },
+  {
+   "s": "caracol",
+   "n": 1,
+   "area": [
+    34,
+    22,
+    10,
+    8
+   ]
+  }
+ ],
+ "markers": {
+  "W": {
+   "kind": "warp",
+   "to": "borde",
+   "dir": "left",
+   "tx": 52,
+   "ty": 18
+  },
+  "A": {
+   "kind": "spawn"
+  },
+  "N": {
+   "kind": "prop",
+   "sprite": "memory_node_off",
+   "id": "nodo_1",
+   "sprite_if": [
+    {
+     "if": "flag:nodo_1",
+     "sprite": "memory_node"
+    }
+   ],
+   "talk": [
+    {
+     "if": "flag:nodo_1",
+     "d": "nodo_ya"
+    },
+    {
+     "if": "quest:c6_memoria:active",
+     "d": "c6_nodo_1"
+    },
+    {
+     "d": "nodo_inactivo"
+    }
+   ]
+  },
+  "P": {
+   "kind": "prop",
+   "sprite": "sign",
+   "d": "volcan_cartel"
+  },
+  "x": {
+   "kind": "chest",
+   "item": "obsidiana",
+   "n": 2
+  },
+  "y": {
+   "kind": "chest",
+   "item": "azufre",
+   "n": 2
+  },
+  "s": {
+   "kind": "item",
+   "sprite": "res_sulfur",
+   "item": "azufre",
+   "n": 1,
+   "respawn": 300
+  },
+  "b": {
+   "kind": "item",
+   "sprite": "res_obsidian",
+   "item": "obsidiana",
+   "n": 1,
+   "respawn": 300
+  },
+  "z": {
+   "kind": "hidden",
+   "item": "obsidiana",
+   "n": 2,
+   "id": "volcan_oculto",
+   "quiet": false
+  }
+ }
+}

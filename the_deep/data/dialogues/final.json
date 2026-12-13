@@ -1,0 +1,493 @@
+{
+ "fosa_nucleo_cerrado": [
+  {
+   "text": "Una compuerta circular con el emblema del proyecto. Está sellada."
+  },
+  {
+   "if": "quest:c6_memoria:active",
+   "goto": "nodos"
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "nodos"
+  },
+  {
+   "who": "orin",
+   "expr": "serio",
+   "text": "Todavía no. Primero los nodos... y Nara quería hablar con todos en Pelagia.",
+   "radio": true
+  }
+ ],
+ "fosa_cartel": [
+  {
+   "text": "Una boya de medición caída. Su placa dice: «PUNTO DE CONTROL 3 — PROFUNDIDAD 2000 M»."
+  }
+ ],
+ "final_llegada": [
+  {
+   "do": [
+    "wait:0.4"
+   ]
+  },
+  {
+   "text": "Una gran sala de máquinas. Tres rutas de luz conducen a tres consolas. En el centro, el Corazón de la Marea late despacio."
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "RESPONSABLES PRESENTES. NUEVA INFORMACIÓN VALIDADA."
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "OPCIÓN A, CONSOLA OESTE: RESTAURAR LA RED COMPLETA CON LOS DATOS ACTUALIZADOS."
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "OPCIÓN B, CONSOLA SUR: MANTENER UNA RED PEQUEÑA Y SEGURA. SUPERVISIÓN LOCAL."
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "OPCIÓN C, CONSOLA ESTE: APAGAR EL SISTEMA. EL OCÉANO SE RECUPERARÁ SIN INTERVENCIÓN."
+  },
+  {
+   "do": [
+    "face:nara:player"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "serena",
+   "text": "Ninguna opción es perfecta. Escuchamos a todos: ahora te toca a ti presionar el botón."
+  },
+  {
+   "who": "mara",
+   "expr": "seria",
+   "text": "Sea cual sea, la ciudad y el refugio la sabrán. Esta vez nadie decide a escondidas."
+  },
+  {
+   "do": [
+    "objective:Elegir una solución en una de las tres consolas del núcleo."
+   ]
+  }
+ ],
+ "final_nara": [
+  {
+   "who": "nara",
+   "expr": "serena",
+   "text": "Tómate tu tiempo. Habla con quien necesites antes de decidir."
+  }
+ ],
+ "final_elias": [
+  {
+   "who": "elias",
+   "expr": "pensativo",
+   "text": "Restaurarla toda es lo que soñábamos entonces. Ahora sé que los sueños grandes necesitan vigilancia grande."
+  }
+ ],
+ "final_iris": [
+  {
+   "who": "iris",
+   "expr": "pensativa",
+   "text": "Los datos dicen que cualquiera de las tres puede funcionar. Lo que cambia es quién cuida qué."
+  }
+ ],
+ "final_tomi": [
+  {
+   "who": "tomi",
+   "expr": "serio",
+   "text": "Si apagamos todo, prometo no extrañar las alarmas. Bueno, un poquito."
+  }
+ ],
+ "final_mara": [
+  {
+   "who": "mara",
+   "expr": "pensativa",
+   "text": "Mi abuelo decía que los caminos recuerdan. Me pregunto qué recordarán de hoy."
+  }
+ ],
+ "nucleo_consola": [
+  {
+   "text": "La consola está en reposo. Una luz suave recorre sus bordes."
+  }
+ ],
+ "nucleo_corazon": [
+  {
+   "text": "El Corazón de la Marea. Un núcleo de cristal y metal que late con un pulso triple."
+  }
+ ],
+ "nucleo_corazon_final": [
+  {
+   "if": "ending:C",
+   "goto": "c"
+  },
+  {
+   "text": "El Corazón late tranquilo, sincronizado con las corrientes."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "c"
+  },
+  {
+   "text": "El Corazón está en silencio. A su alrededor, las corrientes buscan su propio camino."
+  }
+ ],
+ "final_consola_a": [
+  {
+   "text": "Consola oeste. «RESTAURAR LA RED COMPLETA — supervisión de todas las estaciones.»"
+  },
+  {
+   "text": "¿Elegir: Restaurar la red?",
+   "choices": [
+    {
+     "text": "Sí, esta es la decisión.",
+     "goto": "si"
+    },
+    {
+     "text": "Todavía no.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "label": "si"
+  },
+  {
+   "do": [
+    "ending:A",
+    "flag:final_hecho",
+    "quest:done:final",
+    "music_stop",
+    "sfx:node",
+    "shake:3:1.5",
+    "flash",
+    "wait:0.6"
+   ]
+  },
+  {
+   "who": "eco",
+   "expr": "calido",
+   "text": "RESTAURACIÓN COMPLETA. LA RED VOLVERÁ A FUNCIONAR CON LOS DATOS ACTUALIZADOS."
+  },
+  {
+   "who": "nara",
+   "expr": "emocionada",
+   "text": "Las corrientes están recuperando sus rutas. Esta vez la red tendrá supervisión de todas las estaciones."
+  },
+  {
+   "who": "elias",
+   "expr": "aliviado",
+   "text": "No borra el pasado. Pero puede ayudar a que algo bueno salga de él."
+  },
+  {
+   "who": "iris",
+   "expr": "feliz",
+   "text": "¡Mira la ABYSSDEX! Hay especies regresando a zonas donde no las veíamos desde hace años."
+  },
+  {
+   "who": "tomi",
+   "expr": "sonriente",
+   "text": "Bueno... parece que nos ganamos unas vacaciones. ¿No?"
+  },
+  {
+   "do": [
+    "fade_out:1.2",
+    "credits",
+    "warp:pelagia:15:5:up",
+    "fade_in:0.8",
+    "music_map"
+   ]
+  },
+  {
+   "call": "epilogo_a"
+  }
+ ],
+ "final_consola_b": [
+  {
+   "text": "Consola sur. «RED LIMITADA — distribución reducida, supervisión local.»"
+  },
+  {
+   "text": "¿Elegir: Red pequeña y segura?",
+   "choices": [
+    {
+     "text": "Sí, esta es la decisión.",
+     "goto": "si"
+    },
+    {
+     "text": "Todavía no.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "label": "si"
+  },
+  {
+   "do": [
+    "ending:B",
+    "flag:final_hecho",
+    "quest:done:final",
+    "music_stop",
+    "sfx:node",
+    "shake:3:1.5",
+    "flash",
+    "wait:0.6"
+   ]
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "RED LIMITADA ACTIVADA. FUNCIONES DE DISTRIBUCIÓN REDUCIDAS. SUPERVISIÓN LOCAL REQUERIDA."
+  },
+  {
+   "who": "nara",
+   "expr": "pensativa",
+   "text": "No resolverá todo de inmediato, pero podremos vigilar cada cambio y actuar con cuidado."
+  },
+  {
+   "who": "elias",
+   "expr": "sereno",
+   "text": "Quizá esta vez el sistema sea tan grande como nuestra responsabilidad, y no más."
+  },
+  {
+   "who": "mara",
+   "expr": "sonriente",
+   "text": "La ciudad seguirá cuidando sus propios caminos. Y ahora tendremos una forma de avisarnos."
+  },
+  {
+   "do": [
+    "fade_out:1.2",
+    "credits",
+    "warp:pelagia:15:5:up",
+    "fade_in:0.8",
+    "music_map"
+   ]
+  },
+  {
+   "call": "epilogo_b"
+  }
+ ],
+ "final_consola_c": [
+  {
+   "text": "Consola este. «APAGADO DEL NÚCLEO — la red dejará de modificar las corrientes.»"
+  },
+  {
+   "text": "¿Elegir: Apagar el sistema?",
+   "choices": [
+    {
+     "text": "Sí, esta es la decisión.",
+     "goto": "si"
+    },
+    {
+     "text": "Todavía no.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "label": "si"
+  },
+  {
+   "do": [
+    "ending:C",
+    "flag:final_hecho",
+    "quest:done:final",
+    "music_stop",
+    "sfx:node",
+    "shake:3:1.5",
+    "flash",
+    "wait:0.6"
+   ]
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "NÚCLEO DESACTIVADO. LA RED DEJARÁ DE MODIFICAR LAS CORRIENTES."
+  },
+  {
+   "who": "iris",
+   "expr": "seria",
+   "text": "El océano tendrá que encontrar un nuevo equilibrio sin ayuda del sistema."
+  },
+  {
+   "who": "nara",
+   "expr": "serena",
+   "text": "No sabemos cuánto tardará. Pero las comunidades podrán decidir cómo proteger sus hábitats."
+  },
+  {
+   "who": "elias",
+   "expr": "aliviado",
+   "text": "Por primera vez en mucho tiempo, la decisión no está escondida detrás de una orden antigua."
+  },
+  {
+   "do": [
+    "fade_out:1.2",
+    "credits",
+    "warp:pelagia:15:5:up",
+    "fade_in:0.8",
+    "music_map"
+   ]
+  },
+  {
+   "call": "epilogo_c"
+  }
+ ],
+ "epilogo_a": [
+  {
+   "text": "Epílogo: Pelagia se convierte en un centro compartido de investigación. Las comunidades participan en el cuidado de la red."
+  },
+  {
+   "do": [
+    "quest:start:e_rutas"
+   ]
+  },
+  {
+   "text": "Se desbloqueó una misión: observar cómo cambian las rutas de las criaturas."
+  },
+  {
+   "do": [
+    "save_prompt"
+   ]
+  }
+ ],
+ "epilogo_b": [
+  {
+   "text": "Epílogo: algunas regiones se recuperan lentamente y otras siguen siendo misteriosas."
+  },
+  {
+   "do": [
+    "quest:start:e_seguimiento"
+   ]
+  },
+  {
+   "text": "Se desbloquearon expediciones de seguimiento y tareas comunitarias."
+  },
+  {
+   "do": [
+    "save_prompt"
+   ]
+  }
+ ],
+ "epilogo_c": [
+  {
+   "text": "Epílogo: las corrientes cambian de manera natural. Algunas rutas se vuelven más difíciles y aparecen especies en lugares inesperados."
+  },
+  {
+   "do": [
+    "quest:start:e_natural"
+   ]
+  },
+  {
+   "text": "Modo de exploración libre: observa la recuperación natural del océano."
+  },
+  {
+   "do": [
+    "save_prompt"
+   ]
+  }
+ ],
+ "e_entrega_iris": [
+  {
+   "if": "quest:e_rutas:active",
+   "goto": "a"
+  },
+  {
+   "who": "iris",
+   "expr": "feliz",
+   "text": "¡Treinta especies! Ya puedo ver un patrón nuevo: se reparten donde la corriente las deja elegir."
+  },
+  {
+   "do": [
+    "quest:done:e_natural"
+   ]
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "a"
+  },
+  {
+   "who": "iris",
+   "expr": "feliz",
+   "text": "¡Treinta especies! Las rutas restauradas ya se notan: hay criaturas del arrecife en el bosque."
+  },
+  {
+   "do": [
+    "quest:done:e_rutas"
+   ]
+  }
+ ],
+ "e_entrega_nara": [
+  {
+   "who": "nara",
+   "expr": "feliz",
+   "text": "Un informe impecable. Lo compartiré con la ciudad y el refugio. Esta red la cuidamos entre todos."
+  },
+  {
+   "do": [
+    "quest:done:e_seguimiento"
+   ]
+  }
+ ],
+ "nara_final": [
+  {
+   "if": "quest:e_seguimiento:active & species>=30",
+   "goto": "entrega"
+  },
+  {
+   "who": "nara",
+   "expr": "serena",
+   "text": "Pelagia está más llena que nunca. Gente de la ciudad, del refugio... Así debió ser desde el principio."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "entrega"
+  },
+  {
+   "call": "e_entrega_nara"
+  }
+ ],
+ "tomi_final": [
+  {
+   "who": "tomi",
+   "expr": "sonriente",
+   "text": "La estación está más tranquila. Eso significa que pronto alguien va a encontrar otra cosa misteriosa. Ya verás."
+  }
+ ],
+ "iris_final": [
+  {
+   "if": "quest:e_rutas:active & species>=30 | quest:e_natural:active & species>=30",
+   "goto": "entrega"
+  },
+  {
+   "who": "iris",
+   "expr": "feliz",
+   "text": "Los registros nuevos muestran cambios interesantes. El océano nunca deja de sorprenderme."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "entrega"
+  },
+  {
+   "call": "e_entrega_iris"
+  }
+ ],
+ "mara_final": [
+  {
+   "who": "mara",
+   "expr": "sonriente",
+   "text": "Las luces del bosque ya no se encienden solas. Ahora las encendemos nosotros, cuando hace falta."
+  }
+ ]
+}

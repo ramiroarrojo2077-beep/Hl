@@ -1,0 +1,232 @@
+{
+ "tile": 16,
+ "floor": [
+  0,
+  0,
+  8
+ ],
+ "alt": [
+  8,
+  0,
+  4
+ ],
+ "deco": [
+  12,
+  0,
+  4
+ ],
+ "meadow": [
+  0,
+  1
+ ],
+ "meadow_front": [
+  4,
+  1
+ ],
+ "vent": [
+  8,
+  1
+ ],
+ "crystal": [
+  12,
+  1
+ ],
+ "current": {
+  "R": [
+   0,
+   2
+  ],
+  "L": [
+   4,
+   2
+  ],
+  "U": [
+   8,
+   2
+  ],
+  "D": [
+   12,
+   2
+  ]
+ },
+ "lava": [
+  0,
+  3
+ ],
+ "void": [
+  4,
+  3,
+  4
+ ],
+ "obstacle": [
+  8,
+  3,
+  8
+ ],
+ "kelp_gate": [
+  0,
+  4
+ ],
+ "kelp_stump": [
+  1,
+  4
+ ],
+ "cracked": [
+  2,
+  4
+ ],
+ "rubble": [
+  3,
+  4
+ ],
+ "shadow": [
+  4,
+  4
+ ],
+ "glow": [
+  5,
+  4
+ ],
+ "sonic_door": [
+  6,
+  4
+ ],
+ "sonic_open": [
+  7,
+  4
+ ],
+ "wallA_full": [
+  8,
+  4,
+  4
+ ],
+ "wallB_full": [
+  12,
+  4,
+  4
+ ],
+ "wallA_row": 5,
+ "wallB_row": 21,
+ "regions": {
+  "luma": {
+   "obstacles": [
+    "brain",
+    "fan",
+    "tube",
+    "stag",
+    "boulder",
+    "sponge",
+    "brain2",
+    "fan2"
+   ]
+  },
+  "bosque": {
+   "obstacles": [
+    "kelpbulb",
+    "mossrock",
+    "sponge",
+    "boulder",
+    "fern",
+    "kelpbulb2",
+    "mossrock2",
+    "fern2"
+   ]
+  },
+  "cuevas": {
+   "obstacles": [
+    "stalag",
+    "crystal_s",
+    "boulder",
+    "stalag2",
+    "crystal_s2",
+    "mushroom",
+    "boulder2",
+    "mushroom2"
+   ]
+  },
+  "ciudad": {
+   "obstacles": [
+    "column",
+    "statue",
+    "urn",
+    "block",
+    "column2",
+    "lamp",
+    "urn2",
+    "garden"
+   ]
+  },
+  "olvidada": {
+   "obstacles": [
+    "crate",
+    "pipe",
+    "console_off",
+    "barrel",
+    "crate2",
+    "debris",
+    "locker",
+    "pipe2"
+   ]
+  },
+  "borde": {
+   "obstacles": [
+    "glasssponge",
+    "tubeworm",
+    "boulder",
+    "seapen",
+    "glasssponge2",
+    "tubeworm2",
+    "boulder2",
+    "seapen2"
+   ]
+  },
+  "volcan": {
+   "obstacles": [
+    "chimney",
+    "sulfur",
+    "boulder",
+    "chimney2",
+    "sulfur2",
+    "boulder2",
+    "obsidian_s",
+    "obsidian_s2"
+   ]
+  },
+  "fosa": {
+   "obstacles": [
+    "biocoral",
+    "boulder",
+    "biocoral2",
+    "seapen",
+    "glasssponge",
+    "boulder2",
+    "biocoral3",
+    "seapen2"
+   ]
+  },
+  "pelagia": {
+   "obstacles": [
+    "crate",
+    "plant",
+    "console",
+    "barrel",
+    "locker",
+    "tank",
+    "bench",
+    "pipe"
+   ]
+  },
+  "nucleo": {
+   "obstacles": [
+    "console",
+    "pipe",
+    "crate",
+    "tank",
+    "console2",
+    "pipe2",
+    "debris",
+    "barrel"
+   ]
+  }
+ }
+}

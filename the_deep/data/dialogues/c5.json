@@ -1,0 +1,505 @@
+{
+ "c5_llegada": [
+  {
+   "text": "El suelo termina en un precipicio azul oscuro. La nieve marina cae sin prisa hacia la fosa."
+  },
+  {
+   "who": "orin",
+   "expr": "alerta",
+   "text": "Te tengo en el sonar. La señal es fuerte aquí... muy fuerte. Viene de una terminal al este.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "animado",
+   "text": "Voy en el submarino. Te espero junto a la terminal. ¡No la toques sin mí!",
+   "radio": true
+  }
+ ],
+ "c5_tomi_terminal": [
+  {
+   "who": "tomi",
+   "expr": "inquieto",
+   "text": "Esta terminal está encendida. Cuarenta años bajo el agua y sigue encendida. Eso no es normal."
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Adelante. Yo vigilo el aire."
+  }
+ ],
+ "c5_eco": [
+  {
+   "do": [
+    "flag:eco_contacto",
+    "music:eco",
+    "sfx:terminal",
+    "wait:0.4",
+    "flash"
+   ]
+  },
+  {
+   "text": "La señal se vuelve más clara. En la pantalla aparece una esfera de luz, hecha de pequeños cuadrados."
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "IDENTIFICACIÓN INCOMPLETA. INDIQUE OBJETIVO DE VISITA."
+  },
+  {
+   "who": "tomi",
+   "expr": "desconcertado",
+   "text": "¿Eso acaba de hablarnos?"
+  },
+  {
+   "who": "orin",
+   "expr": "normal",
+   "text": "Es una inteligencia de mantenimiento. La señal viene de su sistema.",
+   "radio": true
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "PROTOCOLO ACTIVO: AISLAMIENTO DEL CORAZÓN DE LA MAREA. CONDICIÓN DE APERTURA: ECOSISTEMA ESTABLE."
+  },
+  {
+   "who": "iris",
+   "expr": "preocupada",
+   "text": "Pero el ecosistema no está estable. El aislamiento está empeorando las corrientes.",
+   "radio": true
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "DATOS INSUFICIENTES. AISLAMIENTO MANTIENE EL NÚCLEO SEGURO."
+  },
+  {
+   "who": "elias",
+   "expr": "culpable",
+   "text": "ECO, fui parte del equipo que te dio esa orden. Necesitamos revisar el protocolo.",
+   "radio": true
+  },
+  {
+   "who": "eco",
+   "expr": "alerta",
+   "text": "REGISTRO DE AUTORIZACIÓN ENCONTRADO. ESPERANDO VALIDACIÓN DE RESPONSABLES."
+  },
+  {
+   "who": "nara",
+   "expr": "firme",
+   "text": "Entonces encontraremos los registros que faltan. Esta vez no vamos a tomar decisiones a ciegas.",
+   "radio": true
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "NODOS DE MEMORIA: 3. UBICACIÓN: RESPIRADEROS VOLCÁNICOS. CÁMARA SELLADA DEL BORDE. FONDO DE LA FOSA."
+  },
+  {
+   "who": "eco",
+   "expr": "interferencia",
+   "text": "ESTADO: INACTIVOS. ACTIVACIÓN MANUAL REQUERIDA."
+  },
+  {
+   "do": [
+    "quest:done:c5_borde",
+    "music_map"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "serio",
+   "text": "Respiraderos volcánicos... y el fondo de la fosa. Vas a necesitar equipo nuevo."
+  },
+  {
+   "who": "tomi",
+   "expr": "animado",
+   "text": "Módulo térmico para el calor, traje abisal para la presión, y un tanque que dure. Te paso los tres planos."
+  },
+  {
+   "do": [
+    "recipe:modulo_termico",
+    "recipe:traje_abisal",
+    "recipe:tanque_abisal",
+    "jingle:item",
+    "toast:Recetas: Módulo térmico, Traje abisal, Tanque abisal"
+   ]
+  },
+  {
+   "who": "orin",
+   "expr": "pensativo",
+   "text": "La cámara sellada del borde tiene una puerta sónica. Pasa por comunicaciones: tengo una idea para tu sonar.",
+   "radio": true
+  },
+  {
+   "do": [
+    "chapter:CAPÍTULO 6|Lo que recuerda el océano",
+    "quest:start:c6_memoria"
+   ]
+  }
+ ],
+ "eco_terminal": [
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "UNIDAD DE MANTENIMIENTO ECO. ESPERANDO INSTRUCCIONES."
+  }
+ ],
+ "eco_memoria": [
+  {
+   "if": "var:nodos>=3",
+   "goto": "todos"
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "NODOS DE MEMORIA PENDIENTES DE ACTIVACIÓN."
+  },
+  {
+   "if": "flag:nodo_1",
+   "goto": "n2"
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "NODO VOLCÁNICO: INACTIVO."
+  },
+  {
+   "label": "n2"
+  },
+  {
+   "if": "flag:nodo_2",
+   "goto": "n3"
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "NODO DE LA CÁMARA SELLADA: INACTIVO."
+  },
+  {
+   "label": "n3"
+  },
+  {
+   "if": "flag:nodo_3",
+   "goto": "fin"
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "NODO DE LA FOSA: INACTIVO."
+  },
+  {
+   "label": "fin"
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "todos"
+  },
+  {
+   "who": "eco",
+   "expr": "calido",
+   "text": "TODOS LOS NODOS ACTIVOS. ESPERANDO A LOS RESPONSABLES EN EL NÚCLEO."
+  }
+ ],
+ "eco_final": [
+  {
+   "who": "eco",
+   "expr": "calido",
+   "text": "SUPERVISIÓN COMPARTIDA REGISTRADA. GRACIAS POR REVISAR LA ORDEN."
+  }
+ ],
+ "borde_cartel": [
+  {
+   "text": "«LÍMITE DE LA PLATAFORMA. Profundidad: 200 m. Más allá: la fosa.» Alguien rayó debajo: «No mires hacia abajo.»"
+  }
+ ],
+ "tomi_c5": [
+  {
+   "who": "tomi",
+   "expr": "pensativo",
+   "text": "Una máquina que espera cuarenta años a que alguien le diga «ya está bien». Me da un poco de pena, la verdad."
+  }
+ ],
+ "nara_eco": [
+  {
+   "who": "nara",
+   "expr": "pensativa",
+   "text": "Una máquina puede conservar una orden durante décadas. Nosotros tenemos que aprender a revisar nuestras decisiones."
+  }
+ ],
+ "orin_sonar_res": [
+  {
+   "do": [
+    "face:orin:player"
+   ]
+  },
+  {
+   "who": "orin",
+   "expr": "normal",
+   "text": "La señal no es ruido. Tiene pausas, repeticiones y una estructura. Alguien —o algo— está intentando comunicarse."
+  },
+  {
+   "who": "orin",
+   "expr": "pensativo",
+   "text": "Esa puerta sónica responde a una frecuencia concreta. Si afinamos tu sonar con un cristal y una perla, debería abrirla."
+  },
+  {
+   "do": [
+    "recipe:sonar_res",
+    "flag:sonar_res_dado",
+    "jingle:item",
+    "toast:Receta aprendida: Sonar resonante"
+   ]
+  },
+  {
+   "who": "orin",
+   "expr": "normal",
+   "text": "Fabrícalo en el banco. Después, usa el sonar frente a la puerta."
+  }
+ ],
+ "c6_nodo_1": [
+  {
+   "text": "Apoyas la mano en el nodo. Se enciende con un pulso violeta..."
+  },
+  {
+   "do": [
+    "flag:nodo_1",
+    "addvar:nodos",
+    "refresh",
+    "sfx:node",
+    "flash",
+    "sonar_fx"
+   ]
+  },
+  {
+   "who": "eco",
+   "expr": "interferencia",
+   "text": "REGISTRO UNO: EL SISTEMA FUE CREADO PARA DISTRIBUIR CORRIENTES Y ALERTAR SOBRE CAMBIOS AMBIENTALES."
+  },
+  {
+   "if": "var:nodos>=3",
+   "goto": "ultimo"
+  },
+  {
+   "who": "iris",
+   "expr": "pensativa",
+   "text": "Lo estoy grabando todo. Quedan más nodos: sigue.",
+   "radio": true
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ultimo"
+  },
+  {
+   "call": "c6_reunion"
+  }
+ ],
+ "c6_nodo_2": [
+  {
+   "text": "Apoyas la mano en el nodo. Se enciende con un pulso violeta..."
+  },
+  {
+   "do": [
+    "flag:nodo_2",
+    "addvar:nodos",
+    "refresh",
+    "sfx:node",
+    "flash",
+    "sonar_fx"
+   ]
+  },
+  {
+   "who": "eco",
+   "expr": "interferencia",
+   "text": "REGISTRO DOS: LOS DATOS DE LOS HÁBITATS NO COINCIDIERON. EL SISTEMA PRIORIZÓ LA SEGURIDAD DEL NÚCLEO."
+  },
+  {
+   "if": "var:nodos>=3",
+   "goto": "ultimo"
+  },
+  {
+   "who": "iris",
+   "expr": "pensativa",
+   "text": "Lo estoy grabando todo. Quedan más nodos: sigue.",
+   "radio": true
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ultimo"
+  },
+  {
+   "call": "c6_reunion"
+  }
+ ],
+ "c6_nodo_3": [
+  {
+   "text": "Apoyas la mano en el nodo. Se enciende con un pulso violeta..."
+  },
+  {
+   "do": [
+    "flag:nodo_3",
+    "addvar:nodos",
+    "refresh",
+    "sfx:node",
+    "flash",
+    "sonar_fx"
+   ]
+  },
+  {
+   "who": "eco",
+   "expr": "interferencia",
+   "text": "REGISTRO TRES: LA ORDEN DE AISLAMIENTO NO INCLUYÓ UNA CONDICIÓN DE REVISIÓN."
+  },
+  {
+   "if": "var:nodos>=3",
+   "goto": "ultimo"
+  },
+  {
+   "who": "iris",
+   "expr": "pensativa",
+   "text": "Lo estoy grabando todo. Quedan más nodos: sigue.",
+   "radio": true
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ultimo"
+  },
+  {
+   "call": "c6_reunion"
+  }
+ ],
+ "c6_reunion": [
+  {
+   "do": [
+    "wait:0.5",
+    "music:eco"
+   ]
+  },
+  {
+   "text": "Los tres nodos laten al mismo tiempo. Por el comunicador, todo el equipo escucha en silencio."
+  },
+  {
+   "who": "elias",
+   "expr": "arrepentido",
+   "text": "Dejamos una orden que nunca podía terminar por sí sola.",
+   "radio": true
+  },
+  {
+   "who": "nara",
+   "expr": "serena",
+   "text": "No podemos cambiar lo que hicimos entonces. Sí podemos decidir qué hacemos ahora.",
+   "radio": true
+  },
+  {
+   "who": "iris",
+   "expr": "esperanzada",
+   "text": "Tenemos datos nuevos. Y tenemos a las comunidades que viven aquí. Esta vez podemos escucharlas.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "decidido",
+   "text": "Y tenemos un equipo que no piensa salir corriendo cuando algo se complica.",
+   "radio": true
+  },
+  {
+   "who": "eco",
+   "expr": "neutro",
+   "text": "NUEVA INFORMACIÓN RECIBIDA. SOLICITANDO DECISIÓN DE RESTAURACIÓN."
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Vuelve a Pelagia. Antes de bajar al núcleo, hay algo que tengo que decirles a todos.",
+   "radio": true
+  },
+  {
+   "do": [
+    "music_map",
+    "objective:Volver a Pelagia y reunirte con el equipo en la sala central."
+   ]
+  }
+ ],
+ "c6_confesion": [
+  {
+   "do": [
+    "face:nara:player"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Gracias por venir. Esto no es fácil."
+  },
+  {
+   "who": "elias",
+   "expr": "culpable",
+   "text": "Empiezo yo. El protocolo de aislamiento lo aprobó el equipo original. Los cuatro. Incluido yo."
+  },
+  {
+   "who": "elias",
+   "expr": "triste",
+   "text": "Tuvimos miedo y lo llamamos prudencia. Y después nadie quiso ser el primero en volver."
+  },
+  {
+   "who": "nara",
+   "expr": "dolida",
+   "text": "Yo también les debo algo. Conocía fragmentos del proyecto desde antes de que llegaras."
+  },
+  {
+   "who": "nara",
+   "expr": "triste",
+   "text": "Encontré informes incompletos cuando me dieron la dirección de Pelagia. No dije nada."
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Quería evitar repetir sus errores... y por eso mismo casi repito el peor: decidir sola, a ciegas."
+  },
+  {
+   "who": "iris",
+   "expr": "sorprendida",
+   "text": "Nara..."
+  },
+  {
+   "who": "tomi",
+   "expr": "serio",
+   "text": "¿Algo más que no sepamos? Es una pregunta en serio. Bueno, medio en serio."
+  },
+  {
+   "who": "nara",
+   "expr": "serena",
+   "text": "Nada más. A partir de ahora, todo lo que sepamos lo sabremos juntos. Incluidas las comunidades."
+  },
+  {
+   "who": "elias",
+   "expr": "aliviado",
+   "text": "Entonces bajemos al núcleo. Esta vez, con todos mirando."
+  },
+  {
+   "do": [
+    "flag:c6_completo",
+    "quest:done:c6_memoria"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "normal",
+   "text": "El submarino nos dejará en el fondo de la fosa. La entrada al núcleo está en el extremo sur."
+  },
+  {
+   "do": [
+    "chapter:FINAL|El Corazón de la Marea",
+    "quest:start:final"
+   ]
+  }
+ ]
+}

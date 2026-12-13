@@ -1,0 +1,304 @@
+{
+ "c3_llegada": [
+  {
+   "do": [
+    "wait:0.4"
+   ]
+  },
+  {
+   "text": "El pasaje desemboca en una sala inundada. Nara, Tomi, Iris y Elías llegaron antes en el submarino."
+  },
+  {
+   "do": [
+    "face:nara:player"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Aquí estás. Elías dice que conoce la entrada."
+  },
+  {
+   "do": [
+    "move:elias:UUU:0.3",
+    "face:elias:up",
+    "wait:0.4",
+    "sfx:panel",
+    "shake:1.5:0.6",
+    "wait:0.3",
+    "sfx:door",
+    "flag:c3_compuerta",
+    "refresh"
+   ]
+  },
+  {
+   "text": "Elías abre una compuerta oxidada. Al otro lado, el interior conserva terminales apagadas."
+  },
+  {
+   "do": [
+    "move:elias:DDR:0.3",
+    "face:elias:player"
+   ]
+  },
+  {
+   "who": "elias",
+   "expr": "nostálgico",
+   "text": "Trabajé aquí hace muchos años. Éramos un equipo pequeño y creíamos que podíamos resolver cualquier problema."
+  },
+  {
+   "who": "tomi",
+   "expr": "curioso",
+   "text": "¿Qué pasó?"
+  },
+  {
+   "who": "elias",
+   "expr": "serio",
+   "text": "Construimos una red para conectar hábitats y estabilizar las corrientes. La llamamos Corazón de la Marea."
+  },
+  {
+   "who": "iris",
+   "expr": "sorprendida",
+   "text": "¿Una red capaz de influir en todo este sector del océano?"
+  },
+  {
+   "who": "elias",
+   "expr": "culpable",
+   "text": "No queríamos controlarlo. Queríamos protegerlo. Pero el sistema empezó a recibir datos contradictorios."
+  },
+  {
+   "who": "nara",
+   "expr": "dolida",
+   "text": "Y alguien ordenó aislarlo."
+  },
+  {
+   "who": "elias",
+   "expr": "baja_la_mirada",
+   "text": "Yo firmé el protocolo. Pensé que sería temporal."
+  },
+  {
+   "who": "tomi",
+   "expr": "serio",
+   "text": "¿Y nunca volviste?"
+  },
+  {
+   "who": "elias",
+   "expr": "triste",
+   "text": "No. Me convencí de que cerrar la puerta era lo mismo que arreglar el problema."
+  },
+  {
+   "do": [
+    "wait:0.5"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Entonces vamos a abrirla bien esta vez. La sala de control debería guardar los registros."
+  },
+  {
+   "who": "iris",
+   "expr": "normal",
+   "text": "Nosotros revisamos esta sala. Tú tienes el escáner: ve adelante."
+  },
+  {
+   "do": [
+    "objective:Explorar la estación olvidada y encontrar sus registros."
+   ]
+  }
+ ],
+ "c3_elias_dentro": [
+  {
+   "who": "elias",
+   "expr": "nostálgico",
+   "text": "La sala de control está al norte, pasando el pasillo central. Mi escritorio estaba al lado de la terminal grande."
+  }
+ ],
+ "c3_nara_dentro": [
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "No toques nada que no entiendas. Y si lo entiendes, avísame antes."
+  }
+ ],
+ "c3_tomi_dentro": [
+  {
+   "who": "tomi",
+   "expr": "pensativo",
+   "text": "Estas tuberías tienen cuarenta años y siguen enteras. Ya no se fabrica así. Bueno, ya no se fabrica nada así."
+  }
+ ],
+ "c3_iris_dentro": [
+  {
+   "who": "iris",
+   "expr": "curiosa",
+   "text": "Hay criaturas viviendo dentro de la estación. Se adaptaron al lugar mejor que nosotros."
+  }
+ ],
+ "c3_registro": [
+  {
+   "do": [
+    "sfx:terminal",
+    "flag:c3_registro"
+   ]
+  },
+  {
+   "text": "La terminal se enciende con un zumbido. Una línea de texto parpadea: «1 REGISTRO DE AUDIO — TRANSCRITO»."
+  },
+  {
+   "text": "«...los datos de los hábitats no coinciden. Se aprueba la medida de emergencia...»"
+  },
+  {
+   "do": [
+    "shake:1.0:0.5",
+    "sfx:alarm"
+   ]
+  },
+  {
+   "text": "*PROTOCOLO DE AISLAMIENTO — EJECUCIÓN AUTOMÁTICA*"
+  },
+  {
+   "do": [
+    "item_get:doc_protocolo"
+   ]
+  },
+  {
+   "who": "elias",
+   "expr": "triste",
+   "text": "Esa es la orden. Mi firma está ahí, con las otras tres.",
+   "radio": true
+  },
+  {
+   "who": "iris",
+   "expr": "pensativa",
+   "text": "«Condición de revisión: campo vacío». Nadie escribió cómo terminar el aislamiento...",
+   "radio": true
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Lee el registro completo cuando puedas. Está en tu bolsa, en la sección de archivos.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "animado",
+   "text": "Y mira esto: el depósito tiene cristales y circuitos. Con eso te armo los planos de una *lámpara de profundidad*.",
+   "radio": true
+  },
+  {
+   "do": [
+    "recipe:lampara",
+    "recipe:tanque_reforzado",
+    "jingle:item",
+    "toast:Recetas: Lámpara de profundidad, Tanque reforzado"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Y de paso, un tanque reforzado. Lo vas a necesitar: más allá de esta estación todo es más profundo.",
+   "radio": true
+  },
+  {
+   "who": "elias",
+   "expr": "serio",
+   "text": "El registro menciona un nodo de distribución. Estaba en una ciudad construida sobre los conductos, al otro lado de las cuevas del este.",
+   "radio": true
+  },
+  {
+   "who": "mara",
+   "expr": "pensativa",
+   "text": "¿La ciudad de las corrientes? Conozco a su gente. Desconfían de Pelagia... Te esperaré allí.",
+   "radio": true
+  },
+  {
+   "who": "nara",
+   "expr": "normal",
+   "text": "Volvemos a la estación con el submarino. Las cuevas son oscuras: no entres sin luz.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "feliz",
+   "text": "¡Espera! Te dejo una radiobaliza. Si la activas, el minisubmarino va a buscarte y te trae a Pelagia.",
+   "radio": true
+  },
+  {
+   "do": [
+    "item_get:radiobaliza"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Y desde el muelle de la estación puedo llevarte a cualquier lugar que ya conozcas. Es un submarino pequeño, no un milagro.",
+   "radio": true
+  },
+  {
+   "do": [
+    "quest:done:c3_estacion",
+    "refresh"
+   ]
+  },
+  {
+   "do": [
+    "chapter:CAPÍTULO 4|La ciudad de las corrientes",
+    "quest:start:c4_ciudad"
+   ]
+  }
+ ],
+ "olv_terminal": [
+  {
+   "text": "«RED CORAZÓN DE LA MAREA — ESTACIÓN DE CONTROL 2». El resto de la pantalla está en negro."
+  }
+ ],
+ "olv_terminal_off": [
+  {
+   "text": "Una terminal apagada. La pantalla refleja tu linterna."
+  }
+ ],
+ "olv_compuerta": [
+  {
+   "text": "Una compuerta oxidada. Está trabada desde el otro lado."
+  }
+ ],
+ "olv_emblema": [
+  {
+   "text": "El emblema del proyecto: un círculo con tres marcas. Debajo, grabado: «Tres hábitats, un solo latido»."
+  }
+ ],
+ "olv_litera": [
+  {
+   "text": "Literas vacías. Alguien dejó una taza en el estante, como si fuera a volver."
+  }
+ ],
+ "olv_caja": [
+  {
+   "text": "Una caja metálica con una etiqueta borrosa: «E. V. — personal». Está cerrada."
+  }
+ ],
+ "olv_cartel": [
+  {
+   "text": "«ALA ESTE — INUNDADA. USAR EQUIPO AUTÓNOMO.»"
+  }
+ ],
+ "olv_banco": [
+  {
+   "do": [
+    "craft"
+   ]
+  }
+ ],
+ "olv_pasaje_cerrado": [
+  {
+   "text": "Un pasaje oscuro hacia el este. Mejor revisar primero la sala de control."
+  }
+ ],
+ "tomi_c3": [
+  {
+   "who": "tomi",
+   "expr": "pensativo",
+   "text": "Una estación entera escondida bajo el arrecife... y yo cambiando filtros todo el año sin saberlo."
+  }
+ ]
+}

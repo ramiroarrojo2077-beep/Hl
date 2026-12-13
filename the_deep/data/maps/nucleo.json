@@ -1,0 +1,176 @@
+{
+ "name": "Corazón de la Marea",
+ "short": "Núcleo",
+ "region": "fosa",
+ "tileset": "nucleo",
+ "underwater": true,
+ "depth": 3000,
+ "o2": 0.6,
+ "pressure": 2,
+ "music": "nucleo",
+ "ambient": 0.55,
+ "tint": [
+  0.9,
+  1.0,
+  1.1
+ ],
+ "snow": false,
+ "pois": [
+  {
+   "name": "El Corazón",
+   "x": 14,
+   "y": 10
+  }
+ ],
+ "spawns": [
+  {
+   "s": "marelux",
+   "n": 1,
+   "if": "ending:A | ending:B | ending:C"
+  },
+  {
+   "s": "lumiluz",
+   "n": 3
+  }
+ ],
+ "on_enter": [
+  {
+   "if": "quest:final:active & !flag:final_llegada",
+   "once": "final_llegada",
+   "d": "final_llegada"
+  }
+ ],
+ "markers": {
+  "W": {
+   "kind": "warp",
+   "to": "fosa",
+   "dir": "up",
+   "tx": 22,
+   "ty": 36
+  },
+  "A": {
+   "kind": "spawn"
+  },
+  "H": {
+   "kind": "prop",
+   "sprite": "heart_core",
+   "block": [
+    [
+     0,
+     -1
+    ],
+    [
+     1,
+     -1
+    ],
+    [
+     2,
+     -1
+    ]
+   ],
+   "talk": [
+    {
+     "if": "ending:A | ending:B | ending:C",
+     "d": "nucleo_corazon_final"
+    },
+    {
+     "d": "nucleo_corazon"
+    }
+   ]
+  },
+  "a": {
+   "kind": "prop",
+   "sprite": "core_console",
+   "talk": [
+    {
+     "if": "quest:final:active & !flag:final_hecho",
+     "d": "final_consola_a"
+    },
+    {
+     "d": "nucleo_consola"
+    }
+   ]
+  },
+  "b": {
+   "kind": "prop",
+   "sprite": "core_console",
+   "talk": [
+    {
+     "if": "quest:final:active & !flag:final_hecho",
+     "d": "final_consola_b"
+    },
+    {
+     "d": "nucleo_consola"
+    }
+   ]
+  },
+  "c": {
+   "kind": "prop",
+   "sprite": "core_console",
+   "talk": [
+    {
+     "if": "quest:final:active & !flag:final_hecho",
+     "d": "final_consola_c"
+    },
+    {
+     "d": "nucleo_consola"
+    }
+   ]
+  },
+  "N": {
+   "kind": "npc",
+   "char": "nara",
+   "face": "down",
+   "cond": "quest:final:active & !flag:final_hecho",
+   "talk": [
+    {
+     "d": "final_nara"
+    }
+   ]
+  },
+  "E": {
+   "kind": "npc",
+   "char": "elias",
+   "face": "down",
+   "cond": "quest:final:active & !flag:final_hecho",
+   "talk": [
+    {
+     "d": "final_elias"
+    }
+   ]
+  },
+  "I": {
+   "kind": "npc",
+   "char": "iris",
+   "face": "right",
+   "cond": "quest:final:active & !flag:final_hecho",
+   "talk": [
+    {
+     "d": "final_iris"
+    }
+   ]
+  },
+  "J": {
+   "kind": "npc",
+   "char": "tomi",
+   "face": "left",
+   "cond": "quest:final:active & !flag:final_hecho",
+   "talk": [
+    {
+     "d": "final_tomi"
+    }
+   ]
+  },
+  "M": {
+   "kind": "npc",
+   "char": "mara",
+   "face": "down",
+   "cond": "quest:final:active & !flag:final_hecho",
+   "talk": [
+    {
+     "d": "final_mara"
+    }
+   ]
+  }
+ }
+}

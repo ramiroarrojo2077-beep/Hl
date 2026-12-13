@@ -1,0 +1,177 @@
+{
+ "player": {
+  "name": "Tú",
+  "sprite": "player",
+  "portrait": "player",
+  "voice": {
+   "wave": "blip_b",
+   "pitch": 1.1,
+   "var": 0.05
+  }
+ },
+ "nara": {
+  "name": "Nara",
+  "full": "Nara Vega",
+  "role": "Directora de Pelagia",
+  "sprite": "nara",
+  "portrait": "nara",
+  "voice": {
+   "wave": "blip_a",
+   "pitch": 0.92,
+   "var": 0.04
+  }
+ },
+ "tomi": {
+  "name": "Tomi",
+  "full": "Tomi Reef",
+  "role": "Técnico de equipos",
+  "sprite": "tomi",
+  "portrait": "tomi",
+  "voice": {
+   "wave": "blip_c",
+   "pitch": 1.22,
+   "var": 0.1
+  }
+ },
+ "iris": {
+  "name": "Iris",
+  "full": "Dra. Iris Sol",
+  "role": "Bióloga marina",
+  "sprite": "iris",
+  "portrait": "iris",
+  "voice": {
+   "wave": "blip_b",
+   "pitch": 1.38,
+   "var": 0.07
+  }
+ },
+ "elias": {
+  "name": "Elías",
+  "full": "Elías Voss",
+  "role": "Ingeniero",
+  "sprite": "elias",
+  "portrait": "elias",
+  "voice": {
+   "wave": "blip_a",
+   "pitch": 0.74,
+   "var": 0.03
+  },
+  "portrait_if": [
+   {
+    "if": "flag:caja_elias_leida",
+    "portrait": "elias_alt"
+   }
+  ]
+ },
+ "mara": {
+  "name": "Mara",
+  "role": "Guía del refugio",
+  "sprite": "mara",
+  "portrait": "mara",
+  "voice": {
+   "wave": "blip_b",
+   "pitch": 1.16,
+   "var": 0.08
+  }
+ },
+ "orin": {
+  "name": "Orin",
+  "role": "Comunicaciones",
+  "sprite": "orin",
+  "portrait": "orin",
+  "voice": {
+   "wave": "blip_c",
+   "pitch": 0.86,
+   "var": 0.02
+  }
+ },
+ "eco": {
+  "name": "ECO",
+  "role": "Inteligencia de mantenimiento",
+  "sprite": "",
+  "portrait": "eco",
+  "voice": {
+   "wave": "blip_eco",
+   "pitch": 1.0,
+   "var": 0.0
+  }
+ },
+ "sena": {
+  "name": "Sena",
+  "full": "Guardiana Sena",
+  "role": "Guardiana de la ciudad",
+  "sprite": "sena",
+  "portrait": "sena",
+  "voice": {
+   "wave": "blip_a",
+   "pitch": 0.82,
+   "var": 0.05
+  }
+ },
+ "peri": {
+  "name": "Peri",
+  "role": "Niña del refugio",
+  "sprite": "peri",
+  "portrait": "peri",
+  "voice": {
+   "wave": "blip_b",
+   "pitch": 1.62,
+   "var": 0.1
+  }
+ },
+ "abel": {
+  "name": "Abel",
+  "role": "Jardinero del refugio",
+  "sprite": "abel",
+  "portrait": "abel",
+  "voice": {
+   "wave": "blip_c",
+   "pitch": 0.96,
+   "var": 0.06
+  }
+ },
+ "cora": {
+  "name": "Cora",
+  "role": "Comerciante",
+  "sprite": "cora",
+  "portrait": "cora",
+  "voice": {
+   "wave": "blip_b",
+   "pitch": 1.25,
+   "var": 0.06
+  }
+ },
+ "vecino1": {
+  "name": "Ilo",
+  "role": "Buzo de la ciudad",
+  "sprite": "vecino1",
+  "portrait": "vecino1",
+  "voice": {
+   "wave": "blip_c",
+   "pitch": 1.05,
+   "var": 0.06
+  }
+ },
+ "vecino2": {
+  "name": "Lena",
+  "role": "Habitante de la ciudad",
+  "sprite": "vecino2",
+  "portrait": "vecino2",
+  "voice": {
+   "wave": "blip_b",
+   "pitch": 1.08,
+   "var": 0.06
+  }
+ },
+ "tecnico": {
+  "name": "Ruy",
+  "role": "Mecánico del refugio",
+  "sprite": "tecnico",
+  "portrait": "tecnico",
+  "voice": {
+   "wave": "blip_a",
+   "pitch": 1.02,
+   "var": 0.06
+  }
+ }
+}

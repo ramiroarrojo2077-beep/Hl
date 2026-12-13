@@ -1,0 +1,1234 @@
+class_name World
+extends Node2D
+## Mundo de juego: mapas, colisiones, interacción, supervivencia, luces, cámara y transiciones.
+
+const T := 16
+const O2_BASE_DRAIN := 100.0 / 150.0  # un tanque básico dura 150 s en el arrecife
+const SCAN_RANGE := 46.0
+
+signal map_loaded(id: String)
+
+var map_id := ""
+var map: Dictionary = {}
+var meta: Dictionary = {}
+var rows: PackedStringArray
+var mw := 0
+var mh := 0
+
+var map_root: Node2D
+var entities: Node2D
+var fx_root: Node2D
+var camera: Camera2D
+var canvas_mod: CanvasModulate
+var caustics: ColorRect
+var dark_rect: ColorRect
+var snow: CPUParticles2D
+var player: Player
+var follower: NPC = null
+var npcs: Dictionary = {}
+var props: Array = []
+var creatures: Array = []
+var static_lights: Array = []
+var occupancy: Dictionary = {}
+var _layers: Dictionary = {}
+
+var hud
+var ui: CanvasLayer
+var dialogue
+var director
+var touch
+var fade_rect: ColorRect
+var flash_rect: ColorRect
+
+var menu_open := false
+var transitioning := false
+var scanning := false
+var _sonar_cd := 0.0
+var _sonar_light := 0.0
+var _o2_warn := 0
+var _vent_snd := 0.0
+var _bubble_t := 0.0
+var _seen_t := 0.0
+var _shake := 0.0
+var _hurt_cd := 0.0
+var _dead := false
+var _poi_t := 0.0
+var _skip_current := false
+var pending_enter := false
+## Diálogo pedido desde un menú (p. ej. usar la radiobaliza); se reproduce al cerrarlo.
+var queued_dialogue := ""
+
+
+func _ready() -> void:
+	map_root = Node2D.new()
+	map_root.name = "Map"
+	add_child(map_root)
+	entities = Node2D.new()
+	entities.name = "Entities"
+	entities.y_sort_enabled = true
+	add_child(entities)
+	fx_root = Node2D.new()
+	fx_root.name = "FX"
+	fx_root.z_index = 6
+	add_child(fx_root)
+	camera = Camera2D.new()
+	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
+	add_child(camera)
+	camera.make_current()
+	canvas_mod = CanvasModulate.new()
+	add_child(canvas_mod)
+	# capa de oscuridad
+	var dl := CanvasLayer.new()
+	dl.layer = 1
+	add_child(dl)
+	dark_rect = ColorRect.new()
+	dark_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dark_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dm := ShaderMaterial.new()
+	dm.shader = preload("res://shaders/darkness.gdshader")
+	dark_rect.material = dm
+	dl.add_child(dark_rect)
+	# nieve marina
+	snow = CPUParticles2D.new()
+	snow.texture = preload("res://assets/fx/snow.png")
+	snow.amount = 40
+	snow.lifetime = 9.0
+	snow.preprocess = 9.0
+	snow.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	snow.emission_rect_extents = Vector2(220, 10)
+	snow.direction = Vector2(0.2, 1)
+	snow.spread = 20.0
+	snow.gravity = Vector2.ZERO
+	snow.initial_velocity_min = 3.0
+	snow.initial_velocity_max = 8.0
+	snow.z_index = 4
+	add_child(snow)
+	# jugador
+	player = Player.new()
+	player.name = "Player"
+	player.world = self
+	entities.add_child(player)
+	# interfaz
+	hud = preload("res://scripts/ui/hud.gd").new()
+	add_child(hud)
+	ui = CanvasLayer.new()
+	ui.layer = 10
+	add_child(ui)
+	dialogue = DialogueBox.new()
+	ui.add_child(dialogue)
+	director = preload("res://scripts/world/director.gd").new()
+	director.world = self
+	add_child(director)
+	touch = preload("res://scripts/ui/touch_controls.gd").new()
+	add_child(touch)
+	var fl := CanvasLayer.new()
+	fl.layer = 30
+	add_child(fl)
+	fade_rect = ColorRect.new()
+	fade_rect.color = Color(0.02, 0.04, 0.08, 1.0)
+	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fl.add_child(fade_rect)
+	flash_rect = ColorRect.new()
+	flash_rect.color = Color(1, 1, 1, 0)
+	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fl.add_child(flash_rect)
+	Game.species_registered.connect(_on_species_registered)
+
+
+## Comienza a jugar desde el estado actual de Game (nueva partida o partida cargada).
+func start(new_game: bool) -> void:
+	Game.playing = true
+	var st: Dictionary = Game.state
+	load_map(st["map"], Vector2i(int(st["x"]), int(st["y"])), st["dir"])
+	await fade_in(0.6)
+	if new_game:
+		await director.play_dialogue("pro_llegada")
+	else:
+		hud.show_location(meta.get("name", ""))
+		await _check_on_enter()
+		check_watch()
+
+
+# ------------------------------------------------------------------ carga de mapas
+func load_map(id: String, at: Vector2i, dir: String) -> void:
+	map_id = id
+	map = Data.get_map(id)
+	meta = map["meta"]
+	rows = map["rows"].duplicate()
+	mw = map["w"]
+	mh = map["h"]
+	for c in map_root.get_children():
+		c.queue_free()
+	for c in entities.get_children():
+		if c != player:
+			c.queue_free()
+	for c in fx_root.get_children():
+		c.queue_free()
+	npcs.clear()
+	props.clear()
+	creatures.clear()
+	occupancy.clear()
+	follower = null
+	var built := MapBuilder.build(map, Game.state["opened"], id)
+	_layers = built["layers"]
+	for k in ["floor", "shadow", "wall", "front"]:
+		map_root.add_child(_layers[k])
+	static_lights = built["lights"]
+	# cáusticas
+	if meta.get("caustics", false):
+		caustics = ColorRect.new()
+		caustics.size = Vector2(mw * T, mh * T)
+		caustics.z_index = -7
+		caustics.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var cm := ShaderMaterial.new()
+		cm.shader = preload("res://shaders/caustics.gdshader")
+		cm.set_shader_parameter("size", caustics.size)
+		cm.set_shader_parameter("strength", float(meta.get("caustics_strength", 0.16)))
+		caustics.material = cm
+		map_root.add_child(caustics)
+	var tint: Array = meta.get("tint", [1, 1, 1])
+	canvas_mod.color = Color(tint[0], tint[1], tint[2])
+	snow.emitting = meta.get("snow", false)
+	snow.visible = snow.emitting
+	_spawn_markers()
+	_spawn_creatures()
+	player.set_swim(meta.get("underwater", false))
+	player.place(at, dir)
+	occupancy[at] = player
+	if Game.state.get("follower", "") != "":
+		_spawn_follower(Game.state["follower"], at, dir)
+	Game.state["map"] = id
+	if not id in Game.state["visited_maps"]:
+		Game.state["visited_maps"].append(id)
+	Game.state["stats"]["deepest"] = maxi(int(Game.state["stats"]["deepest"]), int(meta.get("depth", 0)))
+	Audio.play_music(_music_for_map())
+	_update_camera(true)
+	_mark_explored()
+	hud.on_map_loaded(meta)
+	touch.refresh()
+	map_loaded.emit(id)
+
+
+func _music_for_map() -> String:
+	for opt in meta.get("music_if", []):
+		if Game.eval_cond(str(opt.get("if", ""))):
+			return str(opt.get("m", ""))
+	return str(meta.get("music", ""))
+
+
+func _spawn_markers() -> void:
+	var markers: Dictionary = meta.get("markers", {})
+	for y in mh:
+		for x in mw:
+			var ch := rows[y][x]
+			if not markers.has(ch):
+				continue
+			var d: Dictionary = markers[ch]
+			var t := Vector2i(x, y)
+			var kind: String = d.get("kind", "prop")
+			if kind == "npc":
+				if not Game.eval_cond(str(d.get("cond", ""))):
+					continue
+				if Game.state.get("follower", "") == d.get("char", ""):
+					continue
+				if npcs.has(d.get("char", "")):
+					continue
+				var n := NPC.new()
+				n.world = self
+				entities.add_child(n)
+				n.setup(d.get("id", ch), d)
+				n.set_swim(meta.get("underwater", false))
+				n.place(t, d.get("face", "down"))
+				n.home = t
+				npcs[n.char_id] = n
+				occupancy[t] = n
+			elif kind == "warp" or kind == "spawn":
+				continue
+			else:
+				var p := Prop.new()
+				entities.add_child(p)
+				p.setup(self, d, t, map_id)
+				props.append(p)
+	_rebuild_prop_occupancy()
+
+
+func _rebuild_prop_occupancy() -> void:
+	for k in occupancy.keys():
+		if occupancy[k] is Prop:
+			occupancy.erase(k)
+	for p in props:
+		if p.solid:
+			for c in p.footprint():
+				occupancy[c] = p
+
+
+func _spawn_creatures() -> void:
+	for s in meta.get("spawns", []):
+		var sp: String = s.get("s", "")
+		if not Data.creatures.has(sp):
+			push_warning("Especie desconocida en %s: %s" % [map_id, sp])
+			continue
+		var cdef: Dictionary = Data.creatures[sp]
+		if not Game.eval_cond(str(s.get("if", cdef.get("cond", "")))):
+			continue
+		if randf() > float(s.get("chance", 1.0)):
+			continue
+		var n := int(s.get("n", 1))
+		var area: Array = s.get("area", [1, 1, mw - 2, mh - 2])
+		var leader: Creature = null
+		for i in n:
+			var pos := Vector2.ZERO
+			if leader and cdef.get("behavior", "") == "school":
+				pos = leader.position + Vector2(randf_range(-14, 14), randf_range(-10, 10))
+				if not creature_can_be(pos, sp):
+					pos = leader.position
+			else:
+				for k in 40:
+					var tx := randi_range(int(area[0]), int(area[0]) + int(area[2]) - 1)
+					var ty := randi_range(int(area[1]), int(area[1]) + int(area[3]) - 1)
+					var cand := Vector2(tx * T + 8, ty * T + 8)
+					if creature_can_be(cand, sp) and cand.distance_to(player.position) > 48.0:
+						pos = cand
+						break
+			if pos == Vector2.ZERO:
+				continue
+			var c := Creature.new()
+			entities.add_child(c)
+			c.setup(self, sp, pos)
+			if cdef.get("behavior", "") == "school":
+				if leader == null:
+					leader = c
+				else:
+					c.leader = leader
+					c.offset = Vector2(randf_range(-16, 16), randf_range(-12, 12))
+			creatures.append(c)
+
+
+func _spawn_follower(cid: String, at: Vector2i, dir: String) -> void:
+	var n := NPC.new()
+	n.world = self
+	entities.add_child(n)
+	n.setup(cid, {"char": cid, "talk": [{"d": "follow_" + cid}]})
+	n.follower = true
+	n.solid = false
+	n.set_swim(meta.get("underwater", false))
+	var back: Vector2i = at - Game.DIRS[dir]
+	if not tile_walkable(back):
+		back = at
+	n.place(back, dir)
+	follower = n
+	npcs[n.char_id] = n
+
+
+func set_follower(cid: String) -> void:
+	Game.state["follower"] = cid
+	if follower:
+		npcs.erase(follower.npc_id)
+		follower.queue_free()
+		follower = null
+	if cid != "":
+		# si ya hay un NPC con ese personaje en el mapa, lo reemplaza
+		var back_tile: Vector2i = player.tile - Game.DIRS[player.facing]
+		if npcs.has(cid):
+			var old: NPC = npcs[cid]
+			occupancy.erase(old.tile)
+			back_tile = old.tile
+			old.queue_free()
+			npcs.erase(cid)
+		_spawn_follower(cid, player.tile, player.facing)
+		if tile_walkable(back_tile):
+			follower.place(back_tile, player.facing)
+
+
+func refresh_props() -> void:
+	for p in props:
+		p.refresh()
+	for id in npcs.keys():
+		var n: NPC = npcs[id]
+		if n.follower or not is_instance_valid(n):
+			continue
+		var visible_now := Game.eval_cond(str(n.def.get("cond", "")))
+		if not visible_now:
+			occupancy.erase(n.tile)
+			n.queue_free()
+			npcs.erase(id)
+	_rebuild_prop_occupancy()
+	touch.refresh()
+
+
+## Reaparece NPCs cuyo estado cambió (p. ej. tras una escena) recargando los marcadores sin mover al jugador.
+func respawn_npcs() -> void:
+	var markers: Dictionary = meta.get("markers", {})
+	for y in mh:
+		for x in mw:
+			var ch := rows[y][x]
+			if not markers.has(ch):
+				continue
+			var d: Dictionary = markers[ch]
+			if d.get("kind", "") != "npc":
+				continue
+			var nid: String = d.get("id", ch)
+			var cid: String = d.get("char", nid)
+			if npcs.has(cid) or not Game.eval_cond(str(d.get("cond", ""))):
+				continue
+			if Game.state.get("follower", "") == cid:
+				continue
+			var t := Vector2i(x, y)
+			if occupancy.has(t):
+				continue
+			var n := NPC.new()
+			n.world = self
+			entities.add_child(n)
+			n.setup(nid, d)
+			n.set_swim(meta.get("underwater", false))
+			n.place(t, d.get("face", "down"))
+			n.home = t
+			npcs[cid] = n
+			occupancy[t] = n
+
+
+# ------------------------------------------------------------------ casillas y colisión
+func char_at(t: Vector2i) -> String:
+	if t.x < 0 or t.y < 0 or t.x >= mw or t.y >= mh:
+		return "#"
+	var ch := rows[t.y][t.x]
+	var markers: Dictionary = meta.get("markers", {})
+	if markers.has(ch):
+		return str(markers[ch].get("floor", "."))
+	return ch
+
+
+func marker_at(t: Vector2i) -> Dictionary:
+	if t.x < 0 or t.y < 0 or t.x >= mw or t.y >= mh:
+		return {}
+	return meta.get("markers", {}).get(rows[t.y][t.x], {})
+
+
+func _key(t: Vector2i) -> String:
+	return "%s:%d:%d" % [map_id, t.x, t.y]
+
+
+func tile_walkable(t: Vector2i) -> bool:
+	var ch := char_at(t)
+	if ch in ["#", "%", "~", "X", "+"]:
+		return false
+	if ch >= "1" and ch <= "8":
+		return false
+	if ch in ["&", "@", "="]:
+		return Game.state["opened"].has(_key(t))
+	return true
+
+
+func is_passable(t: Vector2i, actor = null) -> bool:
+	if not tile_walkable(t):
+		return false
+	var o = occupancy.get(t)
+	if o != null and o != actor and is_instance_valid(o):
+		if o is NPC and o.follower:
+			return true
+		if o is Prop and not o.solid:
+			return true
+		return false
+	return true
+
+
+func reserve(actor, from: Vector2i, to: Vector2i) -> void:
+	if actor is NPC and actor.follower:
+		return
+	if occupancy.get(from) == actor:
+		occupancy.erase(from)
+	occupancy[to] = actor
+
+
+func release(_actor) -> void:
+	pass
+
+
+func current_dir(t: Vector2i) -> String:
+	match char_at(t):
+		">":
+			return "right"
+		"<":
+			return "left"
+		"^":
+			return "up"
+		"v":
+			return "down"
+	return ""
+
+
+func current_at(pos: Vector2) -> Vector2:
+	var d := current_dir(Vector2i(int(pos.x) / T, int(pos.y) / T))
+	return Vector2(Game.DIRS[d]) if d != "" else Vector2.ZERO
+
+
+func creature_can_be(pos: Vector2, sp: String) -> bool:
+	if pos.x < 4 or pos.y < 4 or pos.x > mw * T - 4 or pos.y > mh * T - 4:
+		return false
+	var t := Vector2i(int(pos.x) / T, int(pos.y) / T)
+	if not tile_walkable(t):
+		return false
+	var ch := char_at(t)
+	if ch == "0":
+		return true
+	var arch: String = Data.creatures[sp].get("arch", "")
+	if arch in ["crab", "starfish", "nudibranch", "cucumber", "isopod", "snail", "urchin", "hermit", "gardeneel"]:
+		return ch != "\"" or arch == "hermit"
+	return true
+
+
+func random_water_near(p: Vector2, r: float) -> Vector2:
+	for i in 12:
+		var c := p + Vector2(randf_range(-r, r), randf_range(-r, r))
+		if c.distance_to(p) > 20.0 and tile_walkable(Vector2i(int(c.x) / T, int(c.y) / T)):
+			return c
+	return Vector2.ZERO
+
+
+func nearest_meadow(pos: Vector2, radius: int) -> Vector2:
+	var t0 := Vector2i(int(pos.x) / T, int(pos.y) / T)
+	var best := Vector2.ZERO
+	var bd := 9999.0
+	for dy in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var t := t0 + Vector2i(dx, dy)
+			if char_at(t) == "\"":
+				var d := Vector2(dx, dy).length()
+				if d < bd:
+					bd = d
+					best = Vector2(t * T) + Vector2(8, 10)
+	return best
+
+
+# ------------------------------------------------------------------ estado de juego
+func input_blocked() -> bool:
+	return menu_open or transitioning or scanning or director.busy or _dead or Controls.locked > 0
+
+
+func paused_world() -> bool:
+	return menu_open or transitioning or (director.busy and director.blocking)
+
+
+func can_run() -> bool:
+	return not meta.get("underwater", false) or float(Game.state["energy"]) > 0.0
+
+
+func player_safe() -> bool:
+	return not meta.get("underwater", false) or director.busy
+
+
+func on_player_moved(_forced: bool) -> void:
+	Game.state["stats"]["steps"] = int(Game.state["stats"]["steps"]) + 1
+	if follower:
+		var prev: Vector2i = player.tile - Game.DIRS[player.facing]
+		if follower.tile != prev and not follower.moving:
+			var d := prev - follower.tile
+			if absi(d.x) + absi(d.y) == 1:
+				var dir := "right" if d.x > 0 else ("left" if d.x < 0 else ("down" if d.y > 0 else "up"))
+				follower.step(dir, player.RUN_TIME if player.running else (player.SWIM_TIME if player.swim else player.WALK_TIME), false)
+			else:
+				follower.place(prev, player.facing)
+	if player.swim:
+		Audio.sfx("swim", randf_range(0.9, 1.1), -14.0)
+	else:
+		if Game.state["stats"]["steps"] % 2 == 0:
+			Audio.sfx("step", randf_range(0.95, 1.05), -12.0)
+
+
+func on_player_arrived(t: Vector2i) -> void:
+	occupancy[t] = player
+	Game.state["x"] = t.x
+	Game.state["y"] = t.y
+	Game.state["dir"] = player.facing
+	_mark_explored()
+	if director.busy:
+		return
+	check_watch()
+	var ch := char_at(t)
+	if ch == "\"":
+		Audio.sfx("rustle", randf_range(0.9, 1.15), -8.0)
+		_spawn_leaf_fx(t)
+	# corrientes (no empujan justo después de un retroceso por un paso bloqueado)
+	var cd := current_dir(t)
+	if _skip_current:
+		_skip_current = false
+		cd = ""
+	if cd != "" and not Game.has_anchor_boots():
+		var nxt: Vector2i = t + Game.DIRS[cd]
+		if is_passable(nxt, player):
+			player.forced_dir = cd
+			player.facing = cd
+	# marcadores al pisar
+	var m := marker_at(t)
+	if m.get("kind", "") == "warp":
+		_try_warp(m, t)
+		return
+	for p in props:
+		if p.kind == "trigger" and p.tile == t and p.visible:
+			var once: String = p.def.get("once", "")
+			if once != "" and Game.flag(once):
+				continue
+			if once != "":
+				Game.set_flag(once)
+			var did: String = p.dialogue_id()
+			if did != "":
+				director.play_dialogue(did)
+			return
+		if p.kind == "item" and p.tile == t and p.visible and p.def.get("auto", false):
+			_pickup(p)
+
+
+func _try_warp(m: Dictionary, at: Vector2i) -> void:
+	for opt in m.get("d_if", []):
+		if Game.eval_cond(str(opt.get("if", ""))):
+			await director.play_dialogue(str(opt.get("d", "")))
+			if Game.state["map"] == map_id and player.tile == at:
+				_step_back()
+			return
+	if not Game.eval_cond(str(m.get("req", ""))):
+		var fail: String = m.get("fail", "sys_bloqueado")
+		await director.play_dialogue(fail)
+		_step_back()
+		return
+	var to: String = m.get("to", "")
+	var dest: Dictionary = Data.get_map(to)["meta"]
+	# requisitos de equipo para el destino
+	if int(dest.get("pressure", 0)) > Game.pressure_level():
+		await director.play_dialogue("sys_presion")
+		_step_back()
+		return
+	if dest.get("dark", false) and not Game.has_item("lampara"):
+		await director.play_dialogue("sys_oscuro")
+		_step_back()
+		return
+	if dest.get("temp", "normal") != "normal" and Game.thermal_level() < 1:
+		await director.play_dialogue("sys_temperatura")
+		_step_back()
+		return
+	var tx: int = int(m["tx"]) if m.has("tx") else at.x + int(m.get("dx", 0))
+	var ty: int = int(m["ty"]) if m.has("ty") else at.y + int(m.get("dy", 0))
+	await warp(to, Vector2i(tx, ty), m.get("dir", player.facing), m.get("style", "fade"))
+
+
+func _step_back() -> void:
+	var back: String = {"up": "down", "down": "up", "left": "right", "right": "left"}[player.facing]
+	player.forced_dir = ""
+	_skip_current = true
+	if player.step(back, 0.2):
+		await player.step_finished
+	player.face(back)
+
+
+func warp(to: String, t: Vector2i, dir: String, style := "fade") -> void:
+	transitioning = true
+	Controls.locked += 1
+	match style:
+		"door":
+			Audio.sfx("door")
+		"cave":
+			Audio.sfx("cave")
+		_:
+			Audio.sfx("transition", 1.0, -6.0)
+	var prev_name: String = meta.get("name", "")
+	await fade_out(0.28 if style != "cave" else 0.45)
+	load_map(to, t, dir)
+	await get_tree().process_frame
+	await fade_in(0.28)
+	Controls.locked -= 1
+	transitioning = false
+	if meta.get("name", "") != prev_name:
+		hud.show_location(meta.get("name", ""))
+	if not director.busy:
+		await _check_on_enter()
+		check_watch()
+	else:
+		pending_enter = true
+
+
+## Tras una escena que cambió de mapa: escenas de llegada pendientes y vigilancias.
+func after_scene() -> void:
+	if pending_enter and not director.busy and not transitioning:
+		pending_enter = false
+		await _check_on_enter()
+	check_watch()
+
+
+## Escenas que se disparan cuando se cumple una condición (tras diálogos, registros o pasos).
+func check_watch() -> void:
+	if director.busy or transitioning or _dead:
+		return
+	var lists: Array = [meta.get("watch", []), Data.world.get("watch", [])]
+	for lst in lists:
+		for ev in lst:
+			var once: String = ev.get("once", "")
+			if once != "" and Game.flag(once):
+				continue
+			if Game.eval_cond(str(ev.get("if", ""))):
+				if once != "":
+					Game.set_flag(once)
+				await director.play_dialogue(ev.get("d", ""))
+				return
+
+
+func _check_on_enter() -> void:
+	for ev in meta.get("on_enter", []):
+		var once: String = ev.get("once", "")
+		if once != "" and Game.flag(once):
+			continue
+		if Game.eval_cond(str(ev.get("if", ""))):
+			if once != "":
+				Game.set_flag(once)
+			await director.play_dialogue(ev.get("d", ""))
+			return
+
+
+# ------------------------------------------------------------------ interacción
+func front_tile() -> Vector2i:
+	return player.tile + Game.DIRS[player.facing]
+
+
+func entity_at(t: Vector2i):
+	var o = occupancy.get(t)
+	if o != null and is_instance_valid(o) and o != player:
+		return o
+	for p in props:
+		if p.visible and t in p.footprint() and p.kind not in ["trigger"]:
+			return p
+	for id in npcs.keys():
+		if npcs[id].tile == t:
+			return npcs[id]
+	return null
+
+
+func player_interact() -> void:
+	if input_blocked():
+		return
+	var ft := front_tile()
+	var e = entity_at(ft)
+	if e is NPC:
+		await _talk_to(e)
+		return
+	if e is Prop:
+		await interact_prop(e)
+		return
+	var ch := char_at(ft)
+	if ch == "&" and not Game.state["opened"].has(_key(ft)):
+		if Game.has_item("cortador"):
+			await _cut_kelp(ft)
+		else:
+			await director.play_dialogue("sys_alga")
+		return
+	if ch == "=" and not Game.state["opened"].has(_key(ft)):
+		await director.play_dialogue("sys_puerta_sonica" if not Game.has_item("sonar_res") else "sys_puerta_sonica_res")
+		return
+	if ch == "~":
+		await director.play_dialogue("sys_lava")
+		return
+	await try_scan()
+
+
+func _talk_to(n: NPC) -> void:
+	var did := n.dialogue_id()
+	if did == "":
+		return
+	n.talking = true
+	n.face_toward(player.tile)
+	await director.play_dialogue(did, n)
+	if is_instance_valid(n):
+		n.talking = false
+
+
+func interact_prop(p: Prop) -> void:
+	match p.kind:
+		"chest":
+			if p.is_done():
+				await director.play_dialogue("sys_cofre_vacio")
+				return
+			Controls.locked += 1
+			Audio.sfx("chest")
+			p.mark_done()
+			p.refresh()
+			Game.state["stats"]["chests"] = int(Game.state["stats"]["chests"]) + 1
+			await get_tree().create_timer(0.35).timeout
+			Controls.locked -= 1
+			await _receive_item(p.def.get("item", "concha"), int(p.def.get("n", 1)))
+			Game.check_quests()
+		"item":
+			await _pickup(p)
+		"hidden":
+			p.revealed = true
+			await _pickup(p)
+		_:
+			var did := p.dialogue_id()
+			if did != "":
+				await director.play_dialogue(did, p)
+
+
+func _pickup(p: Prop) -> void:
+	if p.is_done():
+		return
+	p.mark_done()
+	p.refresh()
+	_rebuild_prop_occupancy()
+	Audio.sfx("pickup")
+	var item: String = p.def.get("item", "concha")
+	var n := int(p.def.get("n", 1))
+	if p.def.get("quiet", true) and Data.items.get(item, {}).get("cat", "") == "material":
+		Game.give(item, n)
+		player.show_emote("♪", 0.5)
+	else:
+		await _receive_item(item, n)
+	Game.check_quests()
+
+
+## Pose de "objeto recibido" con texto, al estilo de los RPG portátiles.
+func _receive_item(item: String, n: int) -> void:
+	Game.give(item, n, true)
+	await director.show_item_get(item, n)
+
+
+func _cut_kelp(t: Vector2i) -> void:
+	Controls.locked += 1
+	Audio.sfx("cut")
+	Game.state["opened"][_key(t)] = true
+	Game.set_var("algas_cortadas", int(Game.get_var("algas_cortadas", 0)) + 1)
+	_layers["floor"].set_cell(t, 0, Vector2i(1, 4))
+	_spawn_leaf_fx(t, 10)
+	await get_tree().create_timer(0.3).timeout
+	Controls.locked -= 1
+	Game.check_quests()
+
+
+func open_tile(t: Vector2i) -> void:
+	Game.state["opened"][_key(t)] = true
+	var ch := char_at(t)
+	if ch == "=":
+		_layers["floor"].set_cell(t, 0, Vector2i(7, 4))
+	elif ch == "@":
+		_layers["floor"].set_cell(t, 0, Vector2i(3, 4))
+	elif ch == "&":
+		_layers["floor"].set_cell(t, 0, Vector2i(1, 4))
+
+
+# ------------------------------------------------------------------ cámara-escáner
+func scan_target() -> Creature:
+	var origin := player.position + Vector2(8, 4)
+	var fdir := Vector2(Game.DIRS[player.facing])
+	var best: Creature = null
+	var bd := 9999.0
+	for c in creatures:
+		if not is_instance_valid(c) or not c.is_scannable():
+			continue
+		var d: Vector2 = c.center() - origin
+		var dist := d.length()
+		if dist > SCAN_RANGE:
+			continue
+		# prioriza lo que está delante
+		var score := dist - d.normalized().dot(fdir) * 14.0
+		if score < bd:
+			bd = score
+			best = c
+	return best
+
+
+func try_scan() -> void:
+	if not Game.has_item("camara"):
+		return
+	var c := scan_target()
+	if c == null:
+		if meta.get("underwater", false):
+			Audio.sfx("cancel", 1.0, -8.0)
+		return
+	scanning = true
+	var ret := Sprite2D.new()
+	ret.texture = preload("res://assets/fx/reticle.png")
+	ret.region_enabled = true
+	ret.region_rect = Rect2(0, 0, 24, 24)
+	ret.z_index = 30
+	fx_root.add_child(ret)
+	Audio.sfx("scan")
+	var t := 0.0
+	var ok := true
+	while t < 0.85:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		if not is_instance_valid(c) or not c.is_scannable() or c.center().distance_to(player.position + Vector2(8, 4)) > SCAN_RANGE + 18.0:
+			ok = false
+			break
+		ret.position = c.center()
+		ret.region_rect.position.x = 24 if int(t * 10.0) % 2 == 0 else 0
+	ret.queue_free()
+	if not ok:
+		Audio.sfx("cancel")
+		hud.toast("Se alejó antes de la foto...")
+		scanning = false
+		return
+	Audio.sfx("shutter")
+	flash(Color(1, 1, 1, 0.75), 0.25)
+	c.flash = 1.0
+	var first := Game.register_scan(c.species)
+	if not first:
+		var sc := int(Game.state["species"][c.species]["scans"])
+		hud.toast("%s: registro %d" % [Data.creatures[c.species]["name"], sc] + (" · ¡conducta completa!" if sc == 3 else ""))
+	scanning = false
+
+
+func _on_species_registered(id: String, first: bool) -> void:
+	if first:
+		director.discovery(id)
+
+
+# ------------------------------------------------------------------ sonar
+func use_sonar() -> void:
+	if input_blocked() or _sonar_cd > 0.0 or not Game.has_item("sonar"):
+		return
+	_sonar_cd = 2.2
+	Game.state["energy"] = maxf(0.0, float(Game.state["energy"]) - 2.0)
+	var res := Game.has_item("sonar_res")
+	sonar_fx(player.position + Vector2(8, 8), 3 if res else 1)
+	_sonar_light = 1.0
+	var origin := player.tile
+	for p in props:
+		if p.kind == "hidden" and p.visible and Vector2(p.tile - origin).length() <= 7.0:
+			p.revealed = true
+			p.refresh()
+	for c in creatures:
+		if is_instance_valid(c) and c.position.distance_to(player.position) < 112.0:
+			if c.behavior in ["burrow", "shy"]:
+				c.hidden_state = false
+			if c.species == "rayaeco" or c.species == "ciegolum":
+				c.target = player.position
+	if res:
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				var t := origin + Vector2i(dx, dy)
+				if char_at(t) == "=" and not Game.state["opened"].has(_key(t)):
+					await get_tree().create_timer(0.5).timeout
+					Audio.sfx("door_sonic")
+					open_tile(t)
+					shake(2.0, 0.3)
+	for p in props:
+		if p.visible and p.def.get("sonar", "") != "" and Vector2(p.tile - origin).length() <= 4.0:
+			await director.play_dialogue(p.def["sonar"], p)
+			break
+
+
+func sonar_fx(pos: Vector2, pulses := 1) -> void:
+	for i in pulses:
+		var ring := preload("res://scripts/fx/sonar_ring.gd").new()
+		ring.position = pos
+		fx_root.add_child(ring)
+		Audio.sfx("sonar", 1.0 + i * 0.06)
+		await get_tree().create_timer(0.42).timeout
+
+
+# ------------------------------------------------------------------ supervivencia
+func _process(delta: float) -> void:
+	if map.is_empty():
+		return
+	_update_camera(false)
+	_update_lights(delta)
+	_sonar_cd = maxf(0.0, _sonar_cd - delta)
+	_hurt_cd = maxf(0.0, _hurt_cd - delta)
+	if not Game.playing or paused_world() or _dead:
+		return
+	if Controls.pressed("start") and not input_blocked():
+		open_menu()
+		return
+	_survival(delta)
+	_seen_t -= delta
+	if _seen_t <= 0.0:
+		_seen_t = 0.5
+		for c in creatures:
+			if is_instance_valid(c) and c.modulate.a > 0.5 and c.position.distance_to(player.position) < 90.0:
+				if not Game.species_seen(c.species):
+					Game.mark_seen(c.species)
+		_check_pois()
+	if meta.get("underwater", false):
+		_bubble_t -= delta
+		if _bubble_t <= 0.0:
+			_bubble_t = randf_range(1.2, 2.4) if not player.moving else randf_range(0.5, 1.0)
+			spawn_bubble(player.position + Vector2(randf_range(5, 11), -6))
+
+
+func _survival(delta: float) -> void:
+	var st: Dictionary = Game.state
+	var maxo := Game.o2_max()
+	if meta.get("underwater", false):
+		var rate := O2_BASE_DRAIN * float(meta.get("o2", 1.0))
+		if player.running and player.moving:
+			rate *= 1.5
+		var on_vent := char_at(player.tile) == "0"
+		if on_vent:
+			st["o2"] = minf(maxo, float(st["o2"]) + 38.0 * delta)
+			_vent_snd -= delta
+			if _vent_snd <= 0.0:
+				_vent_snd = 0.45
+				Audio.sfx("bubbles", randf_range(0.9, 1.1), -6.0)
+				spawn_bubble(player.position + Vector2(randf_range(2, 14), 4))
+		elif not director.busy:
+			st["o2"] = maxf(0.0, float(st["o2"]) - rate * delta)
+		var e_rate := 0.05 + (0.9 if (player.running and player.moving) else 0.0)
+		if not director.busy:
+			st["energy"] = maxf(0.0, float(st["energy"]) - e_rate * delta)
+		var pct := float(st["o2"]) / maxo
+		var lvl := 0 if pct > 0.25 else (1 if pct > 0.1 else 2)
+		if lvl > _o2_warn:
+			Audio.sfx("alarm", 1.0 if lvl == 1 else 1.2)
+			hud.toast("¡Oxígeno bajo!" if lvl == 1 else "¡Oxígeno crítico! Busca aire.")
+		_o2_warn = lvl
+		if float(st["o2"]) <= 0.0 and not director.busy:
+			st["health"] = maxf(0.0, float(st["health"]) - 7.0 * delta)
+			if _hurt_cd <= 0.0:
+				_hurt_cd = 1.0
+				Audio.sfx("hurt", 0.9, -4.0)
+				shake(1.0, 0.2)
+		if float(st["health"]) <= 0.0:
+			blackout()
+	else:
+		st["o2"] = minf(maxo, float(st["o2"]) + 40.0 * delta)
+		st["health"] = minf(100.0, float(st["health"]) + 0.6 * delta)
+		_o2_warn = 0
+
+
+func hurt_player(amount: float, from: Vector2) -> void:
+	if _hurt_cd > 0.0 or director.busy or transitioning:
+		return
+	_hurt_cd = 1.2
+	Game.state["health"] = maxf(0.0, float(Game.state["health"]) - amount)
+	Audio.sfx("hurt")
+	shake(2.0, 0.25)
+	flash(Color(1, 0.3, 0.3, 0.35), 0.2)
+	# empujón lejos de la criatura
+	var away: Vector2 = (player.position + Vector2(8, 8)) - from
+	var dir := "left"
+	if absf(away.x) > absf(away.y):
+		dir = "right" if away.x > 0 else "left"
+	else:
+		dir = "down" if away.y > 0 else "up"
+	if not player.moving and is_passable(player.tile + Game.DIRS[dir], player):
+		var keep := player.facing
+		player.step(dir, 0.12)
+		player.facing = keep
+	if float(Game.state["health"]) <= 0.0:
+		blackout()
+
+
+func blackout() -> void:
+	if _dead:
+		return
+	_dead = true
+	Controls.locked += 1
+	Audio.sfx("faint")
+	await fade_out(1.0)
+	Game.state["stats"]["blackouts"] = int(Game.state["stats"]["blackouts"]) + 1
+	# pierde parte de los materiales sueltos
+	var lost := 0
+	for it in Game.state["inventory"].keys():
+		if Data.items.get(it, {}).get("cat", "") == "material":
+			var n := int(Game.state["inventory"][it])
+			var l := int(n * 0.25)
+			if l > 0:
+				Game.take(it, l)
+				lost += l
+	var sh: Dictionary = Game.state["last_shelter"]
+	Game.state["o2"] = Game.o2_max()
+	Game.state["health"] = 100.0
+	Game.state["energy"] = maxf(50.0, float(Game.state["energy"]))
+	load_map(sh["map"], Vector2i(int(sh["x"]), int(sh["y"])), "down")
+	await fade_in(0.8)
+	Controls.locked -= 1
+	_dead = false
+	Game.set_var("materiales_perdidos", lost)
+	await director.play_dialogue("sys_desmayo")
+
+
+# ------------------------------------------------------------------ cámara, luces y efectos
+func view_size() -> Vector2:
+	return get_viewport_rect().size
+
+
+func _update_camera(snap: bool) -> void:
+	var vs := view_size()
+	var target := player.position + Vector2(8, 8) - vs / 2.0
+	var mwpx := mw * T
+	var mhpx := mh * T
+	if mwpx <= vs.x:
+		target.x = (mwpx - vs.x) / 2.0
+	else:
+		target.x = clampf(target.x, 0.0, mwpx - vs.x)
+	if mhpx <= vs.y:
+		target.y = (mhpx - vs.y) / 2.0
+	else:
+		target.y = clampf(target.y, 0.0, mhpx - vs.y)
+	if _shake > 0.0:
+		target += Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
+	camera.position = target.round()
+	snow.position = camera.position + Vector2(vs.x / 2.0, -10)
+	snow.emission_rect_extents = Vector2(vs.x / 2.0 + 20, 10)
+
+
+func shake(strength: float, dur: float) -> void:
+	if not Settings.screen_shake:
+		return
+	_shake = strength
+	var t := create_tween()
+	t.tween_property(self, "_shake", 0.0, dur)
+
+
+func _update_lights(delta: float) -> void:
+	var mat: ShaderMaterial = dark_rect.material
+	var amb := float(meta.get("ambient", 1.0))
+	_sonar_light = maxf(0.0, _sonar_light - delta * 0.7)
+	if amb >= 0.999 and _sonar_light <= 0.0:
+		dark_rect.visible = false
+		return
+	dark_rect.visible = true
+	var vs := view_size()
+	var cam := camera.position
+	var ls: Array = []
+	var cs: Array = []
+	var tnow := Time.get_ticks_msec() / 1000.0
+	var lamp := Game.lamp_radius() if Game.has_item("lampara") else 0.0
+	var pr := 22.0 if lamp <= 0.0 else lamp
+	if not meta.get("underwater", false):
+		pr = 40.0
+	var pc := player.position + Vector2(8, 4) - cam
+	ls.append(Vector4(pc.x, pc.y, pr + sin(tnow * 3.0) * 1.0, 1.0))
+	cs.append(Vector4(1.0, 0.95, 0.8, 0.25 if lamp > 0.0 else 0.05))
+	if _sonar_light > 0.0:
+		ls.append(Vector4(pc.x, pc.y, 40.0 + (1.0 - _sonar_light) * 140.0, _sonar_light * 0.8))
+		cs.append(Vector4(0.4, 1.0, 0.8, 0.4))
+	var cand: Array = []
+	for l in static_lights:
+		cand.append(l)
+	for p in props:
+		var pl: Dictionary = p.light()
+		if not pl.is_empty():
+			cand.append(pl)
+	for c in creatures:
+		if is_instance_valid(c):
+			var cl: Dictionary = c.light()
+			if not cl.is_empty():
+				cand.append(cl)
+	for l in cand:
+		var sp: Vector2 = l["pos"] - cam
+		var r: float = l["r"]
+		if sp.x < -r or sp.y < -r or sp.x > vs.x + r or sp.y > vs.y + r:
+			continue
+		if ls.size() >= 32:
+			break
+		var fl := float(l.get("flicker", 0.0))
+		var rr := r * (1.0 + sin(tnow * 5.0 + sp.x * 0.1) * fl * 0.3)
+		ls.append(Vector4(sp.x, sp.y, rr, 1.0))
+		var col: Color = l["color"]
+		cs.append(Vector4(col.r, col.g, col.b, 0.6))
+	while ls.size() < 32:
+		ls.append(Vector4.ZERO)
+		cs.append(Vector4.ZERO)
+	mat.set_shader_parameter("screen_size", vs)
+	mat.set_shader_parameter("ambient", minf(1.0, amb))
+	mat.set_shader_parameter("lights", ls)
+	mat.set_shader_parameter("light_colors", cs)
+	mat.set_shader_parameter("light_count", ls.size())
+	var dc: Array = meta.get("dark_color", [0.01, 0.02, 0.06])
+	mat.set_shader_parameter("dark_color", Color(dc[0], dc[1], dc[2]))
+
+
+func spawn_bubble(pos: Vector2) -> void:
+	var b := preload("res://scripts/fx/bubble.gd").new()
+	b.position = pos
+	fx_root.add_child(b)
+
+
+func _spawn_leaf_fx(t: Vector2i, n := 3) -> void:
+	for i in n:
+		var b := preload("res://scripts/fx/leaf.gd").new()
+		b.position = Vector2(t * T) + Vector2(randf_range(2, 14), randf_range(6, 14))
+		b.color = Color(Data.tile_layout.get("leaf_color", "#58b858"))
+		fx_root.add_child(b)
+
+
+func fade_out(dur: float) -> void:
+	var t := create_tween()
+	t.tween_property(fade_rect, "color:a", 1.0, dur)
+	await t.finished
+
+
+func fade_in(dur: float) -> void:
+	var t := create_tween()
+	t.tween_property(fade_rect, "color:a", 0.0, dur)
+	await t.finished
+
+
+func flash(color: Color, dur: float) -> void:
+	flash_rect.color = color
+	var t := create_tween()
+	t.tween_property(flash_rect, "color:a", 0.0, dur)
+
+
+# ------------------------------------------------------------------ exploración
+func _mark_explored() -> void:
+	var ex: Dictionary = Game.state["explored"]
+	var s: String = ex.get(map_id, "")
+	if s.length() != mw * mh:
+		s = "0".repeat(mw * mh)
+	var arr := s.to_ascii_buffer()
+	var changed := false
+	for dy in range(-5, 6):
+		for dx in range(-7, 8):
+			var x := player.tile.x + dx
+			var y := player.tile.y + dy
+			if x >= 0 and y >= 0 and x < mw and y < mh:
+				var i := y * mw + x
+				if arr[i] != 49:
+					arr[i] = 49
+					changed = true
+	if changed or not ex.has(map_id):
+		ex[map_id] = arr.get_string_from_ascii()
+
+
+func _check_pois() -> void:
+	for poi in meta.get("pois", []):
+		var key := "%s:%s" % [map_id, poi["name"]]
+		if Game.state["pois"].has(key):
+			continue
+		if Vector2(player.tile - Vector2i(int(poi["x"]), int(poi["y"]))).length() <= 4.0:
+			Game.state["pois"][key] = true
+			Audio.sfx("discover_small")
+			hud.toast("Lugar descubierto: %s" % poi["name"])
+
+
+# ------------------------------------------------------------------ menú
+func open_menu() -> void:
+	if menu_open:
+		return
+	menu_open = true
+	Audio.sfx("menu_open")
+	var m = preload("res://scripts/ui/pause_menu.gd").new()
+	m.world = self
+	ui.add_child(m)
+	await m.closed
+	menu_open = false
+	touch.refresh()
+	if queued_dialogue != "":
+		var qd := queued_dialogue
+		queued_dialogue = ""
+		await get_tree().process_frame
+		await director.play_dialogue(qd)
+
+
+## Abre un submenú desde eventos (fabricar, descansar, guardar, comerciar).
+func open_screen(path: String, args := {}) -> void:
+	var was := menu_open
+	menu_open = true
+	var s = load(path).new()
+	s.world = self
+	for k in args.keys():
+		s.set(k, args[k])
+	ui.add_child(s)
+	await s.closed
+	menu_open = was

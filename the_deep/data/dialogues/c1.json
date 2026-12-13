@@ -1,0 +1,292 @@
+{
+ "c1_inicio": [
+  {
+   "do": [
+    "face:nara:player",
+    "flag:c1_inicio",
+    "quest:start:c1_balizas"
+   ]
+  },
+  {
+   "text": "Nara señala tres puntos en el mapa del arrecife."
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Las balizas del arrecife están perdiendo sincronización. Necesito que recuperes sus módulos de memoria."
+  },
+  {
+   "do": [
+    "face:tomi:player"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "animado",
+   "text": "Yo te acompaño hasta la primera. Después tendrás que demostrar que puedes orientarte solo."
+  },
+  {
+   "do": [
+    "face:iris:player"
+   ]
+  },
+  {
+   "who": "iris",
+   "expr": "curiosa",
+   "text": "Observa también a las criaturas. Algunas están cambiando sus rutas de nado."
+  },
+  {
+   "text": "...",
+   "choices": [
+    {
+     "text": "¿Es peligroso?"
+    },
+    {
+     "text": "¿Qué lo está causando?"
+    }
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "tranquila",
+   "text": "Todavía no lo sabemos. Por eso vamos paso a paso."
+  },
+  {
+   "who": "tomi",
+   "expr": "feliz",
+   "text": "¡Ah! Casi me olvido. Toma: el primer módulo de sonar. Lo armé anoche, en lugar de dormir."
+  },
+  {
+   "do": [
+    "item_get:sonar"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Pulsa *SONAR* para emitir un pulso. Revela objetos escondidos cerca y algunas criaturas que se ocultan."
+  },
+  {
+   "who": "nara",
+   "expr": "normal",
+   "text": "Y lleva el mapa regional. Desde el menú puedes ver dónde estás y lo que ya exploraste."
+  },
+  {
+   "do": [
+    "flag:mapa_regional",
+    "toast:Mapa regional disponible en el menú."
+   ]
+  },
+  {
+   "who": "iris",
+   "expr": "feliz",
+   "text": "Si ves conchas o fibras de alga, recógelas. En el banco de trabajo se convierten en cápsulas de oxígeno."
+  },
+  {
+   "do": [
+    "follower:tomi",
+    "move_async:iris:DDDDRRRRRRRRUU:0.24",
+    "wait:0.6",
+    "hide:iris",
+    "refresh"
+   ]
+  }
+ ],
+ "nara_c1": [
+  {
+   "who": "nara",
+   "expr": "tranquila",
+   "text": "Tres balizas: oeste, la pradera del este y el sur, cerca del canal profundo. Ve con calma."
+  }
+ ],
+ "tomi_c1": [
+  {
+   "who": "tomi",
+   "expr": "pensativo",
+   "text": "¿Ya tienes los módulos? Las balizas viejas tienen el panel del lado del canal. Quién las habrá diseñado..."
+  }
+ ],
+ "c1_baliza_a": [
+  {
+   "text": "La baliza oeste parpadea sin ritmo. Abres el panel con cuidado..."
+  },
+  {
+   "do": [
+    "sfx:panel",
+    "flag:baliza_a",
+    "refresh"
+   ]
+  },
+  {
+   "do": [
+    "item_get:modulo_baliza"
+   ]
+  },
+  {
+   "text": "La luz de la baliza se apaga. Unos peces que nadaban alrededor se dispersan, desorientados."
+  }
+ ],
+ "c1_baliza_b": [
+  {
+   "text": "La baliza de la pradera parpadea sin ritmo. Abres el panel con cuidado..."
+  },
+  {
+   "do": [
+    "sfx:panel",
+    "flag:baliza_b",
+    "refresh"
+   ]
+  },
+  {
+   "do": [
+    "item_get:modulo_baliza"
+   ]
+  },
+  {
+   "text": "La luz de la baliza se apaga. Unos peces que nadaban alrededor se dispersan, desorientados."
+  }
+ ],
+ "c1_baliza_c": [
+  {
+   "text": "La baliza sur parpadea sin ritmo. Abres el panel con cuidado..."
+  },
+  {
+   "do": [
+    "sfx:panel",
+    "flag:baliza_c",
+    "refresh"
+   ]
+  },
+  {
+   "do": [
+    "item_get:modulo_baliza"
+   ]
+  },
+  {
+   "text": "La luz de la baliza se apaga. Unos peces que nadaban alrededor se dispersan, desorientados."
+  }
+ ],
+ "c1_tomi_se_va": [
+  {
+   "do": [
+    "wait:0.3",
+    "face:tomi:player"
+   ]
+  },
+  {
+   "who": "tomi",
+   "expr": "feliz",
+   "text": "¡Primer módulo! ¿Ves? Fácil."
+  },
+  {
+   "who": "tomi",
+   "expr": "normal",
+   "text": "Prometí acompañarte hasta la primera. Las otras dos son tuyas."
+  },
+  {
+   "who": "tomi",
+   "expr": "bromeando",
+   "text": "Si te pierdes, sigue las balizas. Y si te quedas sin aire, vuelve a la esclusa. En ese orden no, al revés."
+  },
+  {
+   "do": [
+    "emote:tomi:♪",
+    "move_async:tomi:UUUU:0.3",
+    "wait:1.1",
+    "follower_off"
+   ]
+  }
+ ],
+ "c1_puerta": [
+  {
+   "do": [
+    "wait:0.4",
+    "shake:2.5:1.0",
+    "sfx:rumble",
+    "flag:c1_puerta",
+    "refresh"
+   ]
+  },
+  {
+   "text": "Un temblor recorre el arrecife. En el jardín de coral, al sureste, algo se abre entre los corales."
+  },
+  {
+   "who": "tomi",
+   "expr": "sorprendido",
+   "text": "Eso no estaba en el mapa. Ni siquiera aparece en los planos viejos.",
+   "radio": true
+  },
+  {
+   "who": "orin",
+   "expr": "serio",
+   "text": "Estoy recibiendo una lectura desde el otro lado. La señal tiene el mismo patrón.",
+   "radio": true
+  },
+  {
+   "who": "nara",
+   "expr": "preocupada",
+   "text": "No entren. Marquen la ubicación y vuelvan. Necesitamos saber qué estamos viendo antes de abrir esa puerta.",
+   "radio": true
+  },
+  {
+   "who": "tomi",
+   "expr": "serio",
+   "text": "Por una vez, estoy de acuerdo con la directora.",
+   "radio": true
+  },
+  {
+   "do": [
+    "flag:puerta_coral_vista"
+   ]
+  }
+ ],
+ "c1_entrega": [
+  {
+   "do": [
+    "face:nara:player",
+    "take:modulo_baliza:3"
+   ]
+  },
+  {
+   "who": "nara",
+   "expr": "normal",
+   "text": "Los tres módulos. Buen trabajo."
+  },
+  {
+   "who": "nara",
+   "expr": "pensativa",
+   "text": "Orin los está leyendo... Las tres balizas guardaron lo mismo: la señal, repetida durante años."
+  },
+  {
+   "who": "nara",
+   "expr": "seria",
+   "text": "Con esto podemos resincronizarlas. Las devolveremos al arrecife esta misma tarde."
+  },
+  {
+   "who": "nara",
+   "expr": "preocupada",
+   "text": "La compuerta es otra historia. Hasta que no sepamos quién la construyó, nadie entra."
+  },
+  {
+   "do": [
+    "quest:done:c1_balizas",
+    "music_map"
+   ]
+  },
+  {
+   "text": "Las balizas de Luma vuelven a latir en sincronía."
+  },
+  {
+   "do": [
+    "objective:Hablar otra vez con Nara."
+   ]
+  }
+ ],
+ "tomi_puerta": [
+  {
+   "who": "tomi",
+   "expr": "pensativo",
+   "text": "Sigo pensando en esa compuerta. Una puerta que no figura en los planos siempre significa trabajo extra."
+  }
+ ]
+}
