@@ -24,7 +24,7 @@ func _ready() -> void:
 
 func new_game(player_name: String) -> void:
 	state = {
-		"version": 3,
+		"version": 4,
 		"player_name": player_name if player_name != "" else "Nami",
 		"map": "pelagia", "x": 14, "y": 12, "dir": "up",
 		"flags": {}, "vars": {},
@@ -103,7 +103,12 @@ func migrate_state() -> void:
 		var q: String = {"A": "e_visitantes", "B": "", "C": "e_fenomenos"}.get(str(state.get("ending", "")), "")
 		if q != "" and not state["quests"].has(q):
 			state["quests"][q] = {"state": "active", "step": 0, "started": state.get("playtime", 0.0)}
-	state["version"] = 3
+	if v < 4:
+		# v3 sumaba una foto por cada disparo, aunque fuera al mismo ejemplar: se recorta al tope
+		for sp in state["species"].keys():
+			var e: Dictionary = state["species"][sp]
+			e["scans"] = mini(int(e.get("scans", 0)), SCANS_FOR_BEHAVIOR)
+	state["version"] = 4
 
 
 func give(item: String, n: int = 1, silent: bool = false) -> void:
@@ -220,12 +225,17 @@ func mark_seen(id: String) -> void:
 		state["species"][id] = {"registered": false, "scans": 0}
 
 
+## Fotos de ejemplares distintos que desbloquean la conducta en la ABYSSDEX (tope del contador).
+const SCANS_FOR_BEHAVIOR := 3
+
+
+## Registra la foto de UN ejemplar nuevo (world.gd no llama dos veces por el mismo).
 func register_scan(id: String) -> bool:
 	mark_seen(id)
 	var entry: Dictionary = state["species"][id]
 	var first := not bool(entry.get("registered", false))
 	entry["registered"] = true
-	entry["scans"] = int(entry.get("scans", 0)) + 1
+	entry["scans"] = mini(int(entry.get("scans", 0)) + 1, SCANS_FOR_BEHAVIOR)
 	if first:
 		entry["time"] = state["playtime"]
 		entry["map"] = state["map"]

@@ -685,10 +685,46 @@ func _explain_requirement(kind: String, dest: Dictionary) -> void:
 func _step_back() -> void:
 	var back: String = {"up": "down", "down": "up", "left": "right", "right": "left"}[player.facing]
 	player.forced_dir = ""
-	_skip_current = true
-	if player.step(back, 0.2):
+	# Si el paso atrás cae sobre una corriente, esa corriente te devolvería a la salida cerrada
+	# una y otra vez (el jugador quedaba atrapado). Se sale hasta el agua quieta más cercana.
+	var path := _calm_path(player.tile, back)
+	if path.is_empty():
+		path = [back]
+	for d in path:
+		_skip_current = true
+		if not player.step(d, 0.2):
+			break
 		await player.step_finished
+	_skip_current = false
+	player.forced_dir = ""
 	player.face(back)
+
+
+## Camino corto (direcciones) hasta una casilla sin corriente ni salida, empezando hacia 'first'.
+func _calm_path(from: Vector2i, first: String) -> Array:
+	var order: Array = [first]
+	for d in ["up", "down", "left", "right"]:
+		if d != first:
+			order.append(d)
+	var prev := {from: null}
+	var q: Array = [from]
+	while not q.is_empty():
+		var t: Vector2i = q.pop_front()
+		if t != from and current_dir(t) == "" and marker_at(t).get("kind", "") != "warp":
+			var out: Array = []
+			while prev[t] != null:
+				out.push_front(prev[t][1])
+				t = prev[t][0]
+			return out
+		if absi(t.x - from.x) + absi(t.y - from.y) >= 8:
+			continue
+		for d in order:
+			var n: Vector2i = t + Game.DIRS[d]
+			if prev.has(n) or not is_passable(n, player) or marker_at(n).get("kind", "") == "warp":
+				continue
+			prev[n] = [t, d]
+			q.append(n)
+	return []
 
 
 func warp(to: String, t: Vector2i, dir: String, style := "fade") -> void:
@@ -979,10 +1015,25 @@ func try_scan() -> void:
 	c.flash = 1.0
 	c.react()
 	_note_visitor(c)
+	var nm: String = Data.creatures[c.species]["name"]
+	if c.has_meta("photographed"):
+		# el mismo ejemplar no cuenta dos veces: hay que encontrar otro
+		var have := int(Game.state["species"].get(c.species, {}).get("scans", 0))
+		if have < Game.SCANS_FOR_BEHAVIOR:
+			hud.toast("Ya fotografiaste a este ejemplar. Busca otro %s (%d/%d)." % [nm, have, Game.SCANS_FOR_BEHAVIOR])
+		else:
+			hud.toast("Ya fotografiaste a este ejemplar.")
+		scanning = false
+		return
+	c.set_meta("photographed", true)
+	var before := int(Game.state["species"].get(c.species, {}).get("scans", 0))
 	var first := Game.register_scan(c.species)
 	if not first:
 		var sc := int(Game.state["species"][c.species]["scans"])
-		hud.toast("%s: registro %d" % [Data.creatures[c.species]["name"], sc] + (" · ¡conducta completa!" if sc == 3 else ""))
+		if sc > before:
+			hud.toast("%s: otro ejemplar (%d/%d)" % [nm, sc, Game.SCANS_FOR_BEHAVIOR] + (" · ¡conducta completa!" if sc == Game.SCANS_FOR_BEHAVIOR else ""))
+		else:
+			hud.toast("%s: ya está completa en la ABYSSDEX." % nm)
 	scanning = false
 
 

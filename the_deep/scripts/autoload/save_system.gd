@@ -14,7 +14,7 @@ signal autosaved
 const DIR := "user://saves"
 const SLOTS := 3          # ranuras manuales 0..2
 const AUTO := 3           # índice de la ranura de autoguardado
-const STATE_VERSION := 3
+const STATE_VERSION := 4
 
 var current_slot := 0
 var last_error := ""

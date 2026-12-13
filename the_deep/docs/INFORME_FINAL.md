@@ -43,6 +43,8 @@ Todos estos puntos se trabajaron (secciones 3 y 4).
 | B10 | 5 fichas de especies con la región equivocada | Corregido |
 | B11 | Alias de expresiones que podían mostrar el retrato equivocado | Corregido: resolución por personaje |
 | B13 | Venía de v1.0: sin controles táctiles en el título, el nombre, cargar y opciones; en el teléfono no se podía empezar | Corregido. Lo encontró el usuario; nueva prueba que empieza una partida sólo con toques |
+| B14 | Venía de v1.0: el mismo pez fotografiado varias veces sumaba registros sin fin | Corregido; lo encontró el usuario; prueba en `--creatures` |
+| B15 | Venía de v1.0: atrapado entre la corriente y la salida cerrada al Bosque en Luma | Corregido; lo encontró el usuario; prueba en `--explore` que reproduce el bucle |
 | B12 | Regresión de esta versión: la cápsula de descanso nueva de las Cuevas tapaba el pasillo sur | Corregido; la detectó el bot. El validador ya revisa estos casos |
 
 También se corrigieron fallos encontrados durante el trabajo:

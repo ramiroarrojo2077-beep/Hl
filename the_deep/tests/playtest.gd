@@ -260,6 +260,32 @@ func run_creatures() -> void:
 	Game.register_scan("dragoncillo")
 	check(Game.count("perla") == p0 + 2, "especie rara: la recompensa no se repite")
 	await _wait(1.0)
+	# fotos repetidas al MISMO ejemplar no suman (antes: registro 2, 3, 4… sin fin)
+	for c in world.creatures:
+		if is_instance_valid(c):
+			c.queue_free()
+	world.creatures.clear()
+	world.player.facing = "right"
+	var e1 := _spawn_c("estrellon", Vector2(18, -4))
+	for k in 5:
+		await world.try_scan()
+		await _wait(0.3)
+	var sc1 := int(Game.state["species"].get("estrellon", {}).get("scans", 0))
+	check(Game.species_known("estrellon") and sc1 == 1, "foto: el mismo ejemplar cuenta una sola vez (%d)" % sc1)
+	e1.queue_free()
+	world.creatures.clear()
+	for k in 4:
+		var ek := _spawn_c("estrellon", Vector2(18, -4))
+		await world.try_scan()
+		await _wait(0.3)
+		ek.queue_free()
+		world.creatures.clear()
+	var sc2 := int(Game.state["species"]["estrellon"]["scans"])
+	check(sc2 == Game.SCANS_FOR_BEHAVIOR, "foto: ejemplares distintos suman hasta el tope (%d)" % sc2)
+	Game.state["species"]["estrellon"]["scans"] = 57
+	Game.state["version"] = 3
+	Game.migrate_state()
+	check(int(Game.state["species"]["estrellon"]["scans"]) == Game.SCANS_FOR_BEHAVIOR, "partida vieja: contador inflado se recorta")
 
 
 # ------------------------------------------------------------------ exploración (F5)
@@ -395,6 +421,32 @@ func run_explore() -> void:
 	# formato de variables en textos
 	check(Game.format_text("{bitacoras}/8") == "8/8", "las variables se muestran en los textos")
 	await test_survival_craft()
+	await test_blocked_current()
+
+
+## Corriente que lleva a una salida cerrada (Luma → Bosque antes del cap. 2): el jugador debía
+## quedar atrapado (aviso, paso atrás sobre la corriente, la corriente lo devuelve, otra vez…).
+func test_blocked_current() -> void:
+	await _start_at("luma", ["pro_llegada", "pro_reunion", "pro_salida", "pro_tutorial_luma", "pro_senal", "pro_regreso", "equipo_listo"])
+	Game.take("botas_anclaje", Game.count("botas_anclaje"))
+	check(not Game.flag("c2_inicio") and not Game.has_anchor_boots(), "corriente: salida al bosque aún cerrada, sin botas")
+	world.load_map("luma", Vector2i(37, 16), "right")
+	await _frames(10)
+	await tap("right")  # entra en la corriente '>' que empuja hacia la salida
+	var shown := 0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 12000:
+		if world.director.busy:
+			shown += 1
+			await pump(10.0)
+		elif shown > 0:
+			await tap("left")  # como la persona: intenta alejarse de la salida
+		await _frames(5)
+	note("aviso mostrado %d veces; jugador en %s" % [shown, world.player.tile])
+	check(shown >= 1, "corriente: aparece el aviso de no alejarse")
+	check(shown <= 1, "corriente: el aviso no se repite en bucle")
+	check(world.map_id == "luma" and world.current_dir(world.player.tile) == "", "corriente: el jugador queda en agua quieta")
+	check(not world.director.busy and world.player.tile.x < 41, "corriente: el jugador se aleja de la salida")
 
 
 ## F6: avisos de supervivencia con causa y consejo, requisitos de equipo explicados y

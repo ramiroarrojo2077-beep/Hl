@@ -99,6 +99,10 @@ firma con la misma clave, así que se instala encima de v1.0 sin perder los guar
 - B7: consulta a una ranura de equipo inexistente (B8 resultó no ser un error).
 - B9: el guardado podía perder la partida si el juego se cerraba a mitad de escritura.
 - B10: fichas de 5 especies con regiones equivocadas.
+- B14: fotografiar varias veces al mismo pez contaba como registros nuevos sin fin. Ahora
+  cuenta cada ejemplar una vez, hasta 3 (los que desbloquean la conducta).
+- B15: en Luma, la corriente frente a la salida cerrada al Bosque te dejaba atrapado
+  (aviso, retroceso, la corriente te devolvía). Ahora te deja en agua quieta.
 - B11: alias de expresiones que podían mostrar un retrato equivocado.
 - B12: durante esta misma versión, la cápsula de descanso nueva de las Cuevas tapaba el pasillo
   a la zona sur (concha cantora, cámara secreta). Lo detectó el bot de misiones secundarias;

@@ -200,7 +200,7 @@ func _show_detail() -> void:
 	for r in c["regions"]:
 		regs.append(_region_name(r))
 	var beh: String = BEHAVIOR_NAMES.get(c["behavior"], "") if scans >= 3 or c["behavior"] == "event" else "???"
-	d_info.text = "Hábitat: %s\nProfundidad: %s\nRareza: %s\nConducta: %s\nFotos: %d" % [", ".join(regs), c["depth"], stars, beh, scans]
+	d_info.text = "Hábitat: %s\nProfundidad: %s\nRareza: %s\nConducta: %s\nEjemplares: %d" % [", ".join(regs), c["depth"], stars, beh, scans]
 	d_page = 0
 	_detail_text()
 	detail.visible = true
@@ -219,7 +219,7 @@ func _detail_text() -> void:
 	elif scans >= 3 or c["behavior"] == "event":
 		t = "*Conducta:* %s\n*Rasgo:* %s" % [c["behavior_text"], c["special"]]
 	else:
-		t = "*Conducta:* se desbloquea con 3 fotografías (%d/3).\n*Rasgo:* %s" % [scans, c["special"]]
+		t = "*Conducta:* se desbloquea al fotografiar 3 ejemplares distintos (%d/3).\n*Rasgo:* %s" % [scans, c["special"]]
 	var lines := UIKit.wrap(t, 222)
 	d_text.text = UIKit.markup("\n".join(lines.slice(0, 4)), UIKit.BLUE) + ("  ▶" if d_page < pages - 1 else "")
 
