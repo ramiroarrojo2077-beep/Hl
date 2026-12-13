@@ -974,7 +974,9 @@ func run_boss() -> void:
 			while world._harpoon != null:
 				await _frames(2)
 			world._harpoon_cd = 0.0
+			var hp0: int = int(Game.state["stats"].get("harpoons", 0))
 			await tap("fire")
+			var fired: bool = int(Game.state["stats"].get("harpoons", 0)) > hp0
 			await _wait(1.2)
 			await pump(10.0)
 			if Game.count(it) > n0 or item_p.is_done():
@@ -982,8 +984,9 @@ func run_boss() -> void:
 			var near := []
 			for cr in world.creatures:
 				if is_instance_valid(cr) and cr.center().distance_to(world.player.position + Vector2(8, 8)) < 112.0:
-					near.append(cr.species)
-			note("    el arpón no enganchó en el intento %d (criaturas cerca: %s)" % [intento + 1, near])
+					near.append("%s@%s a=%.1f" % [cr.species, Vector2i(cr.center() / 16.0), cr.modulate.a])
+			note("    el arpón no enganchó en el intento %d (disparó: %s): jugador %s mirando %s, recurso %s, cd %.2f, criaturas %s" % [
+				intento + 1, fired, world.player.tile, world.player.facing, item_p.tile, world._harpoon_cd, near])
 		check(Game.count(it) > n0, "el arpón trae el recurso (%s %d -> %d)" % [it, n0, Game.count(it)])
 	# centinela 1: aparece al entrar a su arena
 	await walk_to(Vector2i(33, 12))
