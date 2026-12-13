@@ -26,6 +26,21 @@
    "name": "Puerta del núcleo",
    "x": 22,
    "y": 37
+  },
+  {
+   "name": "Bitácora antigua",
+   "x": 10,
+   "y": 14
+  },
+  {
+   "name": "Cápsula de descanso",
+   "x": 24,
+   "y": 31
+  },
+  {
+   "name": "Cámara oculta",
+   "x": 20,
+   "y": 18
   }
  ],
  "spawns": [
@@ -138,6 +153,53 @@
    "n": 3,
    "id": "fosa_oculto",
    "quiet": false
+  },
+  "a": {
+   "kind": "prop",
+   "sprite": "old_log",
+   "d": "bitacora_8",
+   "id": "bitacora_8"
+  },
+  "b": {
+   "kind": "prop",
+   "sprite": "shelter_pod",
+   "d": "capsula_descanso"
+  },
+  "c": {
+   "kind": "hidden",
+   "item": "biogel",
+   "n": 2,
+   "id": "fosa_escondite2",
+   "quiet": false
+  },
+  "d": {
+   "kind": "chest",
+   "item": "perla",
+   "n": 5,
+   "id": "fosa_camara"
   }
- }
+ },
+ "secrets": [
+  {
+   "kind": "sonic",
+   "entrance": [
+    20,
+    15
+   ],
+   "room": [
+    20,
+    18
+   ],
+   "chest": "fosa_camara"
+  }
+ ],
+ "events": [
+  {
+   "type": "glow",
+   "every": [
+    45,
+    80
+   ]
+  }
+ ]
 }

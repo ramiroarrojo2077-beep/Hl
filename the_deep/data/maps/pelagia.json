@@ -273,6 +273,10 @@
    "cond": "var:nodos>=3 & !flag:c6_completo",
    "talk": [
     {
+     "if": "quest:s_bitacoras:active & var:bitacoras>=8",
+     "d": "s_bitacoras_entrega"
+    },
+    {
      "if": "quest:c2_bosque:active & step:c2_bosque>=5",
      "d": "c2_elias_explica"
     },
@@ -408,6 +412,10 @@
    "char": "elias",
    "face": "down",
    "talk": [
+    {
+     "if": "quest:s_bitacoras:active & var:bitacoras>=8",
+     "d": "s_bitacoras_entrega"
+    },
     {
      "if": "quest:c2_bosque:active & step:c2_bosque>=5",
      "d": "c2_elias_explica"

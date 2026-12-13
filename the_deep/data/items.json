@@ -371,11 +371,20 @@
   "read": "doc_elias",
   "stack": 1
  },
+ "doc_bitacoras": {
+  "name": "Bitácoras de la red",
+  "cat": "archivo",
+  "desc": "Copia de las ocho grabaciones del equipo de mantenimiento.",
+  "icon": 42,
+  "key": true,
+  "read": "doc_bitacoras",
+  "stack": 1
+ },
  "doc_ciudad": {
   "name": "Crónica de la ciudad",
   "cat": "archivo",
   "desc": "Historia de la ciudad de las corrientes.",
-  "icon": 42,
+  "icon": 43,
   "key": true,
   "read": "doc_ciudad",
   "stack": 1
@@ -384,7 +393,7 @@
   "name": "Registros de ECO",
   "cat": "archivo",
   "desc": "Los tres registros de memoria recuperados.",
-  "icon": 43,
+  "icon": 44,
   "key": true,
   "read": "doc_eco",
   "stack": 1

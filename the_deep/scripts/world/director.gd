@@ -223,6 +223,10 @@ func run_event(ev: String, source = null):
 			world.respawn_npcs()
 		"open_tile":
 			world.open_tile(Vector2i(int(p[1]), int(p[2])))
+		"open_gate":
+			var g: Array = world.meta.get("gates", {}).get(p[1], [])
+			if g.size() == 2:
+				world.open_tile(Vector2i(int(g[0]), int(g[1])))
 		"item_get":
 			await show_item_get(p[1], int(p[2]) if p.size() > 2 else 1, true)
 		"discovery":

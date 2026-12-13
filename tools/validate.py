@@ -248,7 +248,7 @@ DIRECTOR_EVENTS = {"wait", "move", "move_async", "face", "emote", "warp", "fade_
                    "flash", "shake", "sfx", "music", "music_stop", "music_map", "jingle",
                    "sonar_fx", "pulse", "follower", "follower_off", "hide", "refresh", "open_tile",
                    "item_get", "discovery", "craft", "rest", "save_prompt", "shop", "lore", "dex",
-                   "credits", "chapter", "toast", "end", "say", "heal_fx"}
+                   "credits", "chapter", "toast", "end", "say", "heal_fx", "open_gate"}
 STATE_EVENTS = {"flag", "unflag", "var", "addvar", "give", "take", "quest", "recipe", "heal",
                 "ending", "objective", "register", "shelter"}
 EXTRA_EVENTS: set = set()  # eventos añadidos por fases posteriores (ver director.gd)
@@ -322,6 +322,9 @@ def check_event(ev, where, src_map=None):
     elif cmd == "lore":
         if p[1] not in lore:
             err(f"{where}: documento inexistente '{ev}'")
+    elif cmd == "open_gate":
+        if not any(p[1] in mm.get("gates", {}) for mm in maps.values()):
+            err(f"{where}: compuerta inexistente '{ev}'")
     elif cmd == "open_tile":
         if src_map and len(p) >= 3:
             rows = map_rows.get(src_map, [])
@@ -539,6 +542,20 @@ for mid, m in maps.items():
         ch = float(sp.get("chance", 1.0))
         if not 0 < ch <= 1:
             err(f"{w}: probabilidad inválida {ch}")
+    for i, ev in enumerate(m.get("events", [])):
+        w = f"Mapa {mid} evento {i + 1}"
+        if ev.get("type") not in ("school_pass", "bubbles", "glow", "flicker", "tremor", "song"):
+            err(f"{w}: tipo desconocido '{ev.get('type')}'")
+        if ev.get("s") and ev["s"] not in creatures:
+            err(f"{w}: especie inexistente '{ev['s']}'")
+        if ev.get("item") and ev["item"] not in items:
+            err(f"{w}: objeto inexistente '{ev['item']}'")
+        check_cond(ev.get("if"), w)
+    for gid, gt in m.get("gates", {}).items():
+        ok, why = (True, "")
+        rows_ = map_rows[mid]
+        if rows_[gt[1]][gt[0]] not in "@&=":
+            err(f"Mapa {mid}: compuerta '{gid}' no está sobre roca/puerta ({rows_[gt[1]][gt[0]]})")
     for i, poi in enumerate(m.get("pois", [])):
         if isinstance(poi, dict):
             x, y = poi.get("x", -1), poi.get("y", -1)
@@ -887,6 +904,52 @@ for key, rows in sorted(layout.items()):
             warn(f"Retrato {key}: la expresión canónica '{e}' no tiene equivalencia")
     expr_matrix.append(f"  {key}: " + ", ".join(line))
 
+# ------------------------------------------------------------------ fuente
+# Todo texto visible debe tener glifo en la fuente pixel (si no, se ve un recuadro vacío).
+_fnt = open(os.path.join(GAME, "assets", "fonts", "deep_font.fnt"), encoding="utf-8").read()
+font_chars = {chr(int(m_.group(1))) for m_ in re.finditer(r"char id=(\d+)", _fnt)}
+_missing_glyph = {}
+
+
+def _scan_text(txt, where, only_non_ascii=False):
+    for ch in re.sub(r"\{[a-z_0-9]+\}", "", str(txt)):
+        if only_non_ascii and ord(ch) < 128:
+            continue
+        if ch not in font_chars and ch not in "\n\t\r" and ord(ch) >= 32:
+            _missing_glyph.setdefault(ch, where)
+
+
+def _walk_text(obj, where):
+    if isinstance(obj, str):
+        _scan_text(obj, where)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            if k not in ("id", "if", "cond", "do", "goto", "label", "sound", "expr", "who", "call", "sprite", "music", "ambient", "auto", "on_done", "rewards", "req", "use", "react", "behavior"):
+                _walk_text(v, where)
+    elif isinstance(obj, list):
+        for v in obj:
+            _walk_text(v, where)
+
+
+for did, d in dialogues.items():
+    _walk_text(d, "diálogo " + did)
+_walk_text(items, "items.json")
+_walk_text(quests, "quests.json")
+_walk_text(creatures, "creatures.json")
+for fn in ("lore.json", "shops.json", "world.json", "characters.json"):
+    try:
+        _walk_text(json.load(open(os.path.join(DATA, fn), encoding="utf-8")), fn)
+    except FileNotFoundError:
+        pass
+for root_, _d, files in os.walk(os.path.join(GAME, "scripts")):
+    for fn in files:
+        if fn.endswith(".gd"):
+            src = open(os.path.join(root_, fn), encoding="utf-8").read()
+            for m_ in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', src):
+                _scan_text(m_.group(1), fn, True)
+for ch, where in sorted(_missing_glyph.items()):
+    err(f"El carácter '{ch}' (U+{ord(ch):04X}) no está en la fuente; aparece en {where}")
+
 # ------------------------------------------------------------------ informe
 fallback_lines = []
 for (key, e), wh in sorted(expr_fallbacks.items()):
@@ -920,7 +983,7 @@ if "--report" in args:
 os.makedirs(os.path.dirname(out), exist_ok=True)
 with open(out, "w", encoding="utf-8") as f:
     f.write(text)
-print(text if "-v" in args or errors else text.split("ERRORES")[0] + f"ERRORES {len(errors)} · ADVERTENCIAS {len(warnings)}")
+print(text if "-v" in args or errors else text.split("Expresiones canónicas")[0] + f"ERRORES {len(errors)} · ADVERTENCIAS {len(warnings)}")
 print(f"Informe: {out}")
 strict = "--strict" in args
 sys.exit(1 if errors or (strict and warnings) else 0)

@@ -9,7 +9,7 @@ DATA = os.path.join(ROOT, "data")
 import story_common as sc  # noqa: E402
 
 MODULES = ["story_sys", "story_prologo", "story_c1", "story_c2", "story_c3", "story_c4", "story_c5",
-           "story_final", "story_side", "story_npcs", "story_world"]
+           "story_final", "story_side", "story_npcs", "story_explore", "story_world"]
 
 files = {}
 for m in MODULES:
@@ -45,7 +45,7 @@ ATOMS = {"flag", "item", "count", "tool", "quest", "step", "seen", "known", "var
 STATE_EV = {"flag", "unflag", "var", "addvar", "give", "take", "quest", "recipe", "heal", "ending", "objective", "register", "shelter"}
 DIR_EV = {"wait", "move", "move_async", "face", "emote", "warp", "fade_out", "fade_in", "flash", "shake", "sfx", "music", "music_stop",
           "music_map", "jingle", "sonar_fx", "pulse", "follower", "follower_off", "hide", "refresh", "open_tile", "item_get", "discovery",
-          "craft", "rest", "save_prompt", "shop", "lore", "dex", "credits", "chapter", "toast", "end", "say", "heal_fx", "scene"}
+          "craft", "rest", "save_prompt", "shop", "lore", "dex", "credits", "chapter", "toast", "end", "say", "heal_fx", "scene", "open_gate"}
 
 
 def check_cond(c, where):

@@ -490,5 +490,48 @@
     0.7
    ]
   }
+ },
+ "echo_stone": {
+  "x": 0,
+  "y": 240,
+  "w": 16,
+  "h": 16,
+  "frames": 4,
+  "fps": 4,
+  "solid": true,
+  "light": {
+   "r": 30,
+   "color": [
+    0.4,
+    0.9,
+    1.0
+   ]
+  }
+ },
+ "echo_stone_off": {
+  "x": 64,
+  "y": 240,
+  "w": 16,
+  "h": 16,
+  "frames": 1,
+  "fps": 0,
+  "solid": true
+ },
+ "old_log": {
+  "x": 80,
+  "y": 240,
+  "w": 16,
+  "h": 16,
+  "frames": 2,
+  "fps": 2,
+  "solid": true,
+  "light": {
+   "r": 18,
+   "color": [
+    1.0,
+    0.8,
+    0.4
+   ]
+  }
  }
 }

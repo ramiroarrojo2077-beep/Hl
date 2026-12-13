@@ -155,11 +155,33 @@ func _draw_bars() -> void:
 	var maxo := Game.o2_max()
 	if under or float(st["o2"]) < maxo - 0.5:
 		_bar(Vector2(0, y), 0, float(st["o2"]), maxo, Color(0.35, 0.8, 1.0), float(st["o2"]) / maxo < 0.25)
+		if under and float(st["o2"]) / maxo < 0.25:
+			_vent_arrow(Vector2(58, y + 4))
 		y += 9
 	_bar(Vector2(0, y), 1, float(st["energy"]), 100.0, Color(1.0, 0.82, 0.3), float(st["energy"]) < 15.0)
 	y += 9
 	if float(st["health"]) < 99.5 or under:
 		_bar(Vector2(0, y), 2, float(st["health"]), 100.0, Color(1.0, 0.42, 0.45), float(st["health"]) < 30.0)
+
+
+## Flecha junto a la barra de O₂ que apunta al respiradero más cercano del mapa.
+func _vent_arrow(c: Vector2) -> void:
+	var w = get_parent()
+	if w == null or not w.has_method("nearest_vent"):
+		return
+	var v: Vector2i = w.nearest_vent()
+	if v.x < 0:
+		return
+	var d := Vector2(v - w.player.tile)
+	var col := Color(0.55, 0.95, 1.0) if int(_t * 3.0) % 2 == 0 else Color(1, 1, 1)
+	if d.length() < 0.5:
+		bars.draw_circle(c, 2.5, col)
+		return
+	var a := d.angle()
+	var tip := c + Vector2.from_angle(a) * 4.0
+	var l := c + Vector2.from_angle(a + 2.5) * 3.5
+	var r := c + Vector2.from_angle(a - 2.5) * 3.5
+	bars.draw_colored_polygon(PackedVector2Array([tip, l, r]), col)
 
 
 func show_location(name: String) -> void:

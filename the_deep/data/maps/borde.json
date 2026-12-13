@@ -35,6 +35,21 @@
    "name": "Descenso a la fosa",
    "x": 36,
    "y": 33
+  },
+  {
+   "name": "Bitácora antigua",
+   "x": 18,
+   "y": 10
+  },
+  {
+   "name": "Cápsula de descanso",
+   "x": 21,
+   "y": 32
+  },
+  {
+   "name": "Cámara oculta",
+   "x": 15,
+   "y": 29
   }
  ],
  "spawns": [
@@ -203,6 +218,63 @@
    "n": 3,
    "id": "borde_oculto",
    "quiet": false
+  },
+  "a": {
+   "kind": "prop",
+   "sprite": "old_log",
+   "d": "bitacora_6",
+   "id": "bitacora_6"
+  },
+  "b": {
+   "kind": "prop",
+   "sprite": "shelter_pod",
+   "d": "capsula_descanso"
+  },
+  "c": {
+   "kind": "hidden",
+   "item": "mineral",
+   "n": 3,
+   "id": "borde_escondite2",
+   "quiet": false
+  },
+  "d": {
+   "kind": "chest",
+   "item": "perla",
+   "n": 4,
+   "id": "borde_camara"
   }
- }
+ },
+ "secrets": [
+  {
+   "kind": "current",
+   "entrance": [
+    15,
+    26
+   ],
+   "room": [
+    15,
+    29
+   ],
+   "chest": "borde_camara"
+  }
+ ],
+ "events": [
+  {
+   "type": "song",
+   "every": [
+    70,
+    120
+   ],
+   "if": "flag:eco_contacto"
+  },
+  {
+   "type": "school_pass",
+   "s": "hacha",
+   "n": 5,
+   "every": [
+    60,
+    100
+   ]
+  }
+ ]
 }

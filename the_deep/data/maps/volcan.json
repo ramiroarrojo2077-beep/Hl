@@ -21,6 +21,21 @@
    "name": "Cámara del nodo",
    "x": 41,
    "y": 26
+  },
+  {
+   "name": "Bitácora antigua",
+   "x": 33,
+   "y": 10
+  },
+  {
+   "name": "Cápsula de descanso",
+   "x": 23,
+   "y": 16
+  },
+  {
+   "name": "Cámara oculta",
+   "x": 26,
+   "y": 28
   }
  ],
  "spawns": [
@@ -117,6 +132,99 @@
    "n": 2,
    "id": "volcan_oculto",
    "quiet": false
+  },
+  "a": {
+   "kind": "prop",
+   "sprite": "old_log",
+   "d": "bitacora_7",
+   "id": "bitacora_7"
+  },
+  "c": {
+   "kind": "prop",
+   "sprite": "shelter_pod",
+   "d": "capsula_descanso"
+  },
+  "d": {
+   "kind": "hidden",
+   "item": "azufre",
+   "n": 2,
+   "id": "volcan_escondite2",
+   "quiet": false
+  },
+  "e": {
+   "kind": "chest",
+   "item": "obsidiana",
+   "n": 3,
+   "id": "volcan_camara"
+  },
+  "f": {
+   "kind": "prop",
+   "sprite": "echo_stone_off",
+   "id": "eco_volcan_1",
+   "sprite_if": [
+    {
+     "if": "flag:eco_volcan_1",
+     "sprite": "echo_stone"
+    }
+   ],
+   "d": "eco_piedra_toca",
+   "sonar": "eco_volcan_1"
+  },
+  "g": {
+   "kind": "prop",
+   "sprite": "echo_stone_off",
+   "id": "eco_volcan_2",
+   "sprite_if": [
+    {
+     "if": "flag:eco_volcan_2",
+     "sprite": "echo_stone"
+    }
+   ],
+   "d": "eco_piedra_toca",
+   "sonar": "eco_volcan_2"
+  },
+  "h": {
+   "kind": "prop",
+   "sprite": "echo_stone_off",
+   "id": "eco_volcan_3",
+   "sprite_if": [
+    {
+     "if": "flag:eco_volcan_3",
+     "sprite": "echo_stone"
+    }
+   ],
+   "d": "eco_piedra_toca",
+   "sonar": "eco_volcan_3"
   }
- }
+ },
+ "gates": {
+  "volcan": [
+   29,
+   28
+  ]
+ },
+ "secrets": [
+  {
+   "kind": "stones",
+   "entrance": [
+    29,
+    28
+   ],
+   "room": [
+    26,
+    28
+   ],
+   "chest": "volcan_camara"
+  }
+ ],
+ "events": [
+  {
+   "type": "tremor",
+   "every": [
+    40,
+    75
+   ],
+   "item": "azufre"
+  }
+ ]
 }

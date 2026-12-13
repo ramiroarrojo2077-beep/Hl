@@ -46,6 +46,16 @@
    "name": "Túnel de corriente",
    "x": 53,
    "y": 33
+  },
+  {
+   "name": "Bitácora antigua",
+   "x": 42,
+   "y": 33
+  },
+  {
+   "name": "Cámara oculta",
+   "x": 38,
+   "y": 29
   }
  ],
  "spawns": [
@@ -288,6 +298,50 @@
    "item": "chatarra",
    "n": 2,
    "respawn": 300
+  },
+  "a": {
+   "kind": "prop",
+   "sprite": "old_log",
+   "d": "bitacora_5",
+   "id": "bitacora_5"
+  },
+  "b": {
+   "kind": "hidden",
+   "item": "perla",
+   "n": 2,
+   "id": "ciudad_escondite2",
+   "quiet": false
+  },
+  "d": {
+   "kind": "chest",
+   "item": "aleacion",
+   "n": 3,
+   "id": "ciudad_camara"
   }
- }
+ },
+ "secrets": [
+  {
+   "kind": "sonic",
+   "entrance": [
+    35,
+    29
+   ],
+   "room": [
+    38,
+    29
+   ],
+   "chest": "ciudad_camara"
+  }
+ ],
+ "events": [
+  {
+   "type": "school_pass",
+   "s": "rayaluz",
+   "n": 6,
+   "every": [
+    50,
+    90
+   ]
+  }
+ ]
 }

@@ -57,6 +57,16 @@
    "name": "Restos del velero",
    "x": 5,
    "y": 15
+  },
+  {
+   "name": "Bitácora antigua",
+   "x": 33,
+   "y": 17
+  },
+  {
+   "name": "Cámara oculta",
+   "x": 40,
+   "y": 30
   }
  ],
  "spawns": [
@@ -334,6 +344,102 @@
    "fail": "luma_bosque_cerrado",
    "tx": 1,
    "ty": 15
+  },
+  "d": {
+   "kind": "prop",
+   "sprite": "old_log",
+   "d": "bitacora_1",
+   "id": "bitacora_1"
+  },
+  "e": {
+   "kind": "hidden",
+   "item": "perla",
+   "n": 2,
+   "id": "luma_escondite2",
+   "quiet": false
+  },
+  "f": {
+   "kind": "chest",
+   "item": "capsula_o2",
+   "n": 3,
+   "id": "luma_camara"
+  },
+  "g": {
+   "kind": "prop",
+   "sprite": "echo_stone_off",
+   "id": "eco_luma_1",
+   "sprite_if": [
+    {
+     "if": "flag:eco_luma_1",
+     "sprite": "echo_stone"
+    }
+   ],
+   "d": "eco_piedra_toca",
+   "sonar": "eco_luma_1"
+  },
+  "h": {
+   "kind": "prop",
+   "sprite": "echo_stone_off",
+   "id": "eco_luma_2",
+   "sprite_if": [
+    {
+     "if": "flag:eco_luma_2",
+     "sprite": "echo_stone"
+    }
+   ],
+   "d": "eco_piedra_toca",
+   "sonar": "eco_luma_2"
+  },
+  "i": {
+   "kind": "prop",
+   "sprite": "echo_stone_off",
+   "id": "eco_luma_3",
+   "sprite_if": [
+    {
+     "if": "flag:eco_luma_3",
+     "sprite": "echo_stone"
+    }
+   ],
+   "d": "eco_piedra_toca",
+   "sonar": "eco_luma_3"
   }
- }
+ },
+ "gates": {
+  "luma": [
+   40,
+   28
+  ]
+ },
+ "secrets": [
+  {
+   "kind": "stones",
+   "entrance": [
+    40,
+    28
+   ],
+   "room": [
+    40,
+    30
+   ],
+   "chest": "luma_camara"
+  }
+ ],
+ "events": [
+  {
+   "type": "school_pass",
+   "s": "rayaluz",
+   "n": 7,
+   "every": [
+    50,
+    90
+   ]
+  },
+  {
+   "type": "bubbles",
+   "every": [
+    35,
+    70
+   ]
+  }
+ ]
 }

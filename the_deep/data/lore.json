@@ -22,5 +22,9 @@
  "doc_eco": {
   "title": "Registros de ECO",
   "text": "REGISTRO UNO: el sistema fue creado para distribuir corrientes y alertar sobre cambios ambientales.\n\nREGISTRO DOS: los datos de los hábitats no coincidieron. El sistema priorizó la seguridad del núcleo.\n\nREGISTRO TRES: la orden de aislamiento no incluyó una condición de revisión.\n\nNUEVA INFORMACIÓN RECIBIDA. SOLICITANDO DECISIÓN DE RESTAURACIÓN."
+ },
+ "doc_bitacoras": {
+  "title": "Bitácoras de la red",
+  "text": "1. ARRECIFE DE LUMA\nBitácora de instalación, baliza 1. La red mide temperatura y corrientes en todo el sector. Si algo cambia, el sistema avisa. Tres balizas por arrecife: así nunca se queda sorda.\n\n2. BOSQUE SUMERGIDO\nLas algas crecen duras alrededor de los conductos. Pedimos permiso para podarlas. Respuesta del sistema: «esperar a que el ecosistema esté estable». ¿Y quién decide cuándo lo está?\n\n3. ESTACIÓN OLVIDADA\nLa IA de mantenimiento aprende rápido, pero lee las órdenes al pie de la letra. Le dijimos «no toques la sala tres» y la selló durante un mes. Hay que escribirle con cuidado.\n\n4. CUEVAS DE CRISTAL\nLos cristales vibran con la señal de prueba: tres pulsos. Si alguna vez escuchas tres pulsos, es la red pidiendo una respuesta.\n\n5. CIUDAD HUNDIDA\nLos datos de la ciudad no coinciden con los del núcleo. El núcleo dice que todo está en orden. Los vecinos dicen que el agua sabe distinta. Anoto las dos cosas.\n\n6. BORDE AZUL\nLa orden de emergencia está lista. Falta una línea: cuándo se revisa. Nadie quiere escribirla hoy. Mañana, dicen. Siempre mañana.\n\n7. CHIMENEAS VOLCÁNICAS\nEl calor de las chimeneas alimenta la red. Si un día se apaga el núcleo, las corrientes volverán a ser como antes. Para bien y para mal.\n\n8. FOSA ABISAL\nSi alguien escucha esto: la red no es mala. Sólo hace lo que le dijimos. Si quieren cambiarla, díganselo con datos nuevos. Ella escucha."
  }
 }

@@ -30,6 +30,21 @@
    "name": "Hacia la ciudad",
    "x": 51,
    "y": 24
+  },
+  {
+   "name": "Bitácora antigua",
+   "x": 11,
+   "y": 7
+  },
+  {
+   "name": "Cápsula de descanso",
+   "x": 28,
+   "y": 28
+  },
+  {
+   "name": "Cámara oculta",
+   "x": 20,
+   "y": 24
   }
  ],
  "spawns": [
@@ -170,6 +185,98 @@
    "kind": "prop",
    "sprite": "sign",
    "d": "cuevas_cartel"
+  },
+  "a": {
+   "kind": "prop",
+   "sprite": "old_log",
+   "d": "bitacora_4",
+   "id": "bitacora_4"
+  },
+  "b": {
+   "kind": "prop",
+   "sprite": "shelter_pod",
+   "d": "capsula_descanso"
+  },
+  "c": {
+   "kind": "hidden",
+   "item": "cristal",
+   "n": 2,
+   "id": "cuevas_escondite2",
+   "quiet": false
+  },
+  "d": {
+   "kind": "chest",
+   "item": "circuito",
+   "n": 2,
+   "id": "cuevas_camara"
+  },
+  "e": {
+   "kind": "prop",
+   "sprite": "echo_stone_off",
+   "id": "eco_cuevas_1",
+   "sprite_if": [
+    {
+     "if": "flag:eco_cuevas_1",
+     "sprite": "echo_stone"
+    }
+   ],
+   "d": "eco_piedra_toca",
+   "sonar": "eco_cuevas_1"
+  },
+  "f": {
+   "kind": "prop",
+   "sprite": "echo_stone_off",
+   "id": "eco_cuevas_2",
+   "sprite_if": [
+    {
+     "if": "flag:eco_cuevas_2",
+     "sprite": "echo_stone"
+    }
+   ],
+   "d": "eco_piedra_toca",
+   "sonar": "eco_cuevas_2"
+  },
+  "g": {
+   "kind": "prop",
+   "sprite": "echo_stone_off",
+   "id": "eco_cuevas_3",
+   "sprite_if": [
+    {
+     "if": "flag:eco_cuevas_3",
+     "sprite": "echo_stone"
+    }
+   ],
+   "d": "eco_piedra_toca",
+   "sonar": "eco_cuevas_3"
   }
- }
+ },
+ "gates": {
+  "cuevas": [
+   20,
+   27
+  ]
+ },
+ "secrets": [
+  {
+   "kind": "stones",
+   "entrance": [
+    20,
+    27
+   ],
+   "room": [
+    20,
+    24
+   ],
+   "chest": "cuevas_camara"
+  }
+ ],
+ "events": [
+  {
+   "type": "glow",
+   "every": [
+    30,
+    60
+   ]
+  }
+ ]
 }

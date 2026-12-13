@@ -1,0 +1,1004 @@
+{
+ "bitacora_1": [
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Una grabadora antigua de la red de hábitats. Etiqueta: «Arrecife de Luma»."
+  },
+  {
+   "text": "«Bitácora de instalación, baliza 1. La red mide temperatura y corrientes en todo el sector. Si algo cambia, el sistema avisa. Tres balizas por arrecife: así nunca se queda sorda.»"
+  },
+  {
+   "text": "—Técnico de turno, red de hábitats."
+  },
+  {
+   "if": "flag:bitacora_1",
+   "goto": "leida"
+  },
+  {
+   "do": [
+    "flag:bitacora_1",
+    "addvar:bitacoras"
+   ]
+  },
+  {
+   "if": "quest:s_bitacoras:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:s_bitacoras"
+   ]
+  },
+  {
+   "who": "player",
+   "expr": "pensativo",
+   "text": "Hay más grabadoras como esta repartidas por la red. Elías querría escucharlas."
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "Bitácoras recuperadas: {bitacoras}/8."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "leida"
+  },
+  {
+   "text": "Ya copiaste esta bitácora al escáner."
+  }
+ ],
+ "bitacora_2": [
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Una grabadora antigua de la red de hábitats. Etiqueta: «Bosque sumergido»."
+  },
+  {
+   "text": "«Las algas crecen duras alrededor de los conductos. Pedimos permiso para podarlas. Respuesta del sistema: «esperar a que el ecosistema esté estable». ¿Y quién decide cuándo lo está?»"
+  },
+  {
+   "text": "—Técnico de turno, red de hábitats."
+  },
+  {
+   "if": "flag:bitacora_2",
+   "goto": "leida"
+  },
+  {
+   "do": [
+    "flag:bitacora_2",
+    "addvar:bitacoras"
+   ]
+  },
+  {
+   "if": "quest:s_bitacoras:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:s_bitacoras"
+   ]
+  },
+  {
+   "who": "player",
+   "expr": "pensativo",
+   "text": "Hay más grabadoras como esta repartidas por la red. Elías querría escucharlas."
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "Bitácoras recuperadas: {bitacoras}/8."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "leida"
+  },
+  {
+   "text": "Ya copiaste esta bitácora al escáner."
+  }
+ ],
+ "bitacora_3": [
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Una grabadora antigua de la red de hábitats. Etiqueta: «Estación olvidada»."
+  },
+  {
+   "text": "«La IA de mantenimiento aprende rápido, pero lee las órdenes al pie de la letra. Le dijimos «no toques la sala tres» y la selló durante un mes. Hay que escribirle con cuidado.»"
+  },
+  {
+   "text": "—Técnico de turno, red de hábitats."
+  },
+  {
+   "if": "flag:bitacora_3",
+   "goto": "leida"
+  },
+  {
+   "do": [
+    "flag:bitacora_3",
+    "addvar:bitacoras"
+   ]
+  },
+  {
+   "if": "quest:s_bitacoras:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:s_bitacoras"
+   ]
+  },
+  {
+   "who": "player",
+   "expr": "pensativo",
+   "text": "Hay más grabadoras como esta repartidas por la red. Elías querría escucharlas."
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "Bitácoras recuperadas: {bitacoras}/8."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "leida"
+  },
+  {
+   "text": "Ya copiaste esta bitácora al escáner."
+  }
+ ],
+ "bitacora_4": [
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Una grabadora antigua de la red de hábitats. Etiqueta: «Cuevas de cristal»."
+  },
+  {
+   "text": "«Los cristales vibran con la señal de prueba: tres pulsos. Si alguna vez escuchas tres pulsos, es la red pidiendo una respuesta.»"
+  },
+  {
+   "text": "—Técnico de turno, red de hábitats."
+  },
+  {
+   "if": "flag:bitacora_4",
+   "goto": "leida"
+  },
+  {
+   "do": [
+    "flag:bitacora_4",
+    "addvar:bitacoras"
+   ]
+  },
+  {
+   "if": "quest:s_bitacoras:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:s_bitacoras"
+   ]
+  },
+  {
+   "who": "player",
+   "expr": "pensativo",
+   "text": "Hay más grabadoras como esta repartidas por la red. Elías querría escucharlas."
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "Bitácoras recuperadas: {bitacoras}/8."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "leida"
+  },
+  {
+   "text": "Ya copiaste esta bitácora al escáner."
+  }
+ ],
+ "bitacora_5": [
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Una grabadora antigua de la red de hábitats. Etiqueta: «Ciudad hundida»."
+  },
+  {
+   "text": "«Los datos de la ciudad no coinciden con los del núcleo. El núcleo dice que todo está en orden. Los vecinos dicen que el agua sabe distinta. Anoto las dos cosas.»"
+  },
+  {
+   "text": "—Técnico de turno, red de hábitats."
+  },
+  {
+   "if": "flag:bitacora_5",
+   "goto": "leida"
+  },
+  {
+   "do": [
+    "flag:bitacora_5",
+    "addvar:bitacoras"
+   ]
+  },
+  {
+   "if": "quest:s_bitacoras:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:s_bitacoras"
+   ]
+  },
+  {
+   "who": "player",
+   "expr": "pensativo",
+   "text": "Hay más grabadoras como esta repartidas por la red. Elías querría escucharlas."
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "Bitácoras recuperadas: {bitacoras}/8."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "leida"
+  },
+  {
+   "text": "Ya copiaste esta bitácora al escáner."
+  }
+ ],
+ "bitacora_6": [
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Una grabadora antigua de la red de hábitats. Etiqueta: «Borde azul»."
+  },
+  {
+   "text": "«La orden de emergencia está lista. Falta una línea: cuándo se revisa. Nadie quiere escribirla hoy. Mañana, dicen. Siempre mañana.»"
+  },
+  {
+   "text": "—Técnico de turno, red de hábitats."
+  },
+  {
+   "if": "flag:bitacora_6",
+   "goto": "leida"
+  },
+  {
+   "do": [
+    "flag:bitacora_6",
+    "addvar:bitacoras"
+   ]
+  },
+  {
+   "if": "quest:s_bitacoras:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:s_bitacoras"
+   ]
+  },
+  {
+   "who": "player",
+   "expr": "pensativo",
+   "text": "Hay más grabadoras como esta repartidas por la red. Elías querría escucharlas."
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "Bitácoras recuperadas: {bitacoras}/8."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "leida"
+  },
+  {
+   "text": "Ya copiaste esta bitácora al escáner."
+  }
+ ],
+ "bitacora_7": [
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Una grabadora antigua de la red de hábitats. Etiqueta: «Chimeneas volcánicas»."
+  },
+  {
+   "text": "«El calor de las chimeneas alimenta la red. Si un día se apaga el núcleo, las corrientes volverán a ser como antes. Para bien y para mal.»"
+  },
+  {
+   "text": "—Técnico de turno, red de hábitats."
+  },
+  {
+   "if": "flag:bitacora_7",
+   "goto": "leida"
+  },
+  {
+   "do": [
+    "flag:bitacora_7",
+    "addvar:bitacoras"
+   ]
+  },
+  {
+   "if": "quest:s_bitacoras:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:s_bitacoras"
+   ]
+  },
+  {
+   "who": "player",
+   "expr": "pensativo",
+   "text": "Hay más grabadoras como esta repartidas por la red. Elías querría escucharlas."
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "Bitácoras recuperadas: {bitacoras}/8."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "leida"
+  },
+  {
+   "text": "Ya copiaste esta bitácora al escáner."
+  }
+ ],
+ "bitacora_8": [
+  {
+   "do": [
+    "sfx:terminal"
+   ]
+  },
+  {
+   "text": "Una grabadora antigua de la red de hábitats. Etiqueta: «Fosa abisal»."
+  },
+  {
+   "text": "«Si alguien escucha esto: la red no es mala. Sólo hace lo que le dijimos. Si quieren cambiarla, díganselo con datos nuevos. Ella escucha.»"
+  },
+  {
+   "text": "—Técnico de turno, red de hábitats."
+  },
+  {
+   "if": "flag:bitacora_8",
+   "goto": "leida"
+  },
+  {
+   "do": [
+    "flag:bitacora_8",
+    "addvar:bitacoras"
+   ]
+  },
+  {
+   "if": "quest:s_bitacoras:none",
+   "goto": "nueva",
+   "else": "contar"
+  },
+  {
+   "label": "nueva"
+  },
+  {
+   "do": [
+    "quest:start:s_bitacoras"
+   ]
+  },
+  {
+   "who": "player",
+   "expr": "pensativo",
+   "text": "Hay más grabadoras como esta repartidas por la red. Elías querría escucharlas."
+  },
+  {
+   "label": "contar"
+  },
+  {
+   "text": "Bitácoras recuperadas: {bitacoras}/8."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "leida"
+  },
+  {
+   "text": "Ya copiaste esta bitácora al escáner."
+  }
+ ],
+ "s_bitacoras_entrega": [
+  {
+   "who": "elias",
+   "expr": "sorprendido",
+   "text": "¿Las grabadoras de mantenimiento? Creí que se habían perdido con las estaciones."
+  },
+  {
+   "text": "Elías escucha las ocho en silencio. En la sexta se le quiebra la voz."
+  },
+  {
+   "who": "elias",
+   "expr": "culpable",
+   "text": "«Nadie quiere escribirla hoy»... Yo estaba en esa sala. Pensé que mañana alguien lo haría."
+  },
+  {
+   "who": "elias",
+   "expr": "triste",
+   "text": "Y mañana se convirtió en treinta años."
+  },
+  {
+   "who": "elias",
+   "expr": "serio",
+   "text": "¿Por qué me las traes a mí?",
+   "choices": [
+    {
+     "text": "Porque eran tus compañeros.",
+     "goto": "companeros"
+    },
+    {
+     "text": "Porque alguien tiene que escucharlas.",
+     "goto": "escuchar"
+    }
+   ]
+  },
+  {
+   "label": "companeros"
+  },
+  {
+   "who": "elias",
+   "expr": "pensativo",
+   "text": "Lo eran. Y les debo algo mejor que esconderme en un taller."
+  },
+  {
+   "goto": "fin"
+  },
+  {
+   "label": "escuchar"
+  },
+  {
+   "who": "elias",
+   "expr": "serio",
+   "text": "Tienes razón. La red sólo hizo lo que le dijimos. Nosotros nunca escuchamos lo que ella respondía."
+  },
+  {
+   "label": "fin"
+  },
+  {
+   "do": [
+    "quest:done:s_bitacoras"
+   ]
+  },
+  {
+   "who": "elias",
+   "expr": "aliviado",
+   "text": "Las guardaré en el archivo. Toma, son perlas que juntaba para reparar el sonar viejo. Úsalas mejor que yo."
+  }
+ ],
+ "eco_piedra_toca": [
+  {
+   "text": "Una roca con vetas azules. Al tocarla, vibra apenas. Quizá responda a un pulso de sonar."
+  }
+ ],
+ "eco_luma_1": [
+  {
+   "if": "flag:eco_luma_1",
+   "goto": "ya"
+  },
+  {
+   "do": [
+    "flag:eco_luma_1",
+    "addvar:eco_luma",
+    "sfx:door_sonic",
+    "refresh"
+   ]
+  },
+  {
+   "if": "var:eco_luma>=3",
+   "goto": "abre"
+  },
+  {
+   "text": "La piedra devuelve el pulso con un eco grave. Debe haber más piedras como esta cerca."
+  },
+  {
+   "text": "Piedras resonando: {eco_luma}/3."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "abre"
+  },
+  {
+   "do": [
+    "open_gate:luma",
+    "shake:2:0.6",
+    "sfx:rumble"
+   ]
+  },
+  {
+   "text": "Las tres piedras resuenan juntas. En algún lugar cercano, una roca agrietada se desmorona."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ya"
+  },
+  {
+   "text": "La piedra todavía vibra con el último pulso."
+  }
+ ],
+ "eco_luma_2": [
+  {
+   "if": "flag:eco_luma_2",
+   "goto": "ya"
+  },
+  {
+   "do": [
+    "flag:eco_luma_2",
+    "addvar:eco_luma",
+    "sfx:door_sonic",
+    "refresh"
+   ]
+  },
+  {
+   "if": "var:eco_luma>=3",
+   "goto": "abre"
+  },
+  {
+   "text": "La piedra devuelve el pulso con un eco grave. Debe haber más piedras como esta cerca."
+  },
+  {
+   "text": "Piedras resonando: {eco_luma}/3."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "abre"
+  },
+  {
+   "do": [
+    "open_gate:luma",
+    "shake:2:0.6",
+    "sfx:rumble"
+   ]
+  },
+  {
+   "text": "Las tres piedras resuenan juntas. En algún lugar cercano, una roca agrietada se desmorona."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ya"
+  },
+  {
+   "text": "La piedra todavía vibra con el último pulso."
+  }
+ ],
+ "eco_luma_3": [
+  {
+   "if": "flag:eco_luma_3",
+   "goto": "ya"
+  },
+  {
+   "do": [
+    "flag:eco_luma_3",
+    "addvar:eco_luma",
+    "sfx:door_sonic",
+    "refresh"
+   ]
+  },
+  {
+   "if": "var:eco_luma>=3",
+   "goto": "abre"
+  },
+  {
+   "text": "La piedra devuelve el pulso con un eco grave. Debe haber más piedras como esta cerca."
+  },
+  {
+   "text": "Piedras resonando: {eco_luma}/3."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "abre"
+  },
+  {
+   "do": [
+    "open_gate:luma",
+    "shake:2:0.6",
+    "sfx:rumble"
+   ]
+  },
+  {
+   "text": "Las tres piedras resuenan juntas. En algún lugar cercano, una roca agrietada se desmorona."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ya"
+  },
+  {
+   "text": "La piedra todavía vibra con el último pulso."
+  }
+ ],
+ "eco_cuevas_1": [
+  {
+   "if": "flag:eco_cuevas_1",
+   "goto": "ya"
+  },
+  {
+   "do": [
+    "flag:eco_cuevas_1",
+    "addvar:eco_cuevas",
+    "sfx:door_sonic",
+    "refresh"
+   ]
+  },
+  {
+   "if": "var:eco_cuevas>=3",
+   "goto": "abre"
+  },
+  {
+   "text": "La piedra devuelve el pulso con un eco grave. Debe haber más piedras como esta cerca."
+  },
+  {
+   "text": "Piedras resonando: {eco_cuevas}/3."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "abre"
+  },
+  {
+   "do": [
+    "open_gate:cuevas",
+    "shake:2:0.6",
+    "sfx:rumble"
+   ]
+  },
+  {
+   "text": "Las tres piedras resuenan juntas. En algún lugar cercano, una roca agrietada se desmorona."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ya"
+  },
+  {
+   "text": "La piedra todavía vibra con el último pulso."
+  }
+ ],
+ "eco_cuevas_2": [
+  {
+   "if": "flag:eco_cuevas_2",
+   "goto": "ya"
+  },
+  {
+   "do": [
+    "flag:eco_cuevas_2",
+    "addvar:eco_cuevas",
+    "sfx:door_sonic",
+    "refresh"
+   ]
+  },
+  {
+   "if": "var:eco_cuevas>=3",
+   "goto": "abre"
+  },
+  {
+   "text": "La piedra devuelve el pulso con un eco grave. Debe haber más piedras como esta cerca."
+  },
+  {
+   "text": "Piedras resonando: {eco_cuevas}/3."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "abre"
+  },
+  {
+   "do": [
+    "open_gate:cuevas",
+    "shake:2:0.6",
+    "sfx:rumble"
+   ]
+  },
+  {
+   "text": "Las tres piedras resuenan juntas. En algún lugar cercano, una roca agrietada se desmorona."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ya"
+  },
+  {
+   "text": "La piedra todavía vibra con el último pulso."
+  }
+ ],
+ "eco_cuevas_3": [
+  {
+   "if": "flag:eco_cuevas_3",
+   "goto": "ya"
+  },
+  {
+   "do": [
+    "flag:eco_cuevas_3",
+    "addvar:eco_cuevas",
+    "sfx:door_sonic",
+    "refresh"
+   ]
+  },
+  {
+   "if": "var:eco_cuevas>=3",
+   "goto": "abre"
+  },
+  {
+   "text": "La piedra devuelve el pulso con un eco grave. Debe haber más piedras como esta cerca."
+  },
+  {
+   "text": "Piedras resonando: {eco_cuevas}/3."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "abre"
+  },
+  {
+   "do": [
+    "open_gate:cuevas",
+    "shake:2:0.6",
+    "sfx:rumble"
+   ]
+  },
+  {
+   "text": "Las tres piedras resuenan juntas. En algún lugar cercano, una roca agrietada se desmorona."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ya"
+  },
+  {
+   "text": "La piedra todavía vibra con el último pulso."
+  }
+ ],
+ "eco_volcan_1": [
+  {
+   "if": "flag:eco_volcan_1",
+   "goto": "ya"
+  },
+  {
+   "do": [
+    "flag:eco_volcan_1",
+    "addvar:eco_volcan",
+    "sfx:door_sonic",
+    "refresh"
+   ]
+  },
+  {
+   "if": "var:eco_volcan>=3",
+   "goto": "abre"
+  },
+  {
+   "text": "La piedra devuelve el pulso con un eco grave. Debe haber más piedras como esta cerca."
+  },
+  {
+   "text": "Piedras resonando: {eco_volcan}/3."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "abre"
+  },
+  {
+   "do": [
+    "open_gate:volcan",
+    "shake:2:0.6",
+    "sfx:rumble"
+   ]
+  },
+  {
+   "text": "Las tres piedras resuenan juntas. En algún lugar cercano, una roca agrietada se desmorona."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ya"
+  },
+  {
+   "text": "La piedra todavía vibra con el último pulso."
+  }
+ ],
+ "eco_volcan_2": [
+  {
+   "if": "flag:eco_volcan_2",
+   "goto": "ya"
+  },
+  {
+   "do": [
+    "flag:eco_volcan_2",
+    "addvar:eco_volcan",
+    "sfx:door_sonic",
+    "refresh"
+   ]
+  },
+  {
+   "if": "var:eco_volcan>=3",
+   "goto": "abre"
+  },
+  {
+   "text": "La piedra devuelve el pulso con un eco grave. Debe haber más piedras como esta cerca."
+  },
+  {
+   "text": "Piedras resonando: {eco_volcan}/3."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "abre"
+  },
+  {
+   "do": [
+    "open_gate:volcan",
+    "shake:2:0.6",
+    "sfx:rumble"
+   ]
+  },
+  {
+   "text": "Las tres piedras resuenan juntas. En algún lugar cercano, una roca agrietada se desmorona."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ya"
+  },
+  {
+   "text": "La piedra todavía vibra con el último pulso."
+  }
+ ],
+ "eco_volcan_3": [
+  {
+   "if": "flag:eco_volcan_3",
+   "goto": "ya"
+  },
+  {
+   "do": [
+    "flag:eco_volcan_3",
+    "addvar:eco_volcan",
+    "sfx:door_sonic",
+    "refresh"
+   ]
+  },
+  {
+   "if": "var:eco_volcan>=3",
+   "goto": "abre"
+  },
+  {
+   "text": "La piedra devuelve el pulso con un eco grave. Debe haber más piedras como esta cerca."
+  },
+  {
+   "text": "Piedras resonando: {eco_volcan}/3."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "abre"
+  },
+  {
+   "do": [
+    "open_gate:volcan",
+    "shake:2:0.6",
+    "sfx:rumble"
+   ]
+  },
+  {
+   "text": "Las tres piedras resuenan juntas. En algún lugar cercano, una roca agrietada se desmorona."
+  },
+  {
+   "end": true
+  },
+  {
+   "label": "ya"
+  },
+  {
+   "text": "La piedra todavía vibra con el último pulso."
+  }
+ ],
+ "capsula_descanso": [
+  {
+   "text": "Una cápsula-refugio de la red, todavía con aire y calefacción. ¿Descansar aquí?",
+   "choices": [
+    {
+     "text": "Descansar",
+     "do": [
+      "rest"
+     ]
+    },
+    {
+     "text": "Seguir explorando",
+     "end": true
+    }
+   ]
+  }
+ ]
+}

@@ -34,6 +34,21 @@
    "name": "Pasaje a las cuevas",
    "x": 39,
    "y": 19
+  },
+  {
+   "name": "Bitácora antigua",
+   "x": 21,
+   "y": 12
+  },
+  {
+   "name": "Cápsula de descanso",
+   "x": 28,
+   "y": 12
+  },
+  {
+   "name": "Cámara oculta",
+   "x": 26,
+   "y": 18
   }
  ],
  "spawns": [
@@ -229,6 +244,53 @@
    "kind": "prop",
    "sprite": "workbench",
    "d": "olv_banco"
+  },
+  "a": {
+   "kind": "prop",
+   "sprite": "old_log",
+   "d": "bitacora_3",
+   "id": "bitacora_3"
+  },
+  "d": {
+   "kind": "prop",
+   "sprite": "shelter_pod",
+   "d": "capsula_descanso"
+  },
+  "f": {
+   "kind": "hidden",
+   "item": "circuito",
+   "n": 1,
+   "id": "olvidada_escondite2",
+   "quiet": false
+  },
+  "g": {
+   "kind": "chest",
+   "item": "aleacion",
+   "n": 2,
+   "id": "olvidada_camara"
   }
- }
+ },
+ "secrets": [
+  {
+   "kind": "sonic",
+   "entrance": [
+    29,
+    18
+   ],
+   "room": [
+    26,
+    18
+   ],
+   "chest": "olvidada_camara"
+  }
+ ],
+ "events": [
+  {
+   "type": "flicker",
+   "every": [
+    40,
+    80
+   ]
+  }
+ ]
 }

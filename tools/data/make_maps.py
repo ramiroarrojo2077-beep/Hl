@@ -15,6 +15,7 @@ import importlib  # noqa: E402
 for _m in ("maps_station", "maps_reef", "maps_forest", "maps_ruins", "maps_deep"):
     if os.path.exists(os.path.join(os.path.dirname(__file__), _m + ".py")):
         importlib.import_module(_m)
+import explore  # noqa: E402,F401  capa de exploración (secretos, bitácoras, descanso, eventos)
 
 LEGAL = set(".,:#%\"0+~X><^v12345678&@=")
 WALK = set(".,:\"0><^v")

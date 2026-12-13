@@ -157,7 +157,7 @@ func say(line: Dictionary) -> int:
 
 
 func _fill(t: String) -> String:
-	return t.replace("{player}", Data.char_name("player")).replace("{n}", str(Game.get_var("materiales_perdidos", 0)))
+	return Game.format_text(t)
 
 
 func _show_page() -> void:

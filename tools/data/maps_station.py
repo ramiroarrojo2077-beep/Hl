@@ -62,6 +62,7 @@ NARA_TALK = [
     {"d": "nara_generico"},
 ]
 ELIAS_TALK = [
+    {"if": "quest:s_bitacoras:active & var:bitacoras>=8", "d": "s_bitacoras_entrega"},
     {"if": "quest:c2_bosque:active & step:c2_bosque>=5", "d": "c2_elias_explica"},
     {"if": "quest:s_caja:active & item:caja_elias", "d": "s_caja_entrega"},
     {"if": "flag:c3_registro & quest:s_caja:none", "d": "s_caja_ofrece"},

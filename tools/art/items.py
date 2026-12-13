@@ -57,6 +57,7 @@ ITEMS = {
     "doc_corazon": ("Registro: Corazón de la Marea", "archivo", "Registro hallado en el bosque.", {"key": True, "read": "doc_corazon"}),
     "doc_protocolo": ("Protocolo de aislamiento", "archivo", "Archivo de la estación olvidada.", {"key": True, "read": "doc_protocolo"}),
     "doc_elias": ("Nota de Elías", "archivo", "Nota personal encontrada en su caja.", {"key": True, "read": "doc_elias"}),
+    "doc_bitacoras": ("Bitácoras de la red", "archivo", "Copia de las ocho grabaciones del equipo de mantenimiento.", {"key": True, "read": "doc_bitacoras"}),
     "doc_ciudad": ("Crónica de la ciudad", "archivo", "Historia de la ciudad de las corrientes.", {"key": True, "read": "doc_ciudad"}),
     "doc_eco": ("Registros de ECO", "archivo", "Los tres registros de memoria recuperados.", {"key": True, "read": "doc_eco"}),
 }
@@ -281,7 +282,7 @@ def icon(iid):
         c.rect(3, 2, 10, 2, hexc("#d8c8a0"))
         for y in range(6, 13, 2):
             c.hline(5, 11, y, hexc("#8a8070"))
-        c.ellipse(11, 12, 2, 2, hexc("#58e8d8") if k == "doc_eco" else hexc("#c84848"))
+        c.ellipse(11, 12, 2, 2, hexc("#58e8d8") if k == "doc_eco" else (hexc("#f8c048") if k == "doc_bitacoras" else hexc("#c84848")))
     else:
         c.rect(3, 3, 10, 10, hexc("#ff00ff"))
     c.outline(OUT)

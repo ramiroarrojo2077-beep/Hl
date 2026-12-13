@@ -46,6 +46,10 @@ var scanning := false
 var _sonar_cd := 0.0
 var _sonar_light := 0.0
 var _o2_warn := 0
+## Respiraderos del mapa (casillas '0'), para guiar al jugador cuando le falta aire.
+var vents: Array[Vector2i] = []
+var _heart_t := 0.0
+var _hp_warned := false
 var _vent_snd := 0.0
 var _bubble_t := 0.0
 var _seen_t := 0.0
@@ -62,6 +66,7 @@ var queued_dialogue := ""
 
 func _ready() -> void:
 	Game.quest_completed.connect(func(_id): _autosave_due = true)
+	Game.inventory_changed.connect(_check_gear_unlocks)
 	map_root = Node2D.new()
 	map_root.name = "Map"
 	add_child(map_root)
@@ -158,9 +163,16 @@ func load_map(id: String, at: Vector2i, dir: String) -> void:
 	map_id = id
 	map = Data.get_map(id)
 	meta = map["meta"]
+	_event_t = []
 	rows = map["rows"].duplicate()
 	mw = map["w"]
 	mh = map["h"]
+	vents.clear()
+	for y in rows.size():
+		var x := rows[y].find("0")
+		while x >= 0:
+			vents.append(Vector2i(x, y))
+			x = rows[y].find("0", x + 1)
 	for c in map_root.get_children():
 		c.queue_free()
 	for c in entities.get_children():
@@ -562,6 +574,7 @@ func on_player_arrived(t: Vector2i) -> void:
 		if is_passable(nxt, player):
 			player.forced_dir = cd
 			player.facing = cd
+			warn_cause("La corriente te arrastra. Con botas de anclaje podrías avanzar contra ella.", 30.0)
 	# marcadores al pisar
 	var m := marker_at(t)
 	if m.get("kind", "") == "warp":
@@ -597,21 +610,68 @@ func _try_warp(m: Dictionary, at: Vector2i) -> void:
 	var to: String = m.get("to", "")
 	var dest: Dictionary = Data.get_map(to)["meta"]
 	# requisitos de equipo para el destino
+	var need := ""
 	if int(dest.get("pressure", 0)) > Game.pressure_level():
-		await director.play_dialogue("sys_presion")
-		_step_back()
-		return
-	if dest.get("dark", false) and not Game.has_item("lampara"):
-		await director.play_dialogue("sys_oscuro")
-		_step_back()
-		return
-	if dest.get("temp", "normal") != "normal" and Game.thermal_level() < 1:
-		await director.play_dialogue("sys_temperatura")
+		need = "presion"
+	elif dest.get("dark", false) and not Game.has_item("lampara"):
+		need = "oscuro"
+	elif dest.get("temp", "normal") != "normal" and Game.thermal_level() < 1:
+		need = "temperatura"
+	if need != "":
+		_explain_requirement(need, dest)
+		Game.state["vars"]["_gear_blocked_" + to] = 1
+		await director.play_dialogue({"presion": "sys_presion", "oscuro": "sys_oscuro", "temperatura": "sys_temperatura"}[need])
 		_step_back()
 		return
 	var tx: int = int(m["tx"]) if m.has("tx") else at.x + int(m.get("dx", 0))
 	var ty: int = int(m["ty"]) if m.has("ty") else at.y + int(m.get("dy", 0))
 	await warp(to, Vector2i(tx, ty), m.get("dir", player.facing), m.get("style", "fade"))
+
+
+## Rellena las variables que usan los avisos sys_presion/oscuro/temperatura: qué pieza
+## falta, cuánto aguanta la actual y cómo conseguirla (receta conocida o no).
+## Avisa cuando el equipo nuevo permite entrar a una zona en la que el jugador ya chocó.
+func _check_gear_unlocks() -> void:
+	for k in Game.state["vars"].keys():
+		if not str(k).begins_with("_gear_blocked_"):
+			continue
+		var to := str(k).substr(14)
+		if gear_ok(Data.get_map(to)["meta"]):
+			Game.state["vars"].erase(k)
+			Audio.sfx("discover_small")
+			hud.toast("Con tu nuevo equipo ya puedes entrar a %s." % Data.get_map(to)["meta"].get("name", to))
+
+
+static func gear_ok(dest: Dictionary) -> bool:
+	if int(dest.get("pressure", 0)) > Game.pressure_level():
+		return false
+	if dest.get("dark", false) and not Game.has_item("lampara"):
+		return false
+	return dest.get("temp", "normal") == "normal" or Game.thermal_level() >= 1
+
+
+func _explain_requirement(kind: String, dest: Dictionary) -> void:
+	var item: String = {"oscuro": "lampara", "temperatura": "modulo_termico"}.get(kind, "")
+	var place: String = dest.get("short", dest.get("name", "esa zona"))
+	if kind == "presion":
+		var lvl := int(dest.get("pressure", 0))
+		for id in Data.items.keys():
+			var d: Dictionary = Data.items[id]
+			if d.get("slot", "") == "suit" and int(d.get("stats", {}).get("pressure", 0)) >= lvl:
+				if item == "" or int(d["stats"]["pressure"]) < int(Data.items[item]["stats"]["pressure"]):
+					item = id
+		Game.state["vars"]["_req_n"] = lvl
+		Game.state["vars"]["_req_h"] = Game.pressure_level()
+	Game.state["vars"]["_req"] = Data.item_name(item)
+	Game.state["vars"]["_req_lugar"] = place
+	var how := ""
+	if Game.count(item) > 0:
+		how = "¡Ya lo tienes en la mochila! Equípalo desde el menú."
+	elif item in Game.state["recipes"]:
+		how = "Ya conoces la receta: fabrícalo en un banco de trabajo." if not Game.can_craft(item) else "Tienes los materiales: ve a un banco de trabajo y fabrícalo."
+	else:
+		how = "Todavía no sabes fabricarlo; sigue la historia o pregunta en Pelagia."
+	Game.state["vars"]["_req_como"] = how
 
 
 func _step_back() -> void:
@@ -985,11 +1045,113 @@ func _process(delta: float) -> void:
 				if not Game.species_seen(c.species):
 					Game.mark_seen(c.species)
 		_check_pois()
+	_ambient_events(delta)
 	if meta.get("underwater", false):
 		_bubble_t -= delta
 		if _bubble_t <= 0.0:
 			_bubble_t = randf_range(1.2, 2.4) if not player.moving else randf_range(0.5, 1.0)
 			spawn_bubble(player.position + Vector2(randf_range(5, 11), -6))
+
+
+# ------------------------------------------------------------------ eventos ambientales
+## Cada mapa puede definir "events": [{"type", "every": [min, max], "if"?, ...}].
+##   school_pass  un cardumen real (fotografiable) cruza el mapa y se va
+##   bubbles      columna de burbujas junto al jugador: recupera algo de oxígeno
+##   glow         los cristales/organismos destellan: la oscuridad se aclara unos segundos
+##   flicker      las luces de la estación parpadean (aviso de la red)
+##   tremor       temblor: desprende un material de la roca
+##   song         canto lejano (ballena) que se escucha en todo el mapa
+var _event_t: Array = []
+var _visitors: Array = []
+
+
+func _reset_events() -> void:
+	_event_t = []
+	for ev in meta.get("events", []):
+		var every: Array = ev.get("every", [60, 90])
+		_event_t.append(randf_range(float(every[0]) * 0.5, float(every[1])))
+	_visitors = []
+
+
+func _ambient_events(delta: float) -> void:
+	var evs: Array = meta.get("events", [])
+	if _event_t.size() != evs.size():
+		_reset_events()
+	for i in evs.size():
+		_event_t[i] -= delta
+		if _event_t[i] > 0.0:
+			continue
+		var ev: Dictionary = evs[i]
+		var every: Array = ev.get("every", [60, 90])
+		_event_t[i] = randf_range(float(every[0]), float(every[1]))
+		if Game.eval_cond(str(ev.get("if", ""))):
+			run_ambient_event(ev)
+	# los visitantes de paso se van cuando salen de la vista
+	for c in _visitors.duplicate():
+		if not is_instance_valid(c):
+			_visitors.erase(c)
+		elif c.position.distance_to(player.position) > 260.0:
+			creatures.erase(c)
+			_visitors.erase(c)
+			c.queue_free()
+
+
+func run_ambient_event(ev: Dictionary) -> void:
+	match str(ev.get("type", "")):
+		"school_pass":
+			var sp: String = ev.get("s", "rayaluz")
+			if not Data.creatures.has(sp):
+				return
+			var side := -1.0 if randf() < 0.5 else 1.0
+			var start: Vector2 = player.position + Vector2(side * 150.0, randf_range(-40, 40))
+			var lead: Creature = null
+			for k in int(ev.get("n", 5)):
+				var pos := start + Vector2(randf_range(-12, 12), randf_range(-10, 10))
+				if not creature_can_be(pos, sp):
+					pos = random_water_near(player.position, 90.0)
+					if pos == Vector2.ZERO:
+						continue
+				var c := Creature.new()
+				entities.add_child(c)
+				c.setup(self, sp, pos)
+				c.behavior = "school"
+				c.heading = Vector2(-side, 0)
+				c.home = player.position
+				if lead == null:
+					lead = c
+				else:
+					c.leader = lead
+					c.offset = Vector2(randf_range(-16, 16), randf_range(-12, 12))
+				creatures.append(c)
+				_visitors.append(c)
+			hud.toast("Pasa un cardumen de %s." % Data.creatures[sp]["name"])
+		"bubbles":
+			if not meta.get("underwater", false):
+				return
+			Audio.sfx("bubbles")
+			for k in 14:
+				spawn_bubble(player.position + Vector2(randf_range(-10, 26), randf_range(-4, 16)))
+			Game.state["o2"] = minf(Game.o2_max(), float(Game.state["o2"]) + Game.o2_max() * 0.1)
+			hud.toast("Una columna de burbujas: +O₂")
+		"glow":
+			_sonar_light = 1.0
+			Audio.sfx("discover_small", 0.7, -6.0)
+			hud.toast("Las paredes destellan un instante.")
+		"flicker":
+			Audio.sfx("panel", 0.8, -4.0)
+			for k in 3:
+				flash(Color(0.4, 0.9, 1.0, 0.2), 0.12)
+				await get_tree().create_timer(0.2).timeout
+		"tremor":
+			Audio.sfx("rumble")
+			shake(2.5, 0.8)
+			var it: String = ev.get("item", "")
+			if it != "" and Data.items.has(it):
+				Game.give(it, 1, true)
+				hud.toast("El temblor desprende %s de la roca." % Data.item_name(it).to_lower(), it)
+		"song":
+			Audio.sfx("pulse", 0.6, -8.0)
+			hud.toast("A lo lejos se oye un canto de tres notas.")
 
 
 func _survival(delta: float) -> void:
@@ -1015,10 +1177,15 @@ func _survival(delta: float) -> void:
 		var pct := float(st["o2"]) / maxo
 		var lvl := 0 if pct > 0.25 else (1 if pct > 0.1 else 2)
 		if lvl > _o2_warn:
-			Audio.sfx("alarm", 1.0 if lvl == 1 else 1.2)
-			hud.toast("¡Oxígeno bajo!" if lvl == 1 else "¡Oxígeno crítico! Busca aire.")
+			Audio.sfx("danger" if lvl == 2 else "alarm", 1.0)
+			hud.toast(("¡Oxígeno bajo! " if lvl == 1 else "¡Oxígeno crítico! ") + o2_advice(), "warn")
 		_o2_warn = lvl
+		if lvl >= 1 and player.running and player.moving:
+			warn_cause("Nadar rápido gasta un 50% más de oxígeno.", 25.0)
+		if float(st["energy"]) <= 0.0:
+			warn_cause("Sin energía: nadas más lento y no puedes acelerar. Come una ración o descansa.", 30.0)
 		if float(st["o2"]) <= 0.0 and not director.busy:
+			warn_cause("¡Sin oxígeno! Pierdes salud cada segundo. " + o2_advice(), 6.0)
 			st["health"] = maxf(0.0, float(st["health"]) - 7.0 * delta)
 			if _hurt_cd <= 0.0:
 				_hurt_cd = 1.0
@@ -1026,10 +1193,62 @@ func _survival(delta: float) -> void:
 				shake(1.0, 0.2)
 		if float(st["health"]) <= 0.0:
 			blackout()
-	else:
+	_health_alarm(delta)
+	if not meta.get("underwater", false):
 		st["o2"] = minf(maxo, float(st["o2"]) + 40.0 * delta)
 		st["health"] = minf(100.0, float(st["health"]) + 0.6 * delta)
 		_o2_warn = 0
+
+
+## Consejo concreto para recuperar aire: cápsula en la mochila o respiradero más cercano.
+func o2_advice() -> String:
+	var caps := Game.count("capsula_o2")
+	var v := nearest_vent()
+	if v.x >= 0:
+		var d := v - player.tile
+		var dist := absi(d.x) + absi(d.y)
+		var txt := "Respiradero a %d casillas %s." % [dist, dir_name(d)] if dist > 0 else "Quédate sobre el respiradero."
+		return txt + (" O usa una cápsula de O₂ (%d)." % caps if caps > 0 else "")
+	if caps > 0:
+		return "Usa una cápsula de O₂ desde la mochila (tienes %d)." % caps
+	return "No hay respiraderos aquí: vuelve por donde viniste."
+
+
+func nearest_vent() -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var bd := 1 << 30
+	for v in vents:
+		var d := absi(v.x - player.tile.x) + absi(v.y - player.tile.y)
+		if d < bd:
+			bd = d
+			best = v
+	return best
+
+
+static func dir_name(d: Vector2i) -> String:
+	var parts: Array = []
+	if absi(d.y) * 2 >= absi(d.x):
+		parts.append("arriba" if d.y < 0 else "abajo")
+	if absi(d.x) * 2 >= absi(d.y):
+		parts.append("a la izquierda" if d.x < 0 else "a la derecha")
+	return "hacia " + " y ".join(parts)
+
+
+## Latido y aviso cuando la salud es baja (por cualquier causa).
+func _health_alarm(delta: float) -> void:
+	var hp := float(Game.state["health"])
+	if hp >= 30.0 or director.busy or _dead:
+		if hp >= 45.0:
+			_hp_warned = false
+		return
+	_heart_t -= delta
+	if _heart_t <= 0.0:
+		_heart_t = 0.7 if hp < 15.0 else 1.1
+		Audio.sfx("heartbeat", 1.0, -2.0)
+	if not _hp_warned:
+		_hp_warned = true
+		var kits := Game.count("botiquin")
+		hud.toast("Salud baja. " + ("Usa un botiquín (%d) desde la mochila." % kits if kits > 0 else "Descansa en Pelagia o en una cápsula de descanso; el biogel cura en el taller."), "warn")
 
 
 ## Avisos de causa (por qué baja la salud o el oxígeno), sin repetirlos seguido.

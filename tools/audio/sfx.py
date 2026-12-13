@@ -288,6 +288,17 @@ def _():
     return echo(x, 0.25, 0.3, 2)
 
 
+@sfx("heartbeat")
+def _():
+    beat = lambda: decay(lp_fast(tri(52, 0.16, slide=-0.3), 4), 18)
+    return mix([(0, beat(), 0.9), (0.2, beat(), 0.6)])
+
+
+@sfx("danger")
+def _():
+    return env(pulse(F(45), 0.6, 0.5, slide=0.08) * 0.5 + lp_fast(noise(0.6, 6), 10) * 0.3, 0.05, 0.1, 0.7, 0.3) * 0.5
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     for name, fn in S.items():

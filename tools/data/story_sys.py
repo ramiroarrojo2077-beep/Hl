@@ -2,9 +2,9 @@
 from story_common import D, L, R, N, DO, CH, IF, LABEL, GOTO, END, CALL
 
 D("sys_bloqueado", N("No se puede pasar por aquí todavía."))
-D("sys_presion", N("El traje cruje con la presión. Necesitas un *traje más resistente* para bajar a esa profundidad."))
-D("sys_oscuro", N("Más allá está completamente oscuro. Sin una *lámpara de profundidad* sería imposible orientarse."))
-D("sys_temperatura", N("El agua está demasiado caliente. Hace falta un *módulo térmico* para soportarla."))
+D("sys_presion", N("El traje cruje con la presión. Para bajar a {_req_lugar} necesitas el *{_req}* (presión {_req_n}); tu traje aguanta {_req_h}. {_req_como}"))
+D("sys_oscuro", N("{_req_lugar} está completamente a oscuras. Sin una *lámpara de profundidad* sería imposible orientarse. {_req_como}"))
+D("sys_temperatura", N("El agua de {_req_lugar} está demasiado caliente. Hace falta un *módulo térmico* para soportarla. {_req_como}"))
 D("sys_alga", N("Un muro de algas endurecidas bloquea el paso. Parecen duras como cuerda vieja."),
   IF("recipe:cortador", "pista"), END(), LABEL("pista"), N("Con un *cortador de algas* podrías abrirte camino."))
 D("sys_puerta_sonica", N("Una compuerta lisa, sin manija. Vibra levemente cuando el sonar pasa cerca."))

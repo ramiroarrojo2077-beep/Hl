@@ -6,17 +6,17 @@
  ],
  "sys_presion": [
   {
-   "text": "El traje cruje con la presión. Necesitas un *traje más resistente* para bajar a esa profundidad."
+   "text": "El traje cruje con la presión. Para bajar a {_req_lugar} necesitas el *{_req}* (presión {_req_n}); tu traje aguanta {_req_h}. {_req_como}"
   }
  ],
  "sys_oscuro": [
   {
-   "text": "Más allá está completamente oscuro. Sin una *lámpara de profundidad* sería imposible orientarse."
+   "text": "{_req_lugar} está completamente a oscuras. Sin una *lámpara de profundidad* sería imposible orientarse. {_req_como}"
   }
  ],
  "sys_temperatura": [
   {
-   "text": "El agua está demasiado caliente. Hace falta un *módulo térmico* para soportarla."
+   "text": "El agua de {_req_lugar} está demasiado caliente. Hace falta un *módulo térmico* para soportarla. {_req_como}"
   }
  ],
  "sys_alga": [

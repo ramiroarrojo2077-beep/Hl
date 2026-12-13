@@ -616,6 +616,49 @@ def hull(f):
     return fin(c)
 
 
+@prop("echo_stone", 16, 16, 4, 4, light={"r": 30, "color": [0.4, 0.9, 1.0]})
+def echo_stone(f):
+    """Piedra resonante encendida: anillos de eco alrededor de una roca con vetas."""
+    c = Canvas(16, 16)
+    rock = hexc("#3a4a5e")
+    c.ellipse(8, 10, 6, 5, rock)
+    c.ellipse(7, 9, 3, 2, shade(rock, 1.35))
+    vein = [hexc("#48c8f8"), hexc("#88e8ff"), hexc("#c8fbff"), hexc("#88e8ff")][f]
+    for (x, y) in ((5, 10), (6, 11), (8, 9), (9, 10), (10, 12), (11, 11)):
+        c.set(x, y, vein)
+    r = 2 + f
+    for k in range(8):
+        a = k * math.pi / 4
+        c.set(int(8 + math.cos(a) * (5 + r * 0.5)), int(4 + math.sin(a) * 2), vein)
+    return fin(c)
+
+
+@prop("echo_stone_off", 16, 16, 1)
+def echo_stone_off(f):
+    c = Canvas(16, 16)
+    rock = hexc("#3a4a5e")
+    c.ellipse(8, 10, 6, 5, rock)
+    c.ellipse(7, 9, 3, 2, shade(rock, 1.35))
+    for (x, y) in ((5, 10), (6, 11), (8, 9), (9, 10), (10, 12), (11, 11)):
+        c.set(x, y, hexc("#24506a"))
+    return fin(c)
+
+
+@prop("old_log", 16, 16, 2, 2, light={"r": 18, "color": [1.0, 0.8, 0.4]})
+def old_log(f):
+    """Grabadora antigua del equipo de la red: caja metálica con luz ámbar."""
+    c = Canvas(16, 16)
+    c.rect(2, 6, 12, 8, METAL_D)
+    c.rect(3, 7, 10, 3, hexc("#1a2028"))
+    c.hline(3, 12, 6, METAL)
+    c.rect(4, 11, 3, 2, BRASS_D)
+    c.rect(9, 11, 3, 2, BRASS_D)
+    c.set(12, 8, hexc("#f8c048") if f == 0 else hexc("#805818"))
+    c.hline(4, 9, 8, hexc("#48d8e8"))
+    c.rect(1, 13, 14, 2, hexc("#4a3a2a"))
+    return fin(c)
+
+
 def main():
     # empaquetado simple por filas
     W = 384

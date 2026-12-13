@@ -78,3 +78,8 @@ LORE = {
         "REGISTRO TRES: la orden de aislamiento no incluyó una condición de revisión.\n\n"
         "NUEVA INFORMACIÓN RECIBIDA. SOLICITANDO DECISIÓN DE RESTAURACIÓN."},
 }
+
+# copia de las bitácoras de la red (F5)
+from story_explore import BITACORAS  # noqa: E402
+LORE["doc_bitacoras"] = {"title": "Bitácoras de la red", "text": "\n\n".join(
+    f"{n}. {lugar.upper()}\n{texto}" for n, (lugar, texto) in BITACORAS.items())}

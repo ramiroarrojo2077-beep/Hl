@@ -329,5 +329,24 @@
   "rewards": [
    "flag:atajo_bosque"
   ]
+ },
+ "s_bitacoras": {
+  "title": "Bitácoras de la red",
+  "type": "side",
+  "desc": "Grabadoras del equipo que mantenía la red de hábitats, repartidas por todas las regiones.",
+  "steps": [
+   {
+    "text": "Encontrar las 8 bitácoras antiguas ({bitacoras}/8).",
+    "auto": "var:bitacoras>=8"
+   },
+   {
+    "text": "Llevarle las bitácoras a Elías en Pelagia."
+   }
+  ],
+  "rewards": [
+   "give:doc_bitacoras",
+   "give:perla:4",
+   "flag:bitacoras_entregadas"
+  ]
  }
 }

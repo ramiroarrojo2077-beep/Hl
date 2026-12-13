@@ -58,9 +58,9 @@ func _update() -> void:
 	var steps: Array = q.get("steps", [])
 	for i in steps.size():
 		if i < step or st == "done":
-			t += "\n✓ " + str(steps[i]["text"])
+			t += "\n✓ " + Game.format_text(str(steps[i]["text"]))
 		elif i == step:
-			t += "\n▶ " + str(steps[i]["text"])
+			t += "\n▶ " + Game.format_text(str(steps[i]["text"]))
 	var lines := UIKit.wrap(t, 122)
 	detail.text = UIKit.markup("\n".join(lines.slice(0, 11)), UIKit.BLUE)
 

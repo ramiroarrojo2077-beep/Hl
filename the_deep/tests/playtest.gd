@@ -17,6 +17,7 @@ var ending := "a"
 var side := false
 var radio := false
 var creatures_mode := false
+var explore_mode := false
 const CKPT := "user://bot_checkpoint_c6.json"
 
 
@@ -36,6 +37,8 @@ func _ready() -> void:
 			from_c6 = true
 		if a == "--creatures":
 			creatures_mode = true
+		if a == "--explore":
+			explore_mode = true
 	Settings.text_speed = 3
 	Engine.max_fps = 60
 	main = load("res://scenes/main.tscn").instantiate()
@@ -48,6 +51,10 @@ func _ready() -> void:
 		layer.queue_free()
 	if creatures_mode:
 		await run_creatures()
+		_finish()
+		return
+	if explore_mode:
+		await run_explore()
 		_finish()
 		return
 	if from_c6:
@@ -244,6 +251,213 @@ func run_creatures() -> void:
 	Game.register_scan("dragoncillo")
 	check(Game.count("perla") == p0 + 2, "especie rara: la recompensa no se repite")
 	await _wait(1.0)
+
+
+# ------------------------------------------------------------------ exploración (F5)
+func _marker_for(pred: Callable) -> String:
+	for k in world.meta.get("markers", {}).keys():
+		if pred.call(world.meta["markers"][k]):
+			return k
+	return ""
+
+
+func _start_at(map_id: String, flags: Array) -> void:
+	Game.new_game("Bot")
+	for f in flags:
+		Game.state["flags"][f] = true
+	for it in ["camara", "lampara", "sonar", "traje_basico", "tanque_basico"]:
+		Game.give(it, 1, true)
+	Game.state["map"] = map_id
+	var ent: Vector2i = Vector2i(-1, -1)
+	var mp: Dictionary = Data.get_map(map_id)
+	for y in mp["h"]:
+		for x in mp["w"]:
+			var mk: Dictionary = mp["meta"].get("markers", {}).get(mp["rows"][y][x], {})
+			if mk.get("kind", "") == "warp" and ent.x < 0:
+				ent = Vector2i(x, y)
+	Game.state["x"] = ent.x
+	Game.state["y"] = ent.y + 1
+	if main.world:
+		main.world.queue_free()
+	main.world = World.new()
+	main.add_child(main.world)
+	main.world.start(false)
+	world = main.world
+	await _frames(30)
+	await pump(20.0)
+	build_graph()
+
+
+func run_explore() -> void:
+	cheat_air = true
+	var base_flags := ["pro_llegada", "pro_reunion", "pro_salida", "pro_tutorial_luma", "pro_senal", "pro_regreso", "equipo_listo"]
+	await _start_at("luma", base_flags)
+	# bitácora: se lee, cuenta una vez e inicia la misión
+	var lg := _marker_for(func(m): return m.get("d", "") == "bitacora_1")
+	check(lg != "", "luma tiene bitácora")
+	await interact_marker(lg)
+	await pump(20.0)
+	check(int(Game.get_var("bitacoras", 0)) == 1, "bitácora leída y contada")
+	check(Game.quest_state("s_bitacoras") == "active", "misión de bitácoras iniciada")
+	await interact_marker(lg)
+	await pump(20.0)
+	check(int(Game.get_var("bitacoras", 0)) == 1, "releer no cuenta dos veces")
+	# piedras resonantes con el sonar real
+	var gate: Array = world.meta["gates"]["luma"]
+	for i in [1, 2, 3]:
+		var st := _marker_for(func(m): return m.get("id", "") == "eco_luma_%d" % i)
+		var t := find_marker(st)
+		check(await approach(t), "llegar a la piedra %d" % i)
+		await _frames(10)
+		world._sonar_cd = 0.0
+		await tap("sonar")
+		await pump(20.0)
+		check(Game.flag("eco_luma_%d" % i), "la piedra %d responde al sonar" % i)
+	check(Game.state["opened"].has(world._key(Vector2i(gate[0], gate[1]))), "las tres piedras abren la roca agrietada")
+	check(world.tile_walkable(Vector2i(gate[0], gate[1])), "la entrada de la cámara es transitable")
+	var chest := _marker_for(func(m): return m.get("id", "") == "luma_camara")
+	var n0 := Game.count("capsula_o2")
+	await interact_marker(chest)
+	await pump(20.0)
+	check(Game.count("capsula_o2") >= n0 + 3, "cofre de la cámara secreta abierto")
+	# escondite revelado por sonar
+	var hid := _marker_for(func(m): return m.get("id", "") == "luma_escondite2")
+	var ht := find_marker(hid)
+	check(await approach(ht), "llegar al escondite")
+	world._sonar_cd = 0.0
+	await tap("sonar")
+	await pump(10.0)
+	var p0 := Game.count("perla")
+	await face_and_a(ht)
+	await pump(10.0)
+	check(Game.count("perla") >= p0 + 2, "escondite revelado y recogido")
+	# eventos ambientales
+	var o2 := Game.o2_max() * 0.5
+	cheat_air = false
+	Game.state["o2"] = o2
+	world.run_ambient_event({"type": "bubbles"})
+	check(float(Game.state["o2"]) > o2, "columna de burbujas recupera O2")
+	cheat_air = true
+	var nc := world.creatures.size()
+	world.run_ambient_event({"type": "school_pass", "s": "rayaluz", "n": 5})
+	check(world.creatures.size() >= nc + 3, "pasa un cardumen fotografiable")
+	var az := Game.count("azufre")
+	world.run_ambient_event({"type": "tremor", "item": "azufre"})
+	check(Game.count("azufre") == az + 1, "el temblor desprende material")
+	# carta regional: zona nueva y zona bloqueada por equipo
+	var ms = load("res://scripts/ui/map_screen.gd").new()
+	world.ui.add_child(ms)
+	await _frames(3)
+	check(ms._region_state("luma") == "visited", "carta: Luma visitada")
+	var reqs: Array = ms._requirements("borde")
+	check(reqs.size() > 0 and not reqs[0][1], "carta: el Borde exige traje que aún no tienes")
+	ms.close()
+	await _frames(3)
+	# paso con corriente: sin botas te empuja fuera; con botas entras
+	await _start_at("bosque", base_flags + ["c2_inicio", "c2_mara"])
+	var sec: Dictionary = world.meta["secrets"][0]
+	var e := Vector2i(sec["entrance"][0], sec["entrance"][1])
+	var cur := world.current_dir(e)
+	check(cur != "", "la cámara del bosque tiene una corriente en la entrada")
+	var outside: Vector2i = e + Game.DIRS[cur]
+	world.player.place(outside, "down")
+	var into: String = {"left": "right", "right": "left", "up": "down", "down": "up"}[cur]
+	await _frames(5)
+	world.player.step(into, 0.2)
+	await _frames(40)
+	check(world.player.tile == outside, "sin botas la corriente te devuelve (%s)" % str(world.player.tile))
+	Game.give("botas_anclaje", 1, true)
+	world.player.step(into, 0.2)
+	await _frames(30)
+	world.player.step(into, 0.2)
+	await _frames(30)
+	check(world.player.tile == e + Game.DIRS[into], "con botas entras en la cámara (%s)" % str(world.player.tile))
+	# entrega de bitácoras a Elías (la misión sigue activa tras cambiar de mapa)
+	if Game.quest_state("s_bitacoras") == "":
+		Game.start_quest("s_bitacoras")
+	Game.set_var("bitacoras", 8)
+	Game.check_quests()
+	check(Game.quest_step("s_bitacoras") >= 1, "8 bitácoras completan el primer paso")
+	var pr := Game.count("perla")
+	world.director.play_dialogue("s_bitacoras_entrega")
+	await pump(30.0)
+	check(Game.quest_state("s_bitacoras") == "done", "Elías recibe las bitácoras")
+	check(Game.has_item("doc_bitacoras") and Game.count("perla") == pr + 4, "recompensa de bitácoras")
+	# formato de variables en textos
+	check(Game.format_text("{bitacoras}/8") == "8/8", "las variables se muestran en los textos")
+	await test_survival_craft()
+
+
+## F6: avisos de supervivencia con causa y consejo, requisitos de equipo explicados y
+## banco de trabajo (confirmación, faltantes, comparación y equipar).
+func test_survival_craft() -> void:
+	await _start_at("luma", ["pro_salida"])
+	cheat_air = false
+	world._explain_requirement("presion", Data.get_map("borde")["meta"])
+	var txt := Game.format_text(str(Data.dialogues["sys_presion"][0]["text"]))
+	check(txt.find("Traje") >= 0 and txt.find("{") < 0, "aviso de presión nombra la pieza: " + txt.substr(0, 70))
+	check(str(Game.get_var("_req_como", "")).find("fabricarlo") >= 0, "explica cómo conseguirla")
+	check(world.vents.size() > 0, "Luma tiene respiraderos registrados")
+	var adv: String = world.o2_advice()
+	check(adv.find("Respiradero a") >= 0 or adv.find("Quédate") >= 0, "consejo de O2: " + adv)
+	Game.state["o2"] = Game.o2_max() * 0.2
+	await _frames(10)
+	check(world._o2_warn == 1, "O2 bajo activa el aviso")
+	Game.state["o2"] = 0.0
+	var hp := float(Game.state["health"])
+	await _wait(1.0)
+	check(float(Game.state["health"]) < hp, "sin O2 se pierde salud")
+	check(world._cause_t.keys().any(func(k): return str(k).begins_with("¡Sin oxígeno!")), "se explica la causa del daño")
+	Game.state["o2"] = Game.o2_max()
+	Game.state["health"] = 20.0
+	await _frames(10)
+	check(world._hp_warned, "salud baja avisa con latido y consejo")
+	Game.state["health"] = 100.0
+	cheat_air = true
+	await pump(5.0)
+	# banco de trabajo
+	for r in ["capsula_o2", "traje_reforzado"]:
+		Game.state["recipes"].append(r)
+		for it in Data.recipes[r]["in"].keys():
+			Game.give(it, int(Data.recipes[r]["in"][it]), true)
+	Game.state["vars"]["_gear_blocked_borde"] = 1
+	var cs = load("res://scripts/ui/craft_screen.gd").new()
+	cs.world = world
+	world.ui.add_child(cs)
+	await _frames(15)
+	check(cs._ids.size() >= 2, "el banco lista las recetas aprendidas")
+	cs.list.index = cs._ids.find("capsula_o2")
+	cs._upd()
+	var caps := Game.count("capsula_o2")
+	await tap("a")
+	check(cs._state == "confirm" and Game.count("capsula_o2") == caps, "pide confirmación antes de fabricar")
+	await tap("a")
+	await _frames(3)
+	check(Game.count("capsula_o2") > caps, "fabricar tras confirmar")
+	cs.list.index = cs._ids.find("traje_reforzado")
+	cs._upd()
+	check(cs.desc.text.find("Presión") >= 0, "compara con el traje actual")
+	await shot("banco_comparacion")
+	await tap("a")
+	await tap("a")
+	await _frames(3)
+	check(cs._state == "equip", "ofrece equipar la pieza nueva")
+	await tap("a")
+	await _frames(3)
+	check(Game.equipped("suit") == "traje_reforzado", "equipar desde el banco")
+	check(not Game.state["vars"].has("_gear_blocked_borde") == world.gear_ok(Data.get_map("borde")["meta"]), "avisa cuando el equipo abre una zona antes bloqueada")
+	cs.list.index = 0
+	await tap("right")
+	await _frames(3)
+	check(cs._tab == 1 and cs._ids.size() >= 1, "pestañas por categoría")
+	Game.state["inventory"].clear()
+	cs._fill()
+	cs.list.index = maxi(0, cs._ids.find("capsula_o2"))
+	cs._upd()
+	await shot("banco_faltantes")
+	check(cs.desc.text.find("Falta") >= 0, "indica materiales faltantes y dónde conseguirlos: " + cs.desc.text.substr(0, 80))
+	cs.close()
+	await _frames(3)
 
 
 ## Resolución de expresiones por personaje (F3).

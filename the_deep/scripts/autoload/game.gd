@@ -355,13 +355,25 @@ func _update_objective() -> void:
 			best_t = w
 			var steps: Array = def.get("steps", [])
 			var s := int(q["step"])
-			best = steps[s]["text"] if s < steps.size() else ""
+			best = format_text(steps[s]["text"]) if s < steps.size() else ""
 	if best == "":
 		best = str(state.get("objective_manual", ""))
 	if best == state.get("objective", "") :
 		return
 	state["objective"] = best
 	objective_changed.emit(best)
+
+
+## Sustituye {player}, {n} (materiales perdidos) y {variable} por su valor actual.
+func format_text(t: String) -> String:
+	if t.find("{") < 0:
+		return t
+	t = t.replace("{player}", Data.char_name("player")).replace("{n}", str(get_var("materiales_perdidos", 0)))
+	var re := RegEx.new()
+	re.compile("\\{([a-z_0-9]+)\\}")
+	for m in re.search_all(t):
+		t = t.replace(m.get_string(0), str(get_var(m.get_string(1), 0)))
+	return t
 
 
 # ------------------------------------------------------------ condiciones
