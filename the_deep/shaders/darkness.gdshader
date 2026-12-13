@@ -27,9 +27,13 @@ void fragment() {
 	}
 	int bi = int(mod(p.x, 4.0)) + int(mod(p.y, 4.0)) * 4;
 	float th = (BAYER[bi] + 0.5) / 16.0;
-	float lb = l * bands;
+	// las bandas se cuentan desde la luz ambiente: la penumbra general queda lisa y el tramado
+	// sólo aparece en los degradados alrededor de las luces
+	float span = max(1.0 - ambient, 0.001);
+	float rel = clamp((l - ambient) / span, 0.0, 1.0);
+	float lb = rel * bands;
 	float base = floor(lb);
-	float lq = (base + step(th, lb - base)) / bands;
+	float lq = ambient + span * clamp((base + step(th, lb - base)) / bands, 0.0, 1.0);
 	lq = clamp(lq, 0.0, 1.0);
 	float alpha = 1.0 - lq;
 	// premultiplicado: oscuridad + un leve tinte aditivo del color de las luces

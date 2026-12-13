@@ -88,7 +88,7 @@ def valvula(n):
 M("bosque", BOSQUE,
   name="Bosque Sumergido", short="Bosque", region="bosque", tileset="bosque",
   underwater=True, depth=24, o2=1.15, music="bosque", ambient=0.82, tint=[0.86, 1.0, 0.9],
-  caustics=True, caustics_strength=0.1, snow=True,
+  caustics=True, caustics_strength=0.1, rays=0.07, snow=True,
   pois=[{"name": "Refugio de las Luces Verdes", "at": "R"}, {"name": "Puerta enterrada", "at": "G"},
         {"name": "Vivero de Abel", "at": "J"}, {"name": "Ruta de las luces", "at": "l"}],
   spawns=[

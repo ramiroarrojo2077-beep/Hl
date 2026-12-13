@@ -192,7 +192,7 @@ func load_map(id: String, at: Vector2i, dir: String) -> void:
 	bmap["rows"] = rows
 	var built := MapBuilder.build(bmap, Game.state["opened"], id)
 	_layers = built["layers"]
-	for k in ["floor", "shadow", "wall", "front"]:
+	for k in ["floor", "detail", "shadow", "wall", "front"]:
 		map_root.add_child(_layers[k])
 	static_lights = built["lights"]
 	# cáusticas
@@ -207,6 +207,19 @@ func load_map(id: String, at: Vector2i, dir: String) -> void:
 		cm.set_shader_parameter("strength", float(meta.get("caustics_strength", 0.16)))
 		caustics.material = cm
 		map_root.add_child(caustics)
+	# rayos de luz desde la superficie (zonas poco profundas)
+	if float(meta.get("rays", 0.0)) > 0.0:
+		var rays := ColorRect.new()
+		rays.name = "Rays"
+		rays.size = Vector2(mw * T, mh * T)
+		rays.z_index = 4
+		rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rm := ShaderMaterial.new()
+		rm.shader = preload("res://shaders/rays.gdshader")
+		rm.set_shader_parameter("size", rays.size)
+		rm.set_shader_parameter("strength", float(meta["rays"]))
+		rays.material = rm
+		map_root.add_child(rays)
 	var tint: Array = meta.get("ending_tint", {}).get(Game.state.get("ending", ""), meta.get("tint", [1, 1, 1]))
 	canvas_mod.color = Color(tint[0], tint[1], tint[2])
 	snow.emitting = meta.get("snow", false)

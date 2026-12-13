@@ -118,7 +118,7 @@ CUEVAS = c.rows()
 
 M("cuevas", CUEVAS,
   name="Cuevas de cristal", short="Cuevas", region="cuevas", tileset="cuevas",
-  underwater=True, depth=60, o2=1.3, music="cuevas", ambient=0.12, dark=True, tint=[0.85, 0.85, 1.05], snow=True,
+  underwater=True, depth=60, o2=1.3, music="cuevas", ambient=0.2, dark=True, dark_color=[0.04, 0.02, 0.09], tint=[0.85, 0.85, 1.05], snow=True,
   pois=[{"name": "Sala de cristales", "at": "R"}, {"name": "Gruta de la concha", "at": "Q"},
         {"name": "Hacia la ciudad", "at": "Z"}],
   spawns=[{"s": "ciegolum", "n": 3}, {"s": "cristacangrejo", "n": 2}, {"s": "lumiluz", "n": 4},

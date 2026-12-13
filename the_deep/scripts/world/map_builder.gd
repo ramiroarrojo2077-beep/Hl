@@ -84,6 +84,27 @@ static func wall_mask(rows: PackedStringArray, x: int, y: int) -> int:
 	return m
 
 
+## Vecinos (N=1, E=2, S=4, O=8) del mismo suelo que (x,y); paredes y bordes cuentan como iguales
+## para no fundir contra un muro.
+static func same_mask(rows: PackedStringArray, markers: Dictionary, x: int, y: int, ch: String) -> int:
+	var w := rows[0].length()
+	var h := rows.size()
+	var m := 0
+	var dirs := [[1, 0, -1], [2, 1, 0], [4, 0, 1], [8, -1, 0]]
+	for d in dirs:
+		var xx: int = x + d[1]
+		var yy: int = y + d[2]
+		if xx < 0 or yy < 0 or xx >= w or yy >= h:
+			m |= d[0]
+			continue
+		var c := rows[yy][xx]
+		if markers.has(c):
+			c = str(markers[c].get("floor", "."))
+		if c == ch or is_wall_char(c):
+			m |= d[0]
+	return m
+
+
 ## Devuelve {floor, shadow, wall, front} (TileMapLayer) y la lista de luces de tiles.
 static func build(map: Dictionary, opened: Dictionary, map_id: String) -> Dictionary:
 	var meta: Dictionary = map["meta"]
@@ -92,12 +113,13 @@ static func build(map: Dictionary, opened: Dictionary, map_id: String) -> Dictio
 	var ts := tileset_for(region)
 	var L: Dictionary = Data.tile_layout
 	var layers := {}
-	for n in ["floor", "shadow", "wall", "front"]:
+	for n in ["floor", "detail", "shadow", "wall", "front"]:
 		var l := TileMapLayer.new()
 		l.name = n.capitalize()
 		l.tile_set = ts
 		layers[n] = l
 	layers["floor"].z_index = -10
+	layers["detail"].z_index = -10
 	layers["shadow"].z_index = -9
 	layers["wall"].z_index = -8
 	layers["front"].z_index = 5
@@ -105,6 +127,9 @@ static func build(map: Dictionary, opened: Dictionary, map_id: String) -> Dictio
 	var lights: Array = []
 	var w: int = map["w"]
 	var h: int = map["h"]
+	var blend: bool = L.get("regions", {}).get(region, {}).get("blend", false)
+	var decor_row: int = L.get("decor_row", 38)
+	var rich: bool = meta.get("detail", true)
 	for y in h:
 		var row := rows[y]
 		for x in w:
@@ -119,6 +144,11 @@ static func build(map: Dictionary, opened: Dictionary, map_id: String) -> Dictio
 				fl = Vector2i(6 + hh % 2, 0)
 			if ch == ",":
 				fl = Vector2i(8 + hh % 4, 0)
+				# bordes fundidos con el suelo base (sólo suelos naturales; ver tiles.py)
+				if blend:
+					var em := same_mask(rows, markers, x, y, ch)
+					if em != 15:
+						fl = Vector2i(em, L.get("alt_edge_row", 37))
 			elif ch == ":":
 				fl = Vector2i(12 + hh % 4, 0)
 			layers["floor"].set_cell(cell, 0, fl)
@@ -162,7 +192,26 @@ static func build(map: Dictionary, opened: Dictionary, map_id: String) -> Dictio
 				_:
 					if ch >= "1" and ch <= "8":
 						layers["floor"].set_cell(cell, 0, Vector2i(7 + int(ch), 3))
-			# sombra bajo paredes
-			if y > 0 and not is_wall_char(ch) and is_wall_char(rows[y - 1][x]):
-				layers["shadow"].set_cell(cell, 0, Vector2i(4, 4))
+			# detalles sueltos: más al pie de los muros, pocos en el suelo abierto
+			if (ch == "." or ch == ",") and not markers.has(row[x]):
+				var walls := 0
+				for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+					var q: Vector2i = cell + d
+					if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h and is_wall_char(rows[q.y][q.x]):
+						walls += 1
+				var hd := hash2(x * 3 + 11, y * 7 + 5)
+				var pct := (30 if walls > 0 else 5) if rich else (8 if walls > 0 else 0)
+				if hd % 100 < pct:
+					layers["detail"].set_cell(cell, 0, Vector2i(hash2(y + 37, x + 91) % 16, decor_row))
+			# sombra de las paredes vecinas: arriba, izquierda y derecha
+			if not is_wall_char(ch):
+				var sb := 0
+				if y > 0 and is_wall_char(rows[y - 1][x]):
+					sb |= 1
+				if x > 0 and is_wall_char(rows[y][x - 1]):
+					sb |= 2
+				if x < w - 1 and is_wall_char(rows[y][x + 1]):
+					sb |= 4
+				if sb != 0:
+					layers["shadow"].set_cell(cell, 0, Vector2i(sb, L.get("shadow_row", 39)))
 	return {"layers": layers, "lights": lights}

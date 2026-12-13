@@ -39,7 +39,7 @@ LUMA = [
 M("luma", LUMA,
   name="Arrecife de Luma", short="Luma", region="luma", tileset="luma",
   underwater=True, depth=12, o2=1.0, music="luma", ambient=1.0, tint=[1, 1, 1],
-  caustics=True, caustics_strength=0.18, snow=False,
+  caustics=True, caustics_strength=0.15, rays=0.09, snow=False,
   music_if=[{"if": "flag:pro_senal & !flag:pro_regreso", "m": "tension"}],
   pois=[{"name": "Esclusa de Pelagia", "at": "E"}, {"name": "Baliza oeste", "at": "a"}, {"name": "Baliza de la pradera", "at": "b"},
         {"name": "Baliza sur", "at": "c"}, {"name": "Jardín de coral", "at": "H"}, {"name": "Canal profundo", "at": "z"},

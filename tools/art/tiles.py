@@ -9,6 +9,9 @@ Disposición del atlas (16 columnas de 16 px), compartida con el motor vía data
           pared A llena 8-11 | pared B llena 12-15
   filas 5-20: pared A por máscara de 8 vecinos (0-255)
   filas 21-36: pared B por máscara (0-255)
+  fila 37: suelo alterno con bordes fundidos hacia el suelo base, por máscara de 4 vecinos iguales (0-15)
+  fila 38: detalles sueltos sobre el suelo (transparentes, 16 por región; ver DECOR)
+  fila 39: sombras de pared por lados (bit 1 arriba, 2 izquierda, 4 derecha: 0-7)
 """
 import json
 import math
@@ -869,10 +872,217 @@ def special_tiles(region, base_floor):
     return out
 
 
+# ------------------------------------------------------------------ transiciones y sombras
+BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+# suelos «naturales» que se funden con el base; los construidos (rejilla, alfombra…) mantienen el borde
+BLEND_KINDS = ("ripple", "pebbles", "cracks", "slabs", "silt", "sand", "moss", "ash", "gravel")
+
+
+def blend_edges(top, base, mask, width=4):
+    """'top' con los bordes que NO tocan a otro igual fundidos hacia 'base' (tramado ordenado)."""
+    t = Tile()
+    for y in range(T):
+        for x in range(T):
+            d = 99
+            if not mask & N:
+                d = min(d, y)
+            if not mask & E:
+                d = min(d, T - 1 - x)
+            if not mask & S:
+                d = min(d, T - 1 - y)
+            if not mask & W:
+                d = min(d, x)
+            k = 1.0 - d / width if d < width else 0.0
+            use_base = (BAYER4[y % 4][x % 4] + 0.5) / 16.0 < k
+            t.set(x, y, base.get(x, y) if use_base else top.get(x, y))
+    return t
+
+
+def wall_shadow(bits):
+    """Sombra proyectada por paredes vecinas: arriba (1), izquierda (2), derecha (4)."""
+    t = Tile()
+    for y in range(T):
+        for x in range(T):
+            a = 0
+            if bits & 1 and y < 4:
+                a = max(a, 70 if y < 2 else (50 if dither(x, y, 0.5) else 0))
+            if bits & 2 and x < 3:
+                a = max(a, 42 if x < 1 else (30 if dither(x, y, 0.5) else 0))
+            if bits & 4 and x > T - 4:
+                a = max(a, 42 if x > T - 2 else (30 if dither(x, y, 0.5) else 0))
+            if a:
+                t.set(x, y, (0, 0, 16, a))
+    return t
+
+
+# ------------------------------------------------------------------ detalles sueltos
+# Ocho tipos por región (dos variantes de cada uno): se dibujan sobre el suelo en una capa propia,
+# al pie de los muros y salpicados por el fondo. Sólo decoran: no bloquean ni se recogen.
+DECOR = {
+    "luma": ["shell", "star", "pebbles", "coral", "anemone", "seagrass", "bone", "pebbles"],
+    "bosque": ["sprout", "seagrass", "pebbles", "mushroom", "leaf", "sprout", "shell", "pebbles"],
+    "cuevas": ["crystal", "pebbles", "mushroom", "crystal", "bone", "pebbles", "glowdots", "crystal"],
+    "ciudad": ["chips", "pebbles", "seagrass", "shell", "scrap", "coral", "chips", "pebbles"],
+    "olvidada": ["scrap", "bolt", "cable", "pebbles", "chips", "seagrass", "scrap", "bolt"],
+    "borde": ["pebbles", "bone", "crystal", "seagrass", "shell", "pebbles", "chips", "bone"],
+    "volcan": ["ember", "pebbles", "sulfur", "bone", "chips", "ember", "pebbles", "sulfur"],
+    "fosa": ["glowdots", "pebbles", "bone", "anemone", "crystal", "pebbles", "glowdots", "bone"],
+    "pelagia": ["bolt", "cable", "scrap", "chips", "bolt", "cable", "scrap", "chips"],
+    "nucleo": ["cable", "bolt", "glowdots", "scrap", "cable", "bolt", "glowdots", "scrap"],
+}
+OUTLINE_DARK = 0.45
+
+
+def decor_sprite(kind, region, base, seed):
+    """Detalle de 16x16 con fondo transparente, sombreado con la paleta de la región."""
+    p = REGIONS[region]
+    r = rng(seed)
+    ex = cols(p["wallA_extra"])
+    wc = cols(p["wallA_c"])
+    mc = cols(p["meadow"])
+    cc = cols(p["crystal"])
+    t = Tile()
+    cx, cy = 8 + r.randint(-3, 3), 9 + r.randint(-3, 3)
+    ground = shade(base, 0.72)
+    if kind == "pebbles":
+        for _ in range(r.randint(2, 3)):
+            x, y = cx + r.randint(-4, 3), cy + r.randint(-3, 3)
+            c = mix(wc[0], base, 0.35)
+            w = r.choice([2, 3])
+            t.rect(x, y, w, 2, c)
+            t.hline(x, x + w - 1, y, shade(c, 1.25))
+            t.hline(x, x + w - 1, y + 2, ground)
+    elif kind == "shell":
+        # vieira: abanico con costillas y bisagra
+        c = ex[0] if r.random() < 0.6 else ex[1]
+        rows = [(-1, 1), (-2, 2), (-2, 2), (-1, 1)]
+        for j, (a, b) in enumerate(rows):
+            for x in range(cx + a, cx + b + 1):
+                t.set(x, cy - 3 + j, shade(c, 0.8) if (x - cx) % 2 else c)
+        t.set(cx - 1, cy - 3, shade(c, 1.35))
+        t.set(cx, cy - 3, shade(c, 1.2))
+        t.hline(cx - 1, cx + 1, cy + 1, shade(c, 0.65))
+        t.hline(cx - 2, cx + 2, cy + 2, ground)
+    elif kind == "star":
+        c = ex[1]
+        for (dx, dy) in [(0, -2), (0, -1), (-2, 0), (-1, 0), (1, 0), (2, 0), (-1, 1), (1, 1), (-2, 2), (2, 2), (0, 0)]:
+            t.set(cx + dx, cy + dy, c)
+        t.set(cx, cy, shade(c, 1.3))
+        t.set(cx, cy - 2, shade(c, 1.2))
+        t.hline(cx - 2, cx + 2, cy + 3, ground)
+    elif kind == "coral":
+        c = ex[0] if r.random() < 0.5 else ex[2]
+        t.vline(cx, cy - 4, cy + 1, c)
+        t.line(cx, cy - 1, cx - 2, cy - 3, c)
+        t.line(cx, cy - 2, cx + 2, cy - 4, c)
+        t.set(cx - 2, cy - 4, shade(c, 1.3))
+        t.set(cx + 2, cy - 5, shade(c, 1.3))
+        t.set(cx, cy - 5, shade(c, 1.3))
+        t.hline(cx - 1, cx + 1, cy + 2, ground)
+    elif kind == "anemone":
+        c = ex[2] if region != "fosa" else ex[0]
+        t.rect(cx - 1, cy - 1, 3, 2, shade(c, 0.7))
+        for k in range(-2, 3):
+            t.set(cx + k, cy - 2 - (k % 2), c)
+            t.set(cx + k, cy - 3 - (k % 2), shade(c, 1.3) if k % 2 == 0 else c)
+        t.hline(cx - 2, cx + 2, cy + 1, ground)
+    elif kind == "seagrass":
+        for k in range(r.randint(2, 4)):
+            x = cx - 2 + k * 2 + r.randint(0, 1)
+            hgt = r.randint(3, 6)
+            c = mc[k % 2]
+            t.vline(x, cy - hgt, cy, c)
+            t.set(x + (1 if k % 2 else -1), cy - hgt, mc[2])
+            t.set(x, cy + 1, ground)
+    elif kind == "sprout":
+        c = ex[0]
+        t.vline(cx, cy - 3, cy, shade(c, 0.8))
+        t.set(cx - 1, cy - 3, c)
+        t.set(cx - 2, cy - 4, c)
+        t.set(cx + 1, cy - 2, c)
+        t.set(cx + 2, cy - 3, ex[1])
+        t.hline(cx - 1, cx + 1, cy + 1, ground)
+    elif kind == "leaf":
+        c = mix(ex[1], hexc("#a88838"), 0.5)
+        t.line(cx - 3, cy, cx + 2, cy - 2, c)
+        t.line(cx - 2, cy + 1, cx + 3, cy - 1, shade(c, 0.8))
+        t.set(cx - 3, cy, shade(c, 1.2))
+    elif kind == "mushroom":
+        c = ex[0] if region != "cuevas" else ex[1]
+        t.vline(cx, cy - 1, cy + 1, hexc("#d8d0c0"))
+        t.hline(cx - 2, cx + 2, cy - 2, c)
+        t.hline(cx - 1, cx + 1, cy - 3, shade(c, 1.3))
+        t.set(cx - 1, cy - 2, shade(c, 1.4))
+        t.hline(cx - 1, cx + 1, cy + 2, ground)
+    elif kind == "crystal":
+        c = cc[0]
+        for (dx, hgt) in [(0, 5), (2, 3), (-2, 2)]:
+            t.vline(cx + dx, cy - hgt, cy, c)
+            t.set(cx + dx, cy - hgt, cc[2])
+            t.set(cx + dx + 1, cy - hgt + 1, cc[1])
+            t.vline(cx + dx + 1, cy - hgt + 2, cy, cc[1])
+        t.hline(cx - 2, cx + 3, cy + 1, ground)
+    elif kind == "glowdots":
+        for _ in range(3):
+            x, y = cx + r.randint(-4, 4), cy + r.randint(-3, 3)
+            t.set(x, y, ex[0])
+            t.set(x + 1, y, shade(ex[0], 0.6))
+    elif kind == "bone":
+        c = hexc("#d8d0bc")
+        t.hline(cx - 3, cx + 3, cy, c)
+        for k in (-2, 0, 2):
+            t.vline(cx + k, cy - 1, cy + 1, shade(c, 0.85))
+        t.rect(cx + 3, cy - 1, 2, 3, c)
+        t.set(cx + 4, cy - 1, shade(c, 0.7))
+        t.hline(cx - 3, cx + 4, cy + 2, ground)
+    elif kind == "chips":
+        for _ in range(3):
+            x, y = cx + r.randint(-4, 3), cy + r.randint(-3, 3)
+            c = wc[3] if r.random() < 0.5 else wc[0]
+            t.set(x, y, c)
+            t.set(x + 1, y, shade(c, 0.8))
+            t.set(x, y + 1, ground)
+    elif kind == "scrap":
+        c = wc[3] if len(wc) > 3 else wc[0]
+        t.rect(cx - 2, cy - 1, 5, 3, shade(c, 0.85))
+        t.hline(cx - 2, cx + 2, cy - 1, shade(c, 1.15))
+        t.set(cx - 1, cy, ex[0])
+        t.hline(cx - 2, cx + 2, cy + 2, ground)
+    elif kind == "bolt":
+        c = wc[3] if len(wc) > 3 else wc[0]
+        t.rect(cx - 1, cy - 1, 3, 3, shade(c, 0.9))
+        t.set(cx, cy, shade(c, 0.6))
+        t.set(cx - 1, cy - 1, shade(c, 1.25))
+        t.hline(cx - 1, cx + 1, cy + 2, ground)
+    elif kind == "cable":
+        c = hexc("#3a3a44")
+        for x in range(cx - 5, cx + 5):
+            y = cy + round(math.sin((x - cx) / 2.2) * 1.0)
+            t.set(x, y, c)
+            t.set(x, y - 1, shade(ex[0], 0.7) if x == cx else None)
+    elif kind == "ember":
+        c = shade(base, 0.5)
+        x, y = cx - 3, cy
+        for _ in range(7):
+            t.set(x, y, c)
+            if r.random() < 0.4:
+                t.set(x, y - 1, ex[0])
+            x += 1
+            y += r.choice([-1, 0, 0, 1])
+        t.set(cx, cy, ex[1])
+    elif kind == "sulfur":
+        c = hexc("#e8d048")
+        for (dx, dy) in [(0, 0), (1, 0), (0, -1), (-1, 1), (2, 1)]:
+            t.set(cx + dx, cy + dy, c)
+        t.set(cx, cy - 1, hexc("#fff8a8"))
+        t.hline(cx - 1, cx + 2, cy + 2, ground)
+    return t
+
+
 # ------------------------------------------------------------------ armado del atlas
 def build(region):
     p = REGIONS[region]
-    atlas = Canvas(16 * T, 37 * T)
+    atlas = Canvas(16 * T, 40 * T)
     seed = sum(ord(c) for c in region) * 31
 
     fc = cols(p["floor_c"])
@@ -931,6 +1141,17 @@ def build(region):
     for m in range(256):
         atlas.blit(wall_tile(p["wallA"], wa, ex, m, seed), (m % 16) * T, (5 + m // 16) * T)
         atlas.blit(wall_tile(p["wallB"], wb, cols(p["wallB_extra"]), m, seed + 1), (m % 16) * T, (21 + m // 16) * T)
+    # transiciones (fila 37: alterno) y sombras laterales (fila 39)
+    alt_kind = p["alt"] if p["alt"] not in ("silt",) else p["floor"]
+    alt0 = floor_tile(alt_kind, ac, seed + 100)
+    blend = alt_kind in BLEND_KINDS
+    for m in range(16):
+        atlas.blit(blend_edges(alt0, floors[0], m) if blend else alt0, m * T, 37 * T)
+    for b in range(8):
+        atlas.blit(wall_shadow(b), b * T, 39 * T)
+    for i, kind in enumerate(DECOR.get(region, DECOR["luma"])):
+        for v in range(2):
+            atlas.blit(decor_sprite(kind, region, fc[0], seed + 900 + i * 7 + v * 131), (i * 2 + v) * T, 38 * T)
     atlas.save(f"assets/tiles/{region}.png")
 
 
@@ -944,8 +1165,9 @@ def main():
         "lava": [0, 3], "void": [4, 3, 4], "obstacle": [8, 3, 8],
         "kelp_gate": [0, 4], "kelp_stump": [1, 4], "cracked": [2, 4], "rubble": [3, 4], "shadow": [4, 4], "glow": [5, 4],
         "sonic_door": [6, 4], "sonic_open": [7, 4], "wallA_full": [8, 4, 4], "wallB_full": [12, 4, 4],
-        "wallA_row": 5, "wallB_row": 21,
-        "regions": {k: {"obstacles": v["obstacles"]} for k, v in REGIONS.items()},
+        "wallA_row": 5, "wallB_row": 21, "alt_edge_row": 37, "decor_row": 38, "shadow_row": 39,
+        "regions": {k: {"obstacles": v["obstacles"],
+                        "blend": (v["alt"] if v["alt"] != "silt" else v["floor"]) in BLEND_KINDS} for k, v in REGIONS.items()},
     }
     with open(os.path.join(ROOT, "data/tile_layout.json"), "w") as f:
         json.dump(layout, f, indent=1)

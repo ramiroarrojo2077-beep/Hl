@@ -14,7 +14,8 @@
   1
  ],
  "caustics": true,
- "caustics_strength": 0.18,
+ "caustics_strength": 0.15,
+ "rays": 0.09,
  "snow": false,
  "music_if": [
   {

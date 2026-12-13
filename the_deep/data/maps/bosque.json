@@ -15,6 +15,7 @@
  ],
  "caustics": true,
  "caustics_strength": 0.1,
+ "rays": 0.07,
  "snow": true,
  "pois": [
   {

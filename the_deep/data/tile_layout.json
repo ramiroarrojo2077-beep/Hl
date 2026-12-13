@@ -107,6 +107,9 @@
  ],
  "wallA_row": 5,
  "wallB_row": 21,
+ "alt_edge_row": 37,
+ "decor_row": 38,
+ "shadow_row": 39,
  "regions": {
   "luma": {
    "obstacles": [
@@ -118,7 +121,8 @@
     "sponge",
     "brain2",
     "fan2"
-   ]
+   ],
+   "blend": true
   },
   "bosque": {
    "obstacles": [
@@ -130,7 +134,8 @@
     "kelpbulb2",
     "mossrock2",
     "fern2"
-   ]
+   ],
+   "blend": true
   },
   "cuevas": {
    "obstacles": [
@@ -142,7 +147,8 @@
     "mushroom",
     "boulder2",
     "mushroom2"
-   ]
+   ],
+   "blend": true
   },
   "ciudad": {
    "obstacles": [
@@ -154,7 +160,8 @@
     "lamp",
     "urn2",
     "garden"
-   ]
+   ],
+   "blend": true
   },
   "olvidada": {
    "obstacles": [
@@ -166,7 +173,8 @@
     "debris",
     "locker",
     "pipe2"
-   ]
+   ],
+   "blend": false
   },
   "borde": {
    "obstacles": [
@@ -178,7 +186,8 @@
     "tubeworm2",
     "boulder2",
     "seapen2"
-   ]
+   ],
+   "blend": true
   },
   "volcan": {
    "obstacles": [
@@ -190,7 +199,8 @@
     "boulder2",
     "obsidian_s",
     "obsidian_s2"
-   ]
+   ],
+   "blend": true
   },
   "fosa": {
    "obstacles": [
@@ -202,7 +212,8 @@
     "boulder2",
     "biocoral3",
     "seapen2"
-   ]
+   ],
+   "blend": true
   },
   "pelagia": {
    "obstacles": [
@@ -214,7 +225,8 @@
     "tank",
     "bench",
     "pipe"
-   ]
+   ],
+   "blend": false
   },
   "nucleo": {
    "obstacles": [
@@ -226,7 +238,8 @@
     "pipe2",
     "debris",
     "barrel"
-   ]
+   ],
+   "blend": false
   }
  }
 }

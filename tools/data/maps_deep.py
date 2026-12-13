@@ -153,7 +153,7 @@ FOSA = f.rows()
 
 M("fosa", FOSA,
   name="La Fosa", short="Fosa", region="fosa", tileset="fosa",
-  underwater=True, depth=2000, o2=2.0, pressure=2, dark=True, music="fosa", ambient=0.1, tint=[0.85, 0.85, 1.2], snow=True,
+  underwater=True, depth=2000, o2=2.0, pressure=2, dark=True, music="fosa", ambient=0.16, dark_color=[0.01, 0.03, 0.09], tint=[0.85, 0.85, 1.2], snow=True,
   pois=[{"name": "Cámara del nodo", "at": "N"}, {"name": "Puerta del núcleo", "at": "Z"}],
   spawns=[{"s": "rape", "n": 2}, {"s": "dragon", "n": 2}, {"s": "corona", "n": 3}, {"s": "lumiluz", "n": 4},
           {"s": "hacha", "n": 2}, {"s": "isopodo", "n": 2}, {"s": "dumbo", "n": 1}, {"s": "pepino", "n": 1}],

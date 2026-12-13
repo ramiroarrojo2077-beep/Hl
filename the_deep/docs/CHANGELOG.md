@@ -18,6 +18,26 @@ firma con la misma clave, así que se instala encima de v1.0 sin perder los guar
 - En los menús, los controles quedan más tenues y se ocultan SONAR, BOLSA y MENÚ.
 - La profundidad del HUD se corre para no quedar debajo del botón de menú.
 
+### Gráficos (mismo estilo pixel art)
+- Las zonas de suelo alternativo (ondas de arena, guijarros, grietas, losas) se funden con el
+  suelo base con un tramado, en vez de formar cuadrados con borde duro.
+- Los muros proyectan sombra también hacia los costados, no sólo hacia abajo.
+- Las criaturas tienen sombra en el fondo: separada del cuerpo en las que nadan (y se achica
+  cuando suben), pegada en las que reptan.
+- La penumbra de cada zona ya no lleva una trama de puntos sobre toda la pantalla: la trama
+  queda sólo en los degradados alrededor de las luces.
+- Cuevas y Fosa un poco menos negras (siguen pidiendo lámpara): se adivinan los contornos de
+  las paredes, con una oscuridad azul violácea en lugar de negra.
+- **Detalles sueltos en el suelo**, ocho tipos por región en dos variantes cada uno, más
+  abundantes al pie de los muros: conchas, estrellas, corales chicos, anémonas y huesos en
+  Luma; brotes, hojas y hongos en el Bosque; cristales y puntos luminosos en las Cuevas;
+  chatarra, tornillos y cables en las ruinas; brasas y azufre en el Volcán. Son sólo decorado:
+  no bloquean el paso ni se pueden recoger.
+- Las **cáusticas** de las zonas poco profundas ahora son una red de líneas de luz que ondula,
+  en lugar de manchas redondas difusas.
+- **Rayos de luz** inclinados que bajan desde la superficie en Luma y el Bosque, en franjas de
+  píxeles que se mecen despacio.
+
 ### Guardado
 - Escritura segura: archivo temporal, verificación y copia `.bak`. Si el archivo principal
   queda dañado (cierre a mitad de guardado), se carga la copia.

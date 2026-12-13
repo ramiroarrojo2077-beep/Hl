@@ -21,6 +21,9 @@ var _retarget := 0.0
 var _cooldown := 0.0
 var _charging := false
 var _hide_t := 0.0
+var shadow: Sprite2D
+var _floats := true
+var _shadow_w := 1.0
 var _vis := 1.0
 var flash := 0.0
 var _w := 16
@@ -52,6 +55,15 @@ func setup(w, sp: String, pos: Vector2) -> void:
 	var sh: Dictionary = def["sheet"]
 	_w = int(sh["w"])
 	_h = int(sh["h"])
+	# sombra en el fondo: separada del cuerpo en las que nadan, pegada en las que reptan
+	shadow = Sprite2D.new()
+	shadow.texture = preload("res://assets/fx/shadow.png")
+	_floats = behavior not in ["static", "crawl", "burrow"]
+	_shadow_w = clampf(_w / 12.0 * (0.75 if _floats else 0.95), 0.6, 4.0)
+	shadow.scale = Vector2(_shadow_w, 1.0 if _w <= 24 else 1.5)
+	shadow.position = Vector2(0, 7 if _floats else 4)
+	shadow.modulate.a = 0.55 if _floats else 0.8
+	add_child(shadow)
 	sprite = Sprite2D.new()
 	sprite.texture = preload("res://assets/sprites/creatures.png")
 	sprite.region_enabled = true
@@ -370,6 +382,9 @@ func _animate(delta: float) -> void:
 	if behavior not in ["static", "crawl", "burrow"]:
 		bob = round(sin(_t * 2.0 + home.x) * 1.0)
 	sprite.position.y = -_h / 2.0 + 4 + bob
+	# al subir, la sombra se achica un poco
+	shadow.scale.x = _shadow_w * (1.0 + bob * 0.08)
+	shadow.visible = not (hidden_state and behavior == "burrow")
 	var sc := 1.0 + _puff * 0.25
 	sprite.scale = Vector2(sc, sc)
 	var a := _vis

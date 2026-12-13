@@ -67,7 +67,7 @@ func _ready() -> void:
 	await get_tree().create_timer(0.3).timeout
 	Settings.touch_mode = 2
 	Game.give("lampara", 1, true)
-	for z in [["bosque", 20, 14], ["volcan", 20, 14], ["cuevas", 20, 14], ["ciudad", 20, 14]]:
+	for z in [["bosque", 20, 14], ["volcan", 20, 14], ["cuevas", 20, 14], ["ciudad", 20, 14], ["olvidada", 20, 14], ["borde", 20, 14], ["fosa", 20, 14], ["nucleo", 16, 13]]:
 		var w = main.world
 		var t: Vector2i = w.random_water_near(Vector2(z[1] * 16, z[2] * 16), 200.0) if false else Vector2i(z[1], z[2])
 		w.load_map(z[0], t, "down")

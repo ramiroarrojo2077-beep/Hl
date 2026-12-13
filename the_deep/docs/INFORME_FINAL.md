@@ -80,6 +80,13 @@ También se corrigieron fallos encontrados durante el trabajo:
 - **Audio:** transiciones con fundido (un cambio nuevo cancela el anterior), la música baja
   durante los diálogos y un filtro de peligro.
 
+- **Gráficos (mismo estilo):** fundido entre tipos de suelo, sombras laterales de los muros,
+  sombras de criaturas, penumbra sin trama en toda la pantalla y cuevas algo más legibles.
+  Detalles sueltos por región (conchas, brotes, cristales, chatarra, brasas…) al pie de los
+  muros y en el suelo abierto, cáusticas como red de líneas de luz y rayos de luz desde la
+  superficie en Luma y el Bosque. Revisado con capturas a 20:9 en Luma, Bosque, Cuevas,
+  Ciudad y Volcán; no se probó en un teléfono real.
+
 ## 4. Funciones nuevas
 
 - **Finales que cambian el mundo** de forma persistente al volver a cada región:
