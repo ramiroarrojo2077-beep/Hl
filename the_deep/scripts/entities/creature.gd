@@ -38,6 +38,8 @@ var _glow_boost := 0.0
 var _puff := 0.0
 var _freeze_t := 0.0
 var _cruise := Vector2.ZERO
+var _trail: Array = []        # líder: últimas posiciones por las que pasó (agua segura)
+var _catchup := false         # seguidor: va rezagado y sigue el rastro del líder
 
 
 func setup(w, sp: String, pos: Vector2) -> void:
@@ -190,12 +192,34 @@ func _school(delta: float, dist: float, to_p: Vector2) -> void:
 					heading = h
 					break
 		target = position + heading * (40.0 if _scatter_t > 0.0 else 22.0)
+		if _trail.is_empty() or position.distance_to(_trail[-1]) > 6.0:
+			_trail.append(position)
+			if _trail.size() > 24:
+				_trail.pop_front()
 	else:
+		_catchup = false
 		if lead._scatter_t > 0.0:
 			# dispersión: cada uno sale por su lado, en el rumbo general de huida
 			target = position + (lead.heading + offset.normalized() * 0.9).normalized() * 34.0
 		else:
-			target = lead.position + offset.rotated(lead.heading.angle())
+			var slot := lead.position + offset.rotated(lead.heading.angle())
+			if position.distance_to(lead.position) < 36.0 and world.creature_can_be(slot, species):
+				target = slot
+			else:
+				# rezagado o con su lugar dentro de una roca: sigue el rastro del líder,
+				# que siempre es agua por la que ya pasó, hasta volver a la formación
+				_catchup = true
+				target = lead.position
+				var tr: Array = lead._trail
+				var best := -1
+				var bd := INF
+				for i in tr.size():
+					var dd: float = position.distance_squared_to(tr[i])
+					if dd < bd:
+						bd = dd
+						best = i
+				if best >= 0 and best < tr.size() - 1:
+					target = tr[best + 1]
 
 
 func scatter(away: Vector2) -> void:
@@ -347,7 +371,7 @@ func _hide() -> void:
 
 
 func _move(delta: float) -> void:
-	var spd := speed * (1.8 if _charging else 1.0)
+	var spd := speed * (1.8 if _charging else 1.0) * (1.5 if _catchup else 1.0)
 	if behavior == "shy" and hidden_state:
 		spd *= 2.2
 	var d := target - position

@@ -172,8 +172,26 @@ func run_creatures() -> void:
 	for m in mates:
 		maxd = maxf(maxd, m.position.distance_to(lead.position))
 	check(maxd < 48.0, "cardumen: los demás mantienen la formación (%.0f px)" % maxd)
-	var expected: Vector2 = lead.position + mates[0].offset.rotated(lead.heading.angle())
-	check(mates[0].target.distance_to(expected) < 2.0, "cardumen: la formación gira con el rumbo")
+	var m0: Creature = mates[0]
+	var expected: Vector2 = lead.position + m0.offset.rotated(lead.heading.angle())
+	if m0._catchup:
+		check(m0.target.distance_to(lead.position) < 1.0 or lead._trail.has(m0.target), "cardumen: el rezagado sigue el rastro del líder")
+	else:
+		check(m0.target.distance_to(expected) < 2.0, "cardumen: la formación gira con el rumbo")
+	# un pez que quedó muy atrás (p. ej. detrás de una roca) vuelve por el rastro del líder
+	var tr: Array = lead._trail
+	check(tr.size() >= 4, "cardumen: el líder deja rastro (%d puntos)" % tr.size())
+	if tr.size() >= 4:
+		m0.position = tr[0]
+		m0.vel = Vector2.ZERO
+		var d0: float = m0.position.distance_to(lead.position)
+		var back := false
+		for k in 40:
+			await _wait(0.2)
+			if m0.position.distance_to(lead.position) < 40.0:
+				back = true
+				break
+		check(back, "cardumen: el rezagado alcanza al grupo (estaba a %.0f px)" % d0)
 	lead.scatter(Vector2.LEFT)
 	await _frames(2)
 	check(lead._scatter_t > 0.0 and mates[0].target.distance_to(lead.position + mates[0].offset.rotated(lead.heading.angle())) > 2.0, "cardumen: se dispersa al asustarse")
