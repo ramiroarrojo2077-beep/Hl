@@ -11,7 +11,7 @@
 import { DAY, G, HOUR } from "../../core/constants";
 import { add, cross, dot, norm, normalize, scale, sub, type V3, perpendicular } from "../../core/vec";
 import { Rng } from "../../core/rng";
-import { fmtDistance, fmtDuration, fmtEnergy, fmtNum, fmtSpeed } from "../../core/format";
+import { fmtDistance, fmtDuration, fmtEnergy, fmtNum, fmtSpeed, art } from "../../core/format";
 import type { OrbitalModel, ScenarioSpec } from "../../protocol/schema";
 import { resolveBodies, spinAxis } from "../../scenario/resolve";
 import { Dopri5, RK4, leapfrogStep, type Deriv } from "./integrators";
@@ -1040,7 +1040,7 @@ function controlComparison(
     if (freed) {
       push({
         key: `freed:${b.id}`,
-        label: em.bound ? `${b.name} (antes luna de ${removedSpec?.name}) ahora orbita al Sol` : `${b.name} (antes luna de ${removedSpec?.name})`,
+        label: em.bound ? `${b.name} (antes luna de ${art(removedSpec?.name ?? "")}) ahora orbita al Sol` : `${b.name} (antes luna de ${art(removedSpec?.name ?? "")})`,
         value: em.e,
         unit: "",
         display: em.bound ? `perihelio ${fmtDistance(em.peri)}, afelio ${fmtDistance(em.apo)} (e = ${fmtNum(em.e, 3)})` : `queda en órbita hiperbólica (e = ${fmtNum(em.e, 3)}): escapa del Sistema Solar`,

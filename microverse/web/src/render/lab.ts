@@ -96,6 +96,9 @@ export class LabelLayer {
     const it = this.items.get(id);
     if (it) it.pos = pos ? (it.pos ?? new THREE.Vector3()).copy(pos) : null;
   }
+  mark(id: string, cls: string, on: boolean) {
+    this.items.get(id)?.el.classList.toggle(cls, on);
+  }
   remove(id: string) {
     const it = this.items.get(id);
     if (it) { it.el.remove(); this.items.delete(id); }
@@ -107,7 +110,7 @@ export class LabelLayer {
       if (show) {
         v.copy(it.pos!).project(camera);
         show = v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
-        if (show) it.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`;
+        if (show) it.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -150%)`;
       }
       if (show !== it.visible) { it.el.style.display = show ? "" : "none"; it.visible = show; }
     }
@@ -361,9 +364,16 @@ export class LabRenderer {
         let o: THREE.Object3D | null = hits[0].object;
         while (o && !id) { id = sel.find((s) => s.object === o)?.id ?? null; o = o.parent; }
       }
-      this.selected = id;
-      this.cb.onSelect?.(id);
+      this.select(id);
     });
+  }
+
+  /** Select an object by id (from a tap or from the UI); null clears the selection. */
+  select(id: string | null) {
+    if (this.selected) this.labels.mark(`b:${this.selected}`, "selected", false);
+    this.selected = id;
+    if (id) this.labels.mark(`b:${id}`, "selected", true);
+    this.cb.onSelect?.(id);
   }
 
   describe(id: string): PropertyRow[] { return this.module ? this.module.describe(id, this.getFrame()) : []; }

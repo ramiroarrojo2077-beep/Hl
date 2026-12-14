@@ -9,7 +9,7 @@ import {
   SCHEMA_VERSION, OrbitalModel as OrbitalModelZ, parseScenario, type BodySpec, type Category, type Complexity,
   type InitialState, type OrbitalModel, type ValidationLevel,
 } from "../protocol/schema";
-import { fmtDistance, fmtNum, fmtSpeed } from "../core/format";
+import { fmtDistance, fmtNum, fmtSpeed, art, Art } from "../core/format";
 import { hashString } from "../core/rng";
 import type { ScenarioSpec } from "../protocol/schema";
 
@@ -237,7 +237,7 @@ function buildCollision(req: TemplateRequest): ScenarioSpec {
   const assumptions = [
     `Distancia inicial centro a centro: ${fmtDistance(distance)}.`,
     speed === 0
-      ? `${projBody.name} parte sin velocidad orbital (premisa hipotética: se le quita su movimiento) y cae por gravedad.`
+      ? `${Art(projBody.name)} parte sin velocidad orbital (premisa hipotética: se le quita su movimiento) y cae por gravedad.`
       : `Velocidad relativa inicial: ${fmtSpeed(speed)}.`,
     `Ángulo de impacto objetivo ≈ ${fmtNum(angle, 2)}° respecto de la vertical (parámetro de impacto ${fmtNum(b, 2)}).`,
     "Cuerpos esféricos y rígidos hasta el contacto; gravedad newtoniana exacta entre ellos.",
@@ -246,11 +246,11 @@ function buildCollision(req: TemplateRequest): ScenarioSpec {
       : "El resultado del impacto se estima con leyes de escalado (Leinhardt & Stewart 2012; Housen & Holsapple 2011), no con hidrodinámica.",
     "Los escombros son partículas balísticas sin autogravedad.",
   ];
-  if (k.massFactor && k.massFactor !== 1) assumptions.push(`Masa de ${projBody.name} multiplicada por ${fmtNum(k.massFactor)} (densidad constante).`);
+  if (k.massFactor && k.massFactor !== 1) assumptions.push(`Masa de ${art(projBody.name)} multiplicada por ${fmtNum(k.massFactor)} (densidad constante).`);
   return finish({
     req,
-    title: `¿Qué pasaría si ${projBody.name} chocara contra ${targetBody.name}?`,
-    summary: `${projBody.name} recorre ${fmtDistance(distance - rc)} hasta tocar ${targetBody.name}; la velocidad de contacto prevista es ≈ ${fmtSpeed(vImp)}.`,
+    title: `¿Qué pasaría si ${art(projBody.name)} chocara contra ${art(targetBody.name)}?`,
+    summary: `${Art(projBody.name)} recorre ${fmtDistance(distance - rc)} hasta tocar ${art(targetBody.name)}; la velocidad de contacto prevista es ≈ ${fmtSpeed(vImp)}.`,
     category: "astronomia",
     model: orbital({
       bodies: [targetBody, projBody],
@@ -286,8 +286,8 @@ function buildSpiral(req: TemplateRequest): ScenarioSpec {
   const primBody = bodyFromCatalog(prim.id, { type: "origin" });
   return finish({
     req,
-    title: `¿Qué pasaría si ${sat.label} se acercara lentamente a ${prim.label}?`,
-    summary: `${sat.label} pierde energía orbital de forma gradual y se acerca en espiral; al cruzar el límite de Roche (${fmtDistance(roche)}) las mareas la desintegran.`,
+    title: `¿Qué pasaría si ${art(sat.label)} se acercara lentamente a ${art(prim.label)}?`,
+    summary: `${Art(sat.label)} pierde energía orbital de forma gradual y se acerca en espiral; al cruzar el límite de Roche (${fmtDistance(roche)}) las mareas la desintegran.`,
     category: "astronomia",
     model: orbital({
       bodies: [primBody, satBody],
@@ -348,7 +348,7 @@ function buildRemoveBody(req: TemplateRequest): ScenarioSpec {
     duration = (years ?? 12) * YEAR;
     removeAt = 30 * DAY;
     focus = id;
-    summary = `Al desaparecer ${c.label}, sus lunas quedan libres y el resto del Sistema Solar pierde su influencia gravitatoria.`;
+    summary = `Al desaparecer ${art(c.label)}, sus lunas quedan libres y el resto del Sistema Solar pierde su influencia gravitatoria.`;
     if (id === "jupiter")
       extraAssumptions.push("Los efectos de largo plazo (resonancias seculares, cinturón de asteroides, bombardeo de cometas) actúan en millones de años y no se simulan aquí; se cuantifican los cambios en esta ventana temporal.");
   } else {
@@ -359,11 +359,11 @@ function buildRemoveBody(req: TemplateRequest): ScenarioSpec {
     removeAt = 5 * DAY;
     frameCenter = prim;
     focus = prim;
-    summary = `${c.label} desaparece del sistema.`;
+    summary = `${Art(c.label)} desaparece del sistema.`;
   }
   return finish({
     req,
-    title: `¿Qué pasaría si ${c.label} desapareciera?`,
+    title: `¿Qué pasaría si ${art(c.label)} desapareciera?`,
     summary,
     category: "universo",
     model: orbital({
@@ -382,7 +382,7 @@ function buildRemoveBody(req: TemplateRequest): ScenarioSpec {
     }),
     validation: "speculative",
     assumptions: [
-      `${c.label} desaparece instantáneamente (premisa imposible: viola la conservación de la masa-energía).`,
+      `${Art(c.label)} desaparece instantáneamente (premisa imposible: viola la conservación de la masa-energía).`,
       "Las órbitas iniciales son las órbitas medias J2000; la gravedad entre todos los cuerpos es exacta.",
       "Se simula en paralelo el sistema real (control) para medir las diferencias.",
       ...extraAssumptions,
@@ -546,7 +546,7 @@ function buildModifyBody(req: TemplateRequest): ScenarioSpec {
   if (sf !== 1) changes.push(`velocidad orbital × ${fmtNum(sf)}`);
   return finish({
     req,
-    title: `¿Qué pasaría si ${c.label} cambiara (${changes.join(", ") || "sin cambios"})?`,
+    title: `¿Qué pasaría si ${art(c.label)} cambiara (${changes.join(", ") || "sin cambios"})?`,
     summary: `Se compara el sistema modificado con el real, integrando ambos con la misma precisión.`,
     category: "astronomia",
     model: orbital({
@@ -639,11 +639,11 @@ function buildColony(req: TemplateRequest): ScenarioSpec {
   const id = req.entities[0] ?? "mars";
   const c = requireCatalogBody(id);
   if (c.kind === "star" || c.composition === "gas" || c.composition === "ice-giant")
-    throw new TemplateError(`${c.label} no tiene una superficie sólida donde construir; probá con Marte, la Luna, Venus o Titán.`);
+    throw new TemplateError(`${Art(c.label)} no tiene una superficie sólida donde construir; probá con Marte, la Luna, Venus o Titán.`);
   return finish({
     req,
-    title: `¿Qué pasaría si construyéramos una ciudad en ${c.label}?`,
-    summary: `Condiciones físicas de ${c.label} para una colonia: gravedad, presión, temperatura, radiación, energía solar y cómo se mueve un objeto lanzado allí comparado con la Tierra.`,
+    title: `¿Qué pasaría si construyéramos una ciudad en ${art(c.label)}?`,
+    summary: `Condiciones físicas de ${art(c.label)} para una colonia: gravedad, presión, temperatura, radiación, energía solar y cómo se mueve un objeto lanzado allí comparado con la Tierra.`,
     category: "tecnologia",
     model: {
       engine: "colony", body: id, population: req.knobs.population ?? 1000, domeRadius: 150, internalPressure: 70_000,
@@ -651,7 +651,7 @@ function buildColony(req: TemplateRequest): ScenarioSpec {
     },
     validation: "conceptual",
     assumptions: [
-      `Datos ambientales de ${c.label}: fichas planetarias de la NASA.`,
+      `Datos ambientales de ${art(c.label)}: fichas planetarias de la NASA.`,
       "La trayectoria balística (con arrastre aerodinámico) se integra numéricamente; la ciudad es una visualización conceptual.",
       "Hábitats presurizados a 0,7 atm; 5 kW por persona.",
     ],

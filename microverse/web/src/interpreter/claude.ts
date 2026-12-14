@@ -320,3 +320,14 @@ export async function explainWithClaude(out: SimOutput, spec: ScenarioSpec, cfg:
   const rejected = untraceableNumbers(ai.paragraphs.join(" "), allowed);
   return { paragraphs: ai.paragraphs, rejected };
 }
+
+/** Verify the key and model access without spending tokens (Models API lookup). */
+export async function testConnection(cfg: AIConfig): Promise<{ ok: true; model: string } | { ok: false; message: string }> {
+  try {
+    const anthropic = await client(cfg);
+    const m = await anthropic.models.retrieve(cfg.model || DEFAULT_MODEL);
+    return { ok: true, model: m.display_name || m.id };
+  } catch (e) {
+    return { ok: false, message: (await describeAIError(e)).message.replace(/; se usa el intérprete local\.?$/, ".") };
+  }
+}

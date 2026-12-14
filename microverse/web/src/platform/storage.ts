@@ -15,6 +15,7 @@ export interface Settings {
   narrationRate: number;
   remoteUrl: string;
   timeMapping: "adaptive" | "linear";
+  complexity: "basic" | "intermediate" | "advanced";
   onboarded: boolean;
 }
 
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   narrationRate: 1,
   remoteUrl: "",
   timeMapping: "adaptive",
+  complexity: "intermediate",
   onboarded: false,
 };
 

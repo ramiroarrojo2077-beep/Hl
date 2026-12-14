@@ -63,6 +63,11 @@ export class OrbitalScene implements SceneModule {
   private lastF = 0;
   private radiusScaleApplied = 0;
   private trailCenterOffset = new THREE.Vector3();
+  /** Cinematic camera: follows the pair during the approach and moves to the impact site; off on user input. */
+  private auto = false;
+  private lastClock = 0;
+  private camPos = new THREE.Vector3();
+  private camTarget = new THREE.Vector3();
 
   init(ctx: LabContext) {
     this.out = ctx.out;
@@ -135,6 +140,54 @@ export class OrbitalScene implements SceneModule {
     this.focusId = focus;
     this.update(0, ctx);
     this.applyCameraPreset(this.pair ? "pair" : "system", ctx);
+    this.auto = !!this.pair;
+    ctx.controls.addEventListener("start", this.stopAuto);
+    this.controls = ctx.controls;
+  }
+
+  private controls?: LabContext["controls"];
+  private stopAuto = () => { this.auto = false; };
+
+  /** Desired camera for the pair (both bodies in view) or, after the first impact, the impact site. */
+  private desiredCamera(ctx: LabContext, t: number): boolean {
+    if (!this.pair) return false;
+    const imp = this.extra.impacts[0];
+    if (imp && t >= imp.t) {
+      const v = this.views.find((x) => x.track.id === imp.targetId);
+      if (!v || !v.alive) return false;
+      this.focusId = imp.targetId;
+      const n = toThree(imp.normal[0], imp.normal[1], imp.normal[2]).normalize();
+      const side = n.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
+      this.camTarget.copy(v.root.position);
+      this.camPos.copy(n.multiplyScalar(0.75).add(side.multiplyScalar(0.65))).normalize().multiplyScalar(v.root.scale.x * 5.6).add(v.root.position);
+      return true;
+    }
+    const [a, b] = this.pair.map((i) => this.views[i]);
+    if (!a.alive || !b.alive) return false;
+    const target = a.track.mass[0] >= b.track.mass[0] ? a : b;
+    const other = target === a ? b : a;
+    const rel = other.root.position.clone().sub(target.root.position);
+    const d0 = rel.length();
+    const axis = rel.clone().normalize();
+    let side = new THREE.Vector3(0, 1, 0).cross(axis);
+    if (side.lengthSq() < 1e-6) side = new THREE.Vector3(1, 0, 0);
+    side.normalize();
+    const dir = side.add(new THREE.Vector3(0, 0.4, 0)).normalize();
+    const vHalf = THREE.MathUtils.degToRad(ctx.camera.fov / 2);
+    const half = Math.min(vHalf, Math.atan(Math.tan(vHalf) * ctx.camera.aspect));
+    const dist = Math.max(((d0 * 0.5 + target.root.scale.x + other.root.scale.x) / Math.tan(half)) * 1.25, target.root.scale.x * 4);
+    this.camTarget.copy(target.root.position).addScaledVector(rel, 0.5);
+    this.camPos.copy(dir).multiplyScalar(dist).add(this.camTarget);
+    return true;
+  }
+
+  private updateAutoCamera(ctx: LabContext, t: number) {
+    const dt = Math.min(0.1, Math.max(0, ctx.clock - this.lastClock));
+    this.lastClock = ctx.clock;
+    if (!this.auto || !this.desiredCamera(ctx, t)) return;
+    const k = 1 - Math.exp(-dt * 2.2);
+    ctx.camera.position.lerp(this.camPos, k);
+    ctx.controls.target.lerp(this.camTarget, k);
   }
 
   private makeMarker(): THREE.Sprite {
@@ -303,10 +356,9 @@ export class OrbitalScene implements SceneModule {
       const melt = imp.outcome.magmaOceanDepth ?? 0;
       const frac = Math.min(1, melt / 100_000);
       const theta = Math.acos(1 - 2 * frac);
-      const geo = new THREE.SphereGeometry(1.004, 96, 48, 0, Math.PI * 2, 0, Math.max(theta, 0.05));
-      const col = starColorFromTemperature(ROCK_MELT_DT + 300).multiplyScalar(1.6);
-      const hot = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
-      hot.userData = { t: imp.t, normal: imp.normal };
+      const geo = new THREE.SphereGeometry(1.004, 128, 64, 0, Math.PI * 2, 0, Math.max(theta, 0.05));
+      const hot = new THREE.Mesh(geo, lavaMaterial(Math.cos(Math.max(theta, 0.05)), imp.t));
+      hot.userData = { t: imp.t, normal: imp.normal, global: theta > Math.PI * 0.85 };
       hot.visible = false;
       v.spin.add(hot);
       v.hotSpot = hot;
@@ -338,7 +390,12 @@ export class OrbitalScene implements SceneModule {
       }
       if (tv.hotSpot) {
         tv.hotSpot.visible = t >= i.t;
+        // a global magma ocean evaporates the cloud deck (the vapour atmosphere itself is not modelled)
+        if (tv.clouds && tv.hotSpot.userData.global) tv.clouds.visible = t < i.t;
         if (tv.hotSpot.visible) {
+          const u = (tv.hotSpot.material as THREE.ShaderMaterial).uniforms;
+          u.uTime.value = t;
+          u.uClock.value = performance.now() / 1000;
           // orient the cap around the impact normal, expressed in the spinning frame at impact time
           const n = toThree(i.normal[0], i.normal[1], i.normal[2]).normalize();
           const inv = tv.spin.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -442,6 +499,7 @@ export class OrbitalScene implements SceneModule {
       this.rocheMesh.visible = !!p?.alive && ctx.view.vectors;
       if (p) this.rocheMesh.position.copy(p.root.position);
     }
+    this.updateAutoCamera(ctx, t);
   }
 
   private spinAngle(v: BodyView, t: number): number {
@@ -547,9 +605,9 @@ export class OrbitalScene implements SceneModule {
         const d = Math.hypot(a.phys[0] - b.phys[0], a.phys[1] - b.phys[1], a.phys[2] - b.phys[2]);
         const s = Math.hypot(a.track.vel[3 * i] - b.track.vel[3 * i], a.track.vel[3 * i + 1] - b.track.vel[3 * i + 1], a.track.vel[3 * i + 2] - b.track.vel[3 * i + 2]);
         const gap = d - bodyScalarAt(a.track.radius, f) - bodyScalarAt(b.track.radius, f);
-        items.push({ label: `Distancia ${a.track.name}–${b.track.name}`, value: fmtDistance(d) });
-        items.push({ label: "Separación entre superficies", value: gap > 0 ? fmtDistance(gap) : "contacto" });
-        items.push({ label: "Velocidad relativa", value: fmtSpeed(s) });
+        items.push({ label: "Distancia (centros)", value: fmtDistance(d) });
+        items.push({ label: "Entre superficies", value: gap > 0 ? fmtDistance(gap) : "contacto" });
+        items.push({ label: "Vel. relativa", value: fmtSpeed(s) });
       }
     }
     const ps = this.out.particles;
@@ -557,7 +615,7 @@ export class OrbitalScene implements SceneModule {
       const t = this.tl.simTimeAtFrame(f);
       let n = 0;
       for (let k = 0; k < ps.count; k++) if (ps.birth[k] <= t) n++;
-      if (n) items.push({ label: "Fragmentos simulados", value: String(n) });
+      if (n) items.push({ label: "Fragmentos", value: String(n) });
     }
     return items;
   }
@@ -568,6 +626,7 @@ export class OrbitalScene implements SceneModule {
 
   setFocus(id: string, ctx: LabContext) {
     if (!this.views.some((v) => v.track.id === id)) return;
+    this.auto = false;
     this.focusId = id;
     this.update(this.lastF, ctx);
     const v = this.views.find((x) => x.track.id === id)!;
@@ -577,6 +636,7 @@ export class OrbitalScene implements SceneModule {
   cameraPresets() {
     const p = [{ id: "system", label: "Vista del sistema" }];
     if (this.pair) p.unshift({ id: "pair", label: "Ambos cuerpos" });
+    if (this.pair) p.unshift({ id: "auto", label: "Cámara automática" });
     if (this.extra.impacts.length) p.push({ id: "impact", label: "Punto de impacto" });
     p.push({ id: "top", label: "Vista cenital" });
     return p;
@@ -584,16 +644,29 @@ export class OrbitalScene implements SceneModule {
 
   applyCameraPreset(id: string, ctx: LabContext) {
     const f = this.lastF;
+    this.auto = id === "auto";
+    if (id === "auto") return;
     if (id === "pair" && this.pair) {
       const [a, b] = this.pair.map((i) => this.views[i]);
-      const target = a.track.mass >= b.track.mass ? a : b;
+      const target = a.track.mass[0] >= b.track.mass[0] ? a : b;
       this.focusId = target.track.id;
       this.update(f, ctx);
-      const d0 = Math.hypot(a.phys[0] - b.phys[0], a.phys[1] - b.phys[1], a.phys[2] - b.phys[2]) / U;
       const other = (target === a ? b : a).root.position.clone();
-      const side = new THREE.Vector3(0, 1, 0).cross(other).normalize();
-      frameCamera(ctx, Math.max(d0 * 1.25, target.root.scale.x * 4), side.multiplyScalar(1).add(new THREE.Vector3(0, 0.45, 0)).add(other.clone().normalize().multiplyScalar(-0.35)));
-      ctx.controls.target.set(0, 0, 0);
+      const d0 = other.length();
+      // look at the midpoint from the side, far enough that both bodies fit the narrower FOV axis
+      const mid = other.clone().multiplyScalar(0.5);
+      const axis = other.clone().normalize();
+      let side = new THREE.Vector3(0, 1, 0).cross(axis);
+      if (side.lengthSq() < 1e-6) side = new THREE.Vector3(1, 0, 0);
+      side.normalize();
+      const dir = side.add(new THREE.Vector3(0, 0.4, 0)).normalize();
+      const vHalf = THREE.MathUtils.degToRad(ctx.camera.fov / 2);
+      const half = Math.min(vHalf, Math.atan(Math.tan(vHalf) * ctx.camera.aspect));
+      const dist = Math.max((d0 * 0.5 + target.root.scale.x) / Math.tan(half) * 1.25, target.root.scale.x * 4);
+      frameCamera(ctx, dist, dir);
+      ctx.camera.position.add(mid);
+      ctx.controls.target.copy(mid);
+      ctx.controls.update();
       return;
     }
     if (id === "impact" && this.extra.impacts.length) {
@@ -626,7 +699,7 @@ export class OrbitalScene implements SceneModule {
     if (this.radiusScaleApplied !== 1) l.push(`Radios dibujados ×${fmtNum(this.radiusScaleApplied)} para que se vean; distancias y trayectorias en escala real.`);
     else l.push("Tamaños y distancias en escala real.");
     if (this.out.particles) l.push("Fragmentos: partículas integradas por el motor. Su color incandescente→gris es ilustrativo.");
-    if (this.extra.impacts.some((i) => i.outcome.regime !== "cratering")) l.push("Zona naranja: superficie fundida, tamaño estimado a partir de la masa fundida calculada.");
+    if (this.extra.impacts.some((i) => i.outcome.regime !== "cratering")) l.push("Superficie fundida: su extensión sale de la masa fundida calculada; el dibujo de grietas y su movimiento son ilustrativos.");
     if (this.out.baselineBodies) l.push("Líneas punteadas grises: el sistema real (simulación de control).");
     if (this.extra.roche) l.push("Esfera naranja tenue (con «vectores»): límite de Roche.");
     l.push("Sombras y eclipses: geometría exacta de cada fuente de luz.");
@@ -634,6 +707,7 @@ export class OrbitalScene implements SceneModule {
   }
 
   dispose() {
+    this.controls?.removeEventListener("start", this.stopAuto);
     disposeObject(this.group);
     disposeObject(this.trailGroup);
     for (const v of this.views) if (v.light) v.light.parent?.remove(v.light);
@@ -656,3 +730,62 @@ const KIND: Record<string, string> = { star: "Estrella", planet: "Planeta", dwar
 const COMP: Record<string, string> = { stellar: "plasma estelar", gas: "gigante gaseoso", "ice-giant": "gigante helado", rocky: "rocoso", icy: "helado", iron: "metálico", rubble: "agregado de escombros", cometary: "hielo y polvo" };
 export const kindLabel = (k: string) => KIND[k] ?? k;
 export const compLabel = (c: string) => COMP[c] ?? c;
+
+/**
+ * Molten-surface material. Extent (cap angle) comes from the computed melt mass; the crack pattern,
+ * its slow flow and the crust/glow palette are illustrative (stated in the legend).
+ */
+function lavaMaterial(cosEdge: number, tImpact: number): THREE.ShaderMaterial {
+  const glow = starColorFromTemperature(ROCK_MELT_DT + 300);
+  return new THREE.ShaderMaterial({
+    uniforms: { uCosEdge: { value: cosEdge }, uTime: { value: tImpact }, uT0: { value: tImpact }, uClock: { value: 0 }, uGlow: { value: glow } },
+    vertexShader: /* glsl */ `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec3 vP; varying vec3 vN; varying vec3 vView;
+      void main() {
+        vP = position;
+        vN = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: /* glsl */ `
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      uniform float uCosEdge; uniform float uTime; uniform float uT0; uniform float uClock; uniform vec3 uGlow;
+      varying vec3 vP; varying vec3 vN; varying vec3 vView;
+      float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float vnoise(vec3 p) {
+        vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
+      }
+      float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 p = normalize(vP);
+        float edge = smoothstep(uCosEdge, uCosEdge + 0.04, p.y);
+        if (edge <= 0.0) discard;
+        float flow = uClock * 0.02;
+        vec3 q = p * 3.0 + vec3(fbm(p * 2.0 + flow), fbm(p * 2.0 + 7.3 - flow), fbm(p * 2.0 + 3.1)) * 1.6;
+        float n = fbm(q * 2.2);
+        float cracks = 1.0 - smoothstep(0.0, 0.09, abs(n - 0.5));          // thin bright veins
+        float pools = smoothstep(0.62, 0.8, fbm(q * 1.1 + 11.0));          // larger exposed melt
+        float heat = clamp(max(cracks, pools) + 0.15 * fbm(q * 6.0), 0.0, 1.0);
+        vec3 crust = vec3(0.07, 0.03, 0.025) + 0.05 * vec3(fbm(q * 8.0));
+        vec3 red = vec3(0.55, 0.06, 0.015), orange = vec3(1.0, 0.32, 0.04);
+        vec3 col = mix(crust, red, smoothstep(0.05, 0.45, heat));
+        col = mix(col, orange, smoothstep(0.45, 0.8, heat));
+        col = mix(col, uGlow * 1.25, smoothstep(0.85, 1.0, heat));
+        // near the rim of a partial cap the melt is thinner: more crust
+        col = mix(crust, col, smoothstep(0.0, 0.6, edge));
+        float rim = pow(1.0 - max(dot(normalize(vN), vView), 0.0), 2.0);
+        col += vec3(0.9, 0.25, 0.05) * rim * 0.35;
+        gl_FragColor = vec4(col, edge);
+      }`,
+    transparent: true,
+    depthWrite: true,
+  });
+}

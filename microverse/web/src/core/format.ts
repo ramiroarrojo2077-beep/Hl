@@ -75,3 +75,18 @@ export function fmtDuration(s: number): string {
 export function fmtTemp(k: number): string {
   return `${fmtNum(k, 3)} K (${fmtNum(k - 273.15, 3)} °C)`;
 }
+
+/** Spanish article for a body name in running text: "la Luna", "el Sol", "un asteroide de 10 km", "Marte". */
+export function art(name: string): string {
+  if (name === "Tierra" || name === "Luna") return `la ${name}`;
+  if (/^Sol( [AB])?$/.test(name)) return `el ${name}`;
+  if (/^(Cometa|Impactor)\b/.test(name)) return `el ${name[0].toLowerCase()}${name.slice(1)}`;
+  if (/^(Asteroide|Objeto|Planeta|Satélite|Cuerpo|Proyectil|Meteorito)\b/.test(name)) return `un ${name[0].toLowerCase()}${name.slice(1)}`;
+  if (/^(Segunda|Estrella|Luna|Roca)\b/.test(name)) return `una ${name[0].toLowerCase()}${name.slice(1)}`;
+  return name;
+}
+/** Same as art() at the start of a sentence. */
+export const Art = (name: string) => {
+  const s = art(name);
+  return s[0].toUpperCase() + s.slice(1);
+};

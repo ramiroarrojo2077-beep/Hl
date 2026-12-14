@@ -190,6 +190,7 @@ export class SpeechInput {
   cancel() {
     const n = native();
     if (n) { n.cancelListening(); this.finish(); return; }
+    this.finalText = "";
     this.web?.abort();
     this.active = false;
     this.cb.onState("idle");
