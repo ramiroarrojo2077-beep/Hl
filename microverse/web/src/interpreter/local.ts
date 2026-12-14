@@ -47,6 +47,18 @@ const GRAVITY = /\b(gravedad|gravity|gravitacion)\b/;
 const STOP_SPIN = /\b(dejara de (girar|rotar)|dejase de (girar|rotar)|se detuviera|detuviera su rotacion|stop(ped)? (spinning|rotating)|sin rotacion|no girara|frenara su rotacion)\b/;
 const FREEZE = /\b(congel\w*|froze|freez\w*|glaciacion|bola de nieve)\b/;
 const OCEAN = /\b(oceano\w*|mares|agua|ocean\w*|sea\w*)\b/;
+/** Named interstellar destinations (distances from the Sun, light-years). */
+const STARS: { re: RegExp; name: string; ly: number }[] = [
+  { re: /\bpr[oó]xima( centauri)?\b/, name: "Próxima Centauri", ly: 4.2465 },
+  { re: /\balfa centauri|alpha centauri\b/, name: "Alfa Centauri", ly: 4.37 },
+  { re: /\bestrella de barnard|barnard\b/, name: "la estrella de Barnard", ly: 5.96 },
+  { re: /\bsirio|sirius\b/, name: "Sirio", ly: 8.6 },
+  { re: /\bvega\b/, name: "Vega", ly: 25 },
+  { re: /\btrappist\b/, name: "TRAPPIST-1", ly: 40.7 },
+  { re: /\bcentro (de la )?gal[aá]ctico|centro de la v[ií]a l[aá]ctea|galactic center\b/, name: "el centro de la Vía Láctea", ly: 26_000 },
+  { re: /\bandr[oó]meda\b/, name: "la galaxia de Andrómeda", ly: 2.5e6 },
+];
+
 const LIGHT = /\b(velocidad[a-z ]{0,30}de la luz|velocidad[a-z ]{0,20}luz|speed of light|velocidad luz|light ?speed|relativ\w*|casi a la luz|near light|\d+(\.\d+)?\s*c\b)/;
 const COLONY = /\b(ciudad\w*|colonia\w*|coloniz\w*|vivir en|viviera\w* en|construy\w*|base en|habitar\w*|asentamiento\w*|city|colony|colonize|settle\w*|terraform\w*)\b/;
 const TWO_SUNS = /\b(dos soles|two suns|segundo sol|otro sol|otra estrella|second sun|sol doble|binari\w*|tatooine)\b/;
@@ -103,8 +115,10 @@ export function interpretLocal(question: string): Interpretation {
     return { status: "ambiguous", source: "local", restatement: "No escribiste ninguna hipótesis.", confidence: 0, candidates: defaultCandidates(question), detected: { ...base, intent: "vacío" } };
   }
 
-  // 1) relativity
-  if (has(t, LIGHT) || q(qs, "fraction-c") !== undefined) {
+  // 1) relativity (explicit fraction of c, or an interstellar trip under constant thrust)
+  const star = STARS.find((st) => st.re.test(t));
+  const thrustTrip = q(qs, "acceleration-g") !== undefined && (star !== undefined || /\b(viaj\w*|nave|cohete|ship|rocket|travel\w*)\b/.test(t));
+  if (has(t, LIGHT) || q(qs, "fraction-c") !== undefined || thrustTrip) {
     let beta = q(qs, "fraction-c");
     if (beta === undefined) beta = has(t, /\b(casi|cerca|near|close to|cercana)\b/) ? 0.99 : 0.9;
     if (beta >= 1) {
@@ -118,11 +132,16 @@ export function interpretLocal(question: string): Interpretation {
     }
     const dist = q(qs, "length");
     const accel = q(qs, "acceleration-g");
+    const flip = accel !== undefined || /\bacelera\w*\b/.test(t);
+    const distanceLy = dist ? dist / 9.4607304725808e15 : star?.ly;
+    const where = star && !dist ? star.name : undefined;
     return ok("relatividad", "relativistic-travel", [], {
-      beta, distanceLy: dist ? dist / 9.4607304725808e15 : undefined,
-      profile: accel || /\bacelera\w*\b/.test(t) ? "accelerate-flip" : "cruise",
+      beta, distanceLy, destinationName: where,
+      profile: flip ? "accelerate-flip" : "cruise",
       properAccelerationG: accel,
-    }, `Un objeto viaja al ${+(beta * 100).toPrecision(6)} % de la velocidad de la luz.`);
+    }, flip
+      ? `Una nave viaja${where ? ` a ${where}` : ""} con aceleración propia constante de ${accel ?? 1} g y frena a mitad de camino.`
+      : `Un objeto viaja al ${+(beta * 100).toPrecision(6)} % de la velocidad de la luz${where ? ` hacia ${where}` : ""}.`);
   }
 
   // 2) gravity disappears

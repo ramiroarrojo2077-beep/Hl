@@ -79,7 +79,7 @@ export function extractQuantities(t: string): Quantity[] {
   // angles
   add(new RegExp(`${NUM}\\s*(grados|degrees|deg|°)`), "angle", (n) => n);
   // acceleration in g
-  add(new RegExp(`${NUM}\\s*(g|ges)\\b(?=.*(acelera|acceler))`), "acceleration-g", (n) => n);
+  add(new RegExp(`${NUM}\\s*(g|ges)\\b(?:(?<=(acelera|acceler).*)|(?=.*(acelera|acceler|empuje|thrust)))`), "acceleration-g", (n) => n);
   // factors
   add(new RegExp(`${NUM}\\s*(veces|times)\\s*(mas|more)?`), "factor", (n) => n);
   add(new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(%|por ciento)(?!\\s*(de la )?(velocidad de la luz|de c))`), "percent", (n) => n / 100);

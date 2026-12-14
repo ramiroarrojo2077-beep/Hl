@@ -52,6 +52,7 @@ export interface Knobs {
   beta?: number;
   distanceLy?: number;
   properAccelerationG?: number;
+  destinationName?: string;
   profile?: "cruise" | "accelerate-flip";
   mode?: "instant" | "gradual";
   stopHours?: number;
@@ -588,25 +589,29 @@ function buildRelativity(req: TemplateRequest): ScenarioSpec {
   const beta = Math.min(k.beta ?? 0.9, 0.999999999);
   const distanceLy = k.distanceLy ?? 4.2465;
   const profile = k.profile ?? "cruise";
+  const g = k.properAccelerationG ?? 1;
+  const destination = k.destinationName ?? (Math.abs(distanceLy - 4.2465) < 1e-6 ? "Próxima Centauri" : `un destino a ${fmtNum(distanceLy)} años luz`);
   return finish({
     req,
-    title: `¿Qué pasaría si un objeto viajara al ${fmtNum(beta * 100, 4)} % de la velocidad de la luz?`,
+    title: profile === "accelerate-flip"
+      ? `¿Qué pasaría si una nave viajara a ${destination} acelerando a ${fmtNum(g)} g y frenando a mitad de camino?`
+      : `¿Qué pasaría si un objeto viajara al ${fmtNum(beta * 100, 4)} % de la velocidad de la luz?`,
     summary: "Relatividad especial: dilatación del tiempo, contracción de longitudes, energía cinética y aberración, calculadas con las transformaciones de Lorentz.",
     category: "fisica",
     model: {
       engine: "relativity",
       profile,
       beta,
-      properAcceleration: (k.properAccelerationG ?? 1) * 9.80665,
+      properAcceleration: g * 9.80665,
       distance: distanceLy * LIGHT_YEAR,
-      destination: distanceLy === 4.2465 ? "Próxima Centauri" : `destino a ${fmtNum(distanceLy)} años luz`,
+      destination,
       objectLength: 100,
       objectMass: 1e6,
     },
     validation: "validated",
     assumptions: [
       "Relatividad especial exacta (espacio-tiempo plano, sin gravedad).",
-      `Distancia en el marco de partida: ${fmtNum(distanceLy)} años luz.`,
+      `Distancia en el marco de partida: ${fmtNum(distanceLy)} años luz (${destination}).`,
       profile === "cruise" ? "Velocidad constante durante todo el viaje (las fases de aceleración se ignoran)." : "Aceleración propia constante hasta la mitad del camino y frenado simétrico.",
       "Nave de 100 m de longitud propia y 1000 toneladas de masa en reposo.",
     ],
