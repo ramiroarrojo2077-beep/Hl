@@ -410,6 +410,13 @@ export function disposeObject(o: THREE.Object3D) {
 }
 
 /** Smoothly move the orbit camera to look at the origin from a given distance. */
+/** Camera distance at which a sphere of this radius fits the narrower field-of-view axis. */
+export function fitDistance(ctx: LabContext, radius: number, margin = 1.2): number {
+  const vHalf = THREE.MathUtils.degToRad(ctx.camera.fov / 2);
+  const half = Math.min(vHalf, Math.atan(Math.tan(vHalf) * ctx.camera.aspect));
+  return (radius / Math.sin(half)) * margin;
+}
+
 export function frameCamera(ctx: LabContext, distance: number, dir?: THREE.Vector3) {
   const d = dir ? dir.clone().normalize() : ctx.camera.position.clone().sub(ctx.controls.target).normalize();
   if (!Number.isFinite(d.x) || d.lengthSq() < 0.5) d.set(0.3, 0.45, 1).normalize();

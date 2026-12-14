@@ -97,18 +97,18 @@ export function dome(radius: number): THREE.Group {
   const grp = new THREE.Group();
   const glass = new THREE.Mesh(
     new THREE.SphereGeometry(radius, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshPhysicalMaterial({ color: 0xbfe6ff, transmission: 0.0, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }),
+    new THREE.MeshPhysicalMaterial({ color: 0xcfeaff, transmission: 0.0, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.1, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }),
   );
   grp.add(glass);
   const frame = new THREE.LineSegments(
     clipUpper(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(radius * 1.001, 3))),
-    new THREE.LineBasicMaterial({ color: 0x9fb4c8, transparent: true, opacity: 0.55 }),
+    new THREE.LineBasicMaterial({ color: 0xb8c8d8, transparent: true, opacity: 0.22 }),
   );
   grp.add(frame);
-  const base = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.03, 8, 64), new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.6, metalness: 0.4 }));
+  const base = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.012, 8, 96), new THREE.MeshStandardMaterial({ color: 0xc4cad2, roughness: 0.5, metalness: 0.5 }));
   base.rotation.x = Math.PI / 2;
   grp.add(base);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.99, 48), new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: 0.9 }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.99, 48), new THREE.MeshStandardMaterial({ color: 0x55684f, roughness: 0.9 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.05;
   grp.add(floor);
@@ -132,7 +132,9 @@ export function buildings(radius: number, count: number, seed: number): THREE.Gr
   const mat = new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.55, metalness: 0.2 });
   const win = new THREE.MeshStandardMaterial({ color: 0x223344, emissive: 0x4fa3ff, emissiveIntensity: 0.6, roughness: 0.3 });
   const box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, count);
-  const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(1.02, 0.08, 1.02), win, count);
+  // lit window bands: three thin floors per building (band height = 4 % of the building)
+  const BANDS = 3;
+  const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(1.02, 0.04, 1.02), win, count * BANDS);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
     const r = Math.sqrt(rng.next()) * radius * 0.78, a = rng.range(0, Math.PI * 2);
@@ -142,10 +144,11 @@ export function buildings(radius: number, count: number, seed: number): THREE.Gr
     s.set(w, h, w * rng.range(0.6, 1.4));
     m.compose(p, q, s);
     box.setMatrixAt(i, m);
-    p.y = h * 0.7;
-    s.y = h;
-    m.compose(p, q, s);
-    lights.setMatrixAt(i, m);
+    for (let k = 0; k < BANDS; k++) {
+      p.y = h * (0.3 + 0.22 * k);
+      m.compose(p, q, s);
+      lights.setMatrixAt(i * BANDS + k, m);
+    }
   }
   grp.add(box, lights);
   return grp;
@@ -196,25 +199,66 @@ export function rover(): THREE.Group {
 
 /** Interstellar spacecraft (length in metres along +x): hull, habitat ring, radiators, engine. */
 export function spacecraft(length: number): THREE.Group {
+  // Illustrative interstellar craft, nose along +x: dust shield, habitat + spin ring, truss with
+  // propellant tanks, radiators and the drive. Only its total length is a parameter of the scenario.
   const grp = new THREE.Group();
   const L = length;
-  const hullMat = new THREE.MeshStandardMaterial({ color: 0xd8dde3, roughness: 0.4, metalness: 0.7 });
-  const pts = [[0, 0.0], [0.06, 0.05], [0.12, 0.07], [0.7, 0.07], [0.78, 0.09], [0.86, 0.09], [0.9, 0.05], [1, 0.0]].map(([x, r]) => new THREE.Vector2(r * L, (0.5 - x) * L));
-  const hull = new THREE.Mesh(new THREE.LatheGeometry(pts, 32), hullMat);
-  hull.rotation.z = -Math.PI / 2;
-  grp.add(hull);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(L * 0.18, L * 0.025, 12, 48), new THREE.MeshStandardMaterial({ color: 0xbfc6cf, roughness: 0.5, metalness: 0.6 }));
+  const hull = new THREE.MeshStandardMaterial({ color: 0xd9dee5, roughness: 0.35, metalness: 0.75 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2b313b, roughness: 0.6, metalness: 0.5 });
+  const foil = new THREE.MeshStandardMaterial({ color: 0xb8954a, roughness: 0.5, metalness: 0.8 });
+  const radiator = new THREE.MeshStandardMaterial({ color: 0x1c2027, roughness: 0.8, metalness: 0.2, emissive: 0x7a2a08, emissiveIntensity: 0.35 });
+  const accent = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.75, 1).multiplyScalar(2.2) });
+  const alongX = (m: THREE.Object3D) => { m.rotation.z = -Math.PI / 2; return m; };
+  const add = (m: THREE.Object3D, x: number, y = 0, z = 0) => { m.position.set(x, y, z); grp.add(m); return m; };
+  // forward dust shield (relativistic dust impacts are the main hazard)
+  add(alongX(new THREE.Mesh(new THREE.CylinderGeometry(L * 0.012, L * 0.115, L * 0.035, 48), hull)), L * 0.48);
+  add(alongX(new THREE.Mesh(new THREE.CylinderGeometry(L * 0.116, L * 0.116, L * 0.006, 48), dark)), L * 0.462);
+  // habitat module + rotating ring with spokes
+  add(alongX(new THREE.Mesh(new THREE.CylinderGeometry(L * 0.05, L * 0.05, L * 0.17, 32), hull)), L * 0.36);
+  const ring = add(new THREE.Mesh(new THREE.TorusGeometry(L * 0.16, L * 0.018, 12, 64), hull), L * 0.34);
   ring.rotation.y = Math.PI / 2;
-  ring.position.x = L * 0.15;
-  grp.add(ring);
-  for (const s of [-1, 1]) {
-    const rad = new THREE.Mesh(new THREE.BoxGeometry(L * 0.3, L * 0.005, L * 0.12), new THREE.MeshStandardMaterial({ color: 0x3a4250, roughness: 0.7, metalness: 0.3 }));
-    rad.position.set(-L * 0.12, 0, s * L * 0.14);
-    grp.add(rad);
+  for (let k = 0; k < 4; k++) {
+    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(L * 0.005, L * 0.005, L * 0.32, 8), dark);
+    spoke.position.x = L * 0.34;
+    spoke.rotation.x = (k * Math.PI) / 4;
+    grp.add(spoke);
   }
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(L * 0.05, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.8, 1).multiplyScalar(4) }));
-  glow.position.x = -L * 0.5;
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    add(new THREE.Mesh(new THREE.SphereGeometry(L * 0.0045, 8, 6), accent), L * 0.34, Math.cos(a) * L * 0.16, Math.sin(a) * L * 0.16);
+  }
+  // truss spine with three longerons
+  add(alongX(new THREE.Mesh(new THREE.CylinderGeometry(L * 0.012, L * 0.012, L * 0.7, 12), dark)), L * -0.08);
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    add(alongX(new THREE.Mesh(new THREE.CylinderGeometry(L * 0.003, L * 0.003, L * 0.7, 6), hull)), L * -0.08, Math.cos(a) * L * 0.028, Math.sin(a) * L * 0.028);
+  }
+  // propellant tanks in foil
+  for (const x of [L * 0.12, L * -0.02]) {
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      add(new THREE.Mesh(new THREE.SphereGeometry(L * 0.045, 24, 16), foil), x, Math.cos(a) * L * 0.06, Math.sin(a) * L * 0.06);
+    }
+  }
+  // radiators (warm glow: they reject waste heat)
+  for (const sgn of [-1, 1]) {
+    const panel = add(new THREE.Mesh(new THREE.BoxGeometry(L * 0.26, L * 0.004, L * 0.2), radiator), L * -0.22, 0, sgn * L * 0.13);
+    panel.rotation.x = sgn * 0.08;
+  }
+  // drive: bell + emissive throat ("engine" toggles with thrust) + plume
+  add(alongX(new THREE.Mesh(new THREE.CylinderGeometry(L * 0.022, L * 0.065, L * 0.09, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.4, metalness: 0.9, side: THREE.DoubleSide }))), L * -0.46);
+  const glow = new THREE.Group();
   glow.name = "engine";
+  const throat = new THREE.Mesh(new THREE.SphereGeometry(L * 0.03, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.8, 1).multiplyScalar(2) }));
+  throat.position.x = -L * 0.49;
+  glow.add(throat);
+  const plume = new THREE.Mesh(
+    new THREE.ConeGeometry(L * 0.06, L * 0.5, 32, 1, true),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.55, 1), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  plume.rotation.z = Math.PI / 2;
+  plume.position.x = -L * 0.75;
+  glow.add(plume);
   grp.add(glow);
   return grp;
 }

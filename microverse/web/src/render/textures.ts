@@ -63,3 +63,12 @@ export function disposeTextures() {
   for (const t of cache.values()) t.dispose();
   cache.clear();
 }
+
+/** A tiling copy of a cached texture (shares the image; independent repeat). */
+export function tiled(name: string, kind: "color" | "data", repeat: number): THREE.Texture {
+  const t = tex(name, kind).clone();
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.needsUpdate = true;
+  return t;
+}

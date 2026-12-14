@@ -8,8 +8,8 @@ import type { SimOutput } from "../../engines/types";
 import { seriesAt } from "../../sim/playback";
 import { fmtDistance, fmtNum } from "../../core/format";
 import { buildings, dome, rover, solarField, terrainGeometry } from "../models/procedural";
-import { radialTexture } from "../textures";
-import { disposeObject, frameCamera, type HudItem, type LabContext, type PropertyRow, type SceneModule, type Selectable } from "../lab";
+import { radialTexture, tiled } from "../textures";
+import { disposeObject, fitDistance, frameCamera, type HudItem, type LabContext, type PropertyRow, type SceneModule, type Selectable } from "../lab";
 import { getCatalogBody } from "../../catalog/bodies";
 
 const LOOK: Record<string, { a: string; b: string; sky?: [string, string]; relief: number; craters: number }> = {
@@ -51,7 +51,8 @@ export class ColonyScene implements SceneModule {
     const size = 4000;
     const terrain = new THREE.Mesh(
       terrainGeometry(size, ctx.quality === "basic" ? 160 : 320, 7, { relief: look.relief, craters: look.craters, colorA: new THREE.Color(look.a), colorB: new THREE.Color(look.b) }),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+      // regolith detail: tiled bump relief over the vertex palette
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, bumpMap: tiled("rock_bump.jpg", "data", 220), bumpScale: 2.5 }),
     );
     this.group.add(terrain);
     const R = e.domeRadius;
@@ -70,7 +71,7 @@ export class ColonyScene implements SceneModule {
     // sky: atmosphere colour (catalogue) or black with stars; Sun with its real apparent size
     const flux = ctx.out.results.find((r) => r.key === "flux")?.value ?? 1361;
     const solar = Math.sqrt(flux / 1361); // apparent solar diameter ∝ 1/distance
-    if (look.sky && e.hasAtmosphere) {
+    if (look.sky) { // any real atmosphere scatters light into a coloured daytime sky (Mars included)
       ctx.sky.mesh.visible = false;
       this.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(20_000, 32, 16), new THREE.ShaderMaterial({
         uniforms: { top: { value: new THREE.Color(look.sky[1]) }, bottom: { value: new THREE.Color(look.sky[0]) } },
@@ -88,11 +89,12 @@ export class ColonyScene implements SceneModule {
     this.group.add(sunSprite);
     const sun = new THREE.DirectionalLight(0xfff2e0, 3 * Math.min(1.6, Math.max(0.15, flux / 1361) ** 0.5));
     sun.position.copy(sunDir.clone().multiplyScalar(1000));
-    const amb = new THREE.HemisphereLight(look.sky ? new THREE.Color(look.sky[0]) : 0x222233, 0x111111, look.sky && e.hasAtmosphere ? 0.6 : 0.08);
+    const amb = new THREE.HemisphereLight(look.sky ? new THREE.Color(look.sky[0]) : 0x222233, 0x111111, look.sky ? (e.hasAtmosphere ? 0.6 : 0.35) : 0.08);
     this.lights.push(sun, amb);
     ctx.scene.add(this.group, sun, amb);
     // throw: launch from just outside the dome, same direction on both lanes
-    this.launch.set(-R * 0.2, 1.5, R + 30);
+    // throw lane in front of the dome, running away from it so the dome stays in the background
+    this.launch.set(R * 0.5, 1.5, R * 1.35 + 20);
     const pts = (xs: Float64Array, ys: Float64Array, dz: number) => {
       const p: THREE.Vector3[] = [];
       for (let i = 0; i < xs.length; i += Math.max(1, Math.floor(xs.length / 300))) p.push(new THREE.Vector3(this.launch.x + xs[i], this.launch.y + ys[i], this.launch.z + dz));
@@ -145,12 +147,16 @@ export class ColonyScene implements SceneModule {
   cameraPresets() { return [{ id: "throw", label: "Lanzamiento" }, { id: "colony", label: "Colonia" }, { id: "ground", label: "A ras del suelo" }]; }
   applyCameraPreset(id: string, ctx: LabContext) {
     const e = this.out.extra as { range: number; rangeEarth: number; apex: number; domeRadius: number };
-    if (id === "colony") { frameCamera(ctx, e.domeRadius * 5, new THREE.Vector3(0.6, 0.5, 1)); return; }
+    if (id === "colony") { frameCamera(ctx, fitDistance(ctx, e.domeRadius * 1.5, 1.1), new THREE.Vector3(0.6, 0.5, 1)); return; }
     const mid = Math.max(e.range, e.rangeEarth) / 2;
-    const target = new THREE.Vector3(this.launch.x + mid, Math.min(e.apex, mid) * 0.5, this.launch.z);
+    const vHalf = THREE.MathUtils.degToRad(ctx.camera.fov / 2);
+    const hHalf = Math.min(vHalf, Math.atan(Math.tan(vHalf) * ctx.camera.aspect));
+    // side view at eye level: the whole lane fits horizontally, the dome stands in the background
+    const dist = Math.max((mid * 1.2) / Math.tan(hHalf), (e.apex * 1.4) / Math.tan(vHalf), 40);
+    const target = new THREE.Vector3(this.launch.x + mid, Math.max(e.apex * 0.45, 3), this.launch.z);
     ctx.controls.target.copy(target);
-    const dist = Math.max(mid * 2.2, e.apex * 2, 60);
-    ctx.camera.position.copy(target).add(id === "ground" ? new THREE.Vector3(-mid * 1.4, 2, dist * 0.25) : new THREE.Vector3(0, dist * 0.35, dist));
+    ctx.camera.position.copy(target).add(id === "ground" ? new THREE.Vector3(-mid * 1.4, 0, dist * 0.25) : new THREE.Vector3(-mid * 0.15, Math.max(e.apex * 0.25, 4), dist));
+    ctx.camera.position.y = Math.max(ctx.camera.position.y, 2);
     ctx.controls.update();
   }
   legend(): string[] {

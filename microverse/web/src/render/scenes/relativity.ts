@@ -10,7 +10,7 @@ import { fmtDistance, fmtDuration, fmtNum, fmtSpeed } from "../../core/format";
 import { C } from "../../core/constants";
 import { spacecraft } from "../models/procedural";
 import { radialTexture } from "../textures";
-import { disposeObject, frameCamera, type HudItem, type LabContext, type PropertyRow, type SceneModule, type Selectable } from "../lab";
+import { disposeObject, fitDistance, frameCamera, type HudItem, type LabContext, type PropertyRow, type SceneModule, type Selectable } from "../lab";
 
 export class RelativityScene implements SceneModule {
   private group = new THREE.Group();
@@ -95,7 +95,7 @@ export class RelativityScene implements SceneModule {
     this.origin.scale.setScalar(sz);
     ctx.labels.place("origin", this.origin.position.clone().add(new THREE.Vector3(0, sz * 0.4, 0)));
     ctx.labels.place("dest", this.dest.position.clone().add(new THREE.Vector3(0, sz * 0.4, 0)));
-    ctx.labels.place("ship", new THREE.Vector3(0, this.L * 0.22, 0));
+    ctx.labels.place("ship", new THREE.Vector3(0, this.L * 0.24, 0));
   }
 
   selectables(): Selectable[] { return [{ id: "ship", name: "Nave", object: this.ship }]; }
@@ -130,8 +130,8 @@ export class RelativityScene implements SceneModule {
   applyCameraPreset(id: string, ctx: LabContext) {
     const L = this.L;
     if (id === "forward") { frameCamera(ctx, L * 0.9, new THREE.Vector3(-1, 0.18, 0)); ctx.controls.target.set(L * 3, 0, 0); }
-    else if (id === "side") frameCamera(ctx, L * 2.2, new THREE.Vector3(0, 0.15, 1));
-    else frameCamera(ctx, L * 1.6, new THREE.Vector3(-1, 0.35, 0.55));
+    else if (id === "side") frameCamera(ctx, fitDistance(ctx, L * 0.55, 1.1), new THREE.Vector3(0, 0.15, 1));
+    else frameCamera(ctx, fitDistance(ctx, L * 0.5, 1.05), new THREE.Vector3(-1, 0.32, 0.6));
     ctx.controls.update();
   }
 

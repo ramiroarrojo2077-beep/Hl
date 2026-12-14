@@ -10,7 +10,7 @@ import { seriesAt, type Timeline } from "../../sim/playback";
 import { fmtDistance, fmtDuration, fmtNum, fmtSpeed, fmtTemp } from "../../core/format";
 import { atmosphereMaterial, lookFor } from "../materials";
 import { tex } from "../textures";
-import { disposeObject, frameCamera, type HudItem, type LabContext, type PropertyRow, type SceneModule, type Selectable } from "../lab";
+import { disposeObject, fitDistance, frameCamera, type HudItem, type LabContext, type PropertyRow, type SceneModule, type Selectable } from "../lab";
 
 abstract class GlobeBase implements SceneModule {
   protected group = new THREE.Group();
@@ -50,7 +50,7 @@ abstract class GlobeBase implements SceneModule {
     ctx.scene.add(this.group, sun, amb);
     ctx.ecl.uStar.value.set(1.496e5, 0, 0, 696); // virtual Sun far away (no occluders here)
     this.build(ctx);
-    frameCamera(ctx, this.R * 3.4, new THREE.Vector3(0.3, 0.35, 1));
+    frameCamera(ctx, fitDistance(ctx, this.R, 1.3), new THREE.Vector3(0.3, 0.35, 1));
   }
   protected abstract build(ctx: LabContext): void;
   abstract update(f: number, ctx: LabContext): void;
@@ -59,12 +59,12 @@ abstract class GlobeBase implements SceneModule {
   selectables(): Selectable[] { return [{ id: "earth", name: "Tierra", object: this.earth }]; }
   abstract describe(id: string, f: number): PropertyRow[];
   focusTargets() { return [{ id: "earth", name: "Tierra" }]; }
-  setFocus(_id: string, ctx: LabContext) { frameCamera(ctx, this.R * 3.4); }
+  setFocus(_id: string, ctx: LabContext) { frameCamera(ctx, fitDistance(ctx, this.R, 1.3)); }
   cameraPresets() { return [{ id: "globe", label: "Planeta completo" }, { id: "pole", label: "Polo norte" }, { id: "equator", label: "Ecuador de cerca" }]; }
   applyCameraPreset(id: string, ctx: LabContext) {
-    if (id === "pole") frameCamera(ctx, this.R * 3, new THREE.Vector3(0.05, 1, 0.1));
+    if (id === "pole") frameCamera(ctx, fitDistance(ctx, this.R, 1.2), new THREE.Vector3(0.05, 1, 0.1));
     else if (id === "equator") frameCamera(ctx, this.R * 1.9, new THREE.Vector3(1, 0.05, 0.3));
-    else frameCamera(ctx, this.R * 3.4, new THREE.Vector3(0.3, 0.35, 1));
+    else frameCamera(ctx, fitDistance(ctx, this.R, 1.3), new THREE.Vector3(0.3, 0.35, 1));
   }
   dispose() {
     disposeObject(this.group);
@@ -249,7 +249,7 @@ export class ThermoScene extends GlobeBase {
     this.spin.rotation.y = ctx.clock * 0.05; // cosmetic slow turn so the whole globe is visible
     // ice-covered fraction of the surface → latitude of the ice line (area above |φ| is 1 − sin|φ|)
     const frac = Math.min(1, Math.max(0, seriesAt(this.s.ice, f)));
-    (this.ice.material as THREE.ShaderMaterial).uniforms.uSinLat.value = 1 - frac;
+    (this.ice.material as THREE.ShaderMaterial).uniforms.uSinLat.value = frac >= 0.999 ? -0.1 : 1 - frac; // fully frozen: no ice edge at all
   }
 
   hud(f: number): HudItem[] {
