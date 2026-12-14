@@ -66,6 +66,15 @@ export function describeOp(op: PatchOp, spec: ScenarioSpec): string {
   }
 }
 
+/** Adding/removing bodies breaks the one-to-one control run; the comparison is turned off and reported. */
+function dropControlBodies(m: { controlBodies?: unknown; baseline: boolean }, notes: string[]) {
+  if (m.controlBodies) {
+    m.controlBodies = undefined;
+    m.baseline = false;
+    notes.push("la comparación con el sistema real se desactiva porque cambió la lista de cuerpos");
+  }
+}
+
 export function applyPatch(spec: ScenarioSpec, ops: unknown[], label?: string): PatchResult {
   const errors: string[] = [];
   const descriptions: string[] = [];
@@ -99,6 +108,7 @@ export function applyPatch(spec: ScenarioSpec, ops: unknown[], label?: string): 
     if (op.op === "add-body") {
       if (m.bodies.some((b) => b.id === op.body.id)) op.body.id = `${op.body.id}-${m.bodies.length + 1}`.slice(0, 40);
       m.bodies.push(op.body);
+      dropControlBodies(m, descriptions);
       descriptions.push(describeOp(op, spec));
       continue;
     }
@@ -110,6 +120,8 @@ export function applyPatch(spec: ScenarioSpec, ops: unknown[], label?: string): 
     if (op.op === "remove-body") {
       if (m.bodies.length <= 1) { errors.push("No se puede quitar el último cuerpo."); continue; }
       m.bodies = m.bodies.filter((b) => b.id !== op.body);
+      if (m.focus === op.body) m.focus = undefined;
+      dropControlBodies(m, descriptions);
       descriptions.push(describeOp(op, spec));
       continue;
     }

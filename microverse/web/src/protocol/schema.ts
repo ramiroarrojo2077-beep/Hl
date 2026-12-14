@@ -91,6 +91,8 @@ export const OrbitalModel = z.object({
   decay: z.object({ body: Id, primary: Id, timescale: pos(1e13) }).optional(),
   /** Run a control simulation without the hypothetical change, to compare. */
   baseline: z.boolean().default(false),
+  /** Bodies of the control run when they differ from `bodies` (e.g. the real, unmodified system). Same ids, same order. */
+  controlBodies: z.array(BodySpec).max(40).optional(),
   /** Simulated time to keep running after the first collision. */
   afterImpact: z.number().min(0).max(1e9).default(6 * 3600),
   maxFragments: z.number().int().min(0).max(4000).default(600),
@@ -217,6 +219,8 @@ export function semanticChecks(s: ScenarioSpec): string[] {
     if (m.frameCenter !== "barycenter" && !ids.has(m.frameCenter)) errs.push(`marco de referencia desconocido: ${m.frameCenter}`);
     if (m.removeBody && !ids.has(m.removeBody.id)) errs.push(`removeBody: cuerpo desconocido ${m.removeBody.id}`);
     if (m.decay && (!ids.has(m.decay.body) || !ids.has(m.decay.primary))) errs.push("decay: cuerpos desconocidos");
+    if (m.controlBodies && (m.controlBodies.length !== m.bodies.length || m.controlBodies.some((b, i) => b.id !== m.bodies[i].id)))
+      errs.push("controlBodies debe tener los mismos cuerpos, en el mismo orden, que bodies");
     if (m.integrator !== "dopri5" && m.duration / m.timestep > 5e6) errs.push("demasiados pasos de integración: aumentar el paso temporal");
   }
   if (m.engine === "relativity" && m.profile === "cruise" && m.beta <= 0) errs.push("la velocidad debe ser mayor que 0");

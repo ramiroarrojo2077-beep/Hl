@@ -112,7 +112,8 @@ function runCore(
   shouldCancel: () => boolean,
 ): CoreResult {
   const t0wall = performance.now();
-  const model = spec.model;
+  // the control run integrates the real system when the scenario provides it
+  const model = control && spec.model.controlBodies ? { ...spec.model, bodies: spec.model.controlBodies } : spec.model;
   const info = massiveInfo(model);
   const resolved = resolveBodies(model);
   const Nm = resolved.length;
@@ -890,8 +891,9 @@ export function runOrbital(spec: ScenarioSpec & { model: OrbitalModel }, progres
   if (pair) {
     const s = series.find((x) => x.key === "separation")!.values;
     const v = series.find((x) => x.key === "relSpeed")!.values;
-    push({ key: "d0", label: "Distancia inicial (centro a centro)", value: s[0], unit: "m", display: fmtDistance(s[0]) });
-    push({ key: "v0", label: "Velocidad relativa inicial", value: v[0], unit: "m/s", display: fmtSpeed(v[0]) });
+    const [pa, pb] = pair.map((id) => model.bodies[idx.get(id)!].name);
+    push({ key: "d0", label: `Distancia inicial ${pa}–${pb} (centro a centro)`, value: s[0], unit: "m", display: fmtDistance(s[0]) });
+    push({ key: "v0", label: `Velocidad relativa inicial ${pa}–${pb}`, value: v[0], unit: "m/s", display: fmtSpeed(v[0]) });
   }
   const imp = main.extra.impacts[0];
   if (imp) {
@@ -940,6 +942,7 @@ export function runOrbital(spec: ScenarioSpec & { model: OrbitalModel }, progres
     s.values.forEach((x) => (m = Math.min(m, x)));
     push({ key: "minSep", label: "Distancia mínima", value: m, unit: "m", display: fmtDistance(m) });
   }
+  if (control) controlComparison(spec, main, control, frameTimes, push);
   push({ key: "simTime", label: "Tiempo simulado", value: frameTimes[F - 1], unit: "s", display: fmtDuration(frameTimes[F - 1]) });
 
   const d = main.diagnostics;
@@ -978,6 +981,82 @@ function packParticles(p: NonNullable<CoreResult["particles"]>): ParticleSet {
   const birth = new Float32Array(p.count).fill(Infinity);
   birth.set(p.birth);
   return { count: p.count, startFrame: p.startFrame, pos, mass, size, birth };
+}
+
+/** Osculating two-body elements of body i around body j at frame f. */
+function osculating(tracks: CoreResult["tracks"], i: number, j: number, f: number, mu: number) {
+  const r = [0, 1, 2].map((k) => tracks[i].pos[3 * f + k] - tracks[j].pos[3 * f + k]) as V3;
+  const v = [0, 1, 2].map((k) => tracks[i].vel[3 * f + k] - tracks[j].vel[3 * f + k]) as V3;
+  const rn = norm(r);
+  const v2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2;
+  const energy = v2 / 2 - mu / rn;
+  const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]];
+  const h2 = h[0] ** 2 + h[1] ** 2 + h[2] ** 2;
+  const e = Math.sqrt(Math.max(0, 1 + (2 * energy * h2) / (mu * mu)));
+  const a = energy < 0 ? -mu / (2 * energy) : Infinity;
+  return { a, e, peri: a * (1 - e), apo: energy < 0 ? a * (1 + e) : Infinity, bound: energy < 0, r: rn };
+}
+
+/** Quantitative differences between the hypothetical run and the control (real) system. */
+function controlComparison(
+  spec: ScenarioSpec & { model: OrbitalModel },
+  main: CoreResult,
+  control: CoreResult,
+  frameTimes: Float64Array,
+  push: (r: Omit<ResultItem, "origin"> & { origin?: ResultItem["origin"] }) => void,
+) {
+  const model = spec.model;
+  const F = frameTimes.length - 1;
+  const T = frameTimes[F];
+  const removed = model.removeBody?.id;
+  const sunIdx = model.bodies.findIndex((b) => b.kind === "star");
+  const cF = control.frameTimes.length - 1;
+  const ranked: { i: number; d: number }[] = [];
+  model.bodies.forEach((b, i) => {
+    if (b.id === removed || b.kind === "star") return;
+    const pm = main.tracks[i].pos, pc = control.tracks[i].pos;
+    if (Number.isNaN(pm[3 * F]) || Number.isNaN(pc[3 * cF])) return;
+    // displacement relative to the Sun (or barycentre) so a common drift does not count
+    const ref = sunIdx >= 0 ? sunIdx : -1;
+    const rel = (tr: CoreResult["tracks"], g: number, k: number) => tr[i].pos[3 * g + k] - (ref >= 0 ? tr[ref].pos[3 * g + k] : 0);
+    const d = Math.hypot(rel(main.tracks, F, 0) - rel(control.tracks, cF, 0), rel(main.tracks, F, 1) - rel(control.tracks, cF, 1), rel(main.tracks, F, 2) - rel(control.tracks, cF, 2));
+    ranked.push({ i, d });
+  });
+  ranked.sort((a, b) => b.d - a.d);
+  for (const { i, d } of ranked.slice(0, 6)) {
+    push({ key: `disp:${model.bodies[i].id}`, label: `${model.bodies[i].name}: desvío respecto del sistema real tras ${fmtDuration(T)}`, value: d, unit: "m", display: fmtDistance(d) });
+  }
+  if (sunIdx < 0) return;
+  const muSun = G * model.bodies[sunIdx].mass;
+  const removedSpec = model.bodies.find((b) => b.id === removed);
+  model.bodies.forEach((b, i) => {
+    if (i === sunIdx || b.id === removed) return;
+    const primary = b.initial.type === "orbit" ? b.initial.primary : null;
+    const freed = !!removed && primary === removed;
+    const isPlanet = primary === model.bodies[sunIdx].id;
+    if (!freed && !(isPlanet && ["earth", "saturn", "mars"].includes(b.catalogId ?? ""))) return;
+    if (Number.isNaN(main.tracks[i].pos[3 * F])) return;
+    const em = osculating(main.tracks, i, sunIdx, F, muSun + G * b.mass);
+    if (freed) {
+      push({
+        key: `freed:${b.id}`,
+        label: em.bound ? `${b.name} (antes luna de ${removedSpec?.name}) ahora orbita al Sol` : `${b.name} (antes luna de ${removedSpec?.name})`,
+        value: em.e,
+        unit: "",
+        display: em.bound ? `perihelio ${fmtDistance(em.peri)}, afelio ${fmtDistance(em.apo)} (e = ${fmtNum(em.e, 3)})` : `queda en órbita hiperbólica (e = ${fmtNum(em.e, 3)}): escapa del Sistema Solar`,
+      });
+    } else {
+      const ec = osculating(control.tracks, i, sunIdx, cF, muSun + G * b.mass);
+      push({
+        key: `da:${b.id}`,
+        label: `${b.name}: cambio del semieje mayor de la órbita`,
+        value: em.a - ec.a,
+        unit: "m",
+        display: `${em.a - ec.a >= 0 ? "+" : "−"}${fmtDistance(Math.abs(em.a - ec.a))} (${fmtNum((100 * (em.a - ec.a)) / ec.a, 3)} %)`,
+      });
+      push({ key: `de:${b.id}`, label: `${b.name}: excentricidad (real → hipotética)`, value: em.e - ec.e, unit: "", display: `${fmtNum(ec.e, 4)} → ${fmtNum(em.e, 4)}` });
+    }
+  });
 }
 
 function gravityOffResults(

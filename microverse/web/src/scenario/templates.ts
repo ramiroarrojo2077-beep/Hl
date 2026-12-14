@@ -486,48 +486,57 @@ function buildModifyBody(req: TemplateRequest): ScenarioSpec {
   const c = requireCatalogBody(id);
   const k = req.knobs;
   const mf = k.massFactor ?? 1, rf = k.radiusFactor ?? 1, df = k.distanceFactor ?? 1, sf = k.speedFactor ?? 1;
-  let bodies: BodySpec[];
   let frameCenter: string;
   let duration: number;
-  if (id === "earth") {
-    bodies = [
-      bodyFromCatalog("sun", { type: "origin" }),
-      bodyFromCatalog("earth", catalogOrbit(c, c.orbit!.a * df), { mass: c.mass * mf, radius: c.radius * rf }),
-      bodyFromCatalog("moon", catalogOrbit(requireCatalogBody("moon"))),
-    ];
-    frameCenter = "earth";
-    duration = (k.days ?? 120) * DAY;
-  } else if (id === "moon") {
-    const moon = requireCatalogBody("moon");
-    bodies = [
-      bodyFromCatalog("earth", { type: "origin" }),
-      bodyFromCatalog("moon", { type: "orbit", primary: "earth", a: moon.orbit!.a * df, e: moon.orbit!.e, i: 0, node: 0, peri: 0, meanAnomaly: 0 }, { mass: moon.mass * mf, radius: moon.radius * rf }),
-    ];
-    frameCenter = "earth";
-    duration = (k.days ?? 90) * DAY;
-  } else {
-    const prim = c.orbit?.primary ?? "sun";
-    bodies = [bodyFromCatalog(prim, { type: "origin" }), bodyFromCatalog(id, catalogOrbit(c, (c.orbit?.a ?? 1e9) * df), { mass: c.mass * mf, radius: c.radius * rf })];
-    frameCenter = prim;
-    const P = c.orbit ? 2 * Math.PI * Math.sqrt(((c.orbit.a * df) ** 3) / (G * requireCatalogBody(prim).mass)) : YEAR;
-    duration = k.days ? k.days * DAY : Math.min(3 * P, 30 * YEAR);
-  }
-  if (sf !== 1) {
-    // scale orbital speed: convert orbit initial state into explicit approach-less state later by the resolver
-    for (const b of bodies) {
-      if (b.id === id && b.initial.type === "orbit") {
-        // A speed factor changes the orbit shape: v' = sf v at the same point. Equivalent elements:
-        const a = b.initial.a;
-        const mu = G * (bodies.find((x) => x.id === (b.initial as { primary: string }).primary)!.mass + b.mass);
-        const r = a * (1 - b.initial.e); // start at pericentre
-        const v = Math.sqrt(mu * (2 / r - 1 / a)) * sf;
-        const aNew = 1 / (2 / r - (v * v) / mu);
-        if (aNew > 0) {
-          const eNew = Math.min(0.99, Math.abs(1 - r / aNew));
-          b.initial = { ...b.initial, a: aNew, e: eNew, meanAnomaly: sf >= 1 ? 0 : 180 };
+  const makeBodies = (mf: number, rf: number, df: number, sf: number): BodySpec[] => {
+    let bodies: BodySpec[];
+    if (id === "earth") {
+      bodies = [
+        bodyFromCatalog("sun", { type: "origin" }),
+        bodyFromCatalog("earth", catalogOrbit(c, c.orbit!.a * df), { mass: c.mass * mf, radius: c.radius * rf }),
+        bodyFromCatalog("moon", catalogOrbit(requireCatalogBody("moon"))),
+      ];
+    } else if (id === "moon") {
+      const moon = requireCatalogBody("moon");
+      bodies = [
+        bodyFromCatalog("earth", { type: "origin" }),
+        bodyFromCatalog("moon", { type: "orbit", primary: "earth", a: moon.orbit!.a * df, e: moon.orbit!.e, i: 0, node: 0, peri: 0, meanAnomaly: 0 }, { mass: moon.mass * mf, radius: moon.radius * rf }),
+      ];
+    } else {
+      const prim = c.orbit?.primary ?? "sun";
+      bodies = [bodyFromCatalog(prim, { type: "origin" }), bodyFromCatalog(id, catalogOrbit(c, (c.orbit?.a ?? 1e9) * df), { mass: c.mass * mf, radius: c.radius * rf })];
+    }
+    if (sf !== 1) {
+      // A speed factor changes the orbit shape: v' = sf·v at pericentre, same position.
+      for (const b of bodies) {
+        if (b.id === id && b.initial.type === "orbit") {
+          const ini = b.initial;
+          const mu = G * (bodies.find((x) => x.id === ini.primary)!.mass + b.mass);
+          const r = ini.a * (1 - ini.e);
+          const v = Math.sqrt(mu * (2 / r - 1 / ini.a)) * sf;
+          const aNew = 1 / (2 / r - (v * v) / mu);
+          if (aNew > 0) {
+            const eNew = Math.min(0.99, Math.abs(1 - r / aNew));
+            // slower than at pericentre → the same point becomes the apocentre: rotate the periapsis by 180°
+            b.initial = sf >= 1
+              ? { ...ini, a: aNew, e: eNew, meanAnomaly: 0 }
+              : { ...ini, a: aNew, e: eNew, meanAnomaly: 180, peri: (ini.peri + 180) % 360 };
+          }
         }
       }
     }
+    return bodies;
+  };
+  const bodies = makeBodies(mf, rf, df, sf);
+  const controlBodies = makeBodies(1, 1, 1, 1);
+  if (id === "earth" || id === "moon") {
+    frameCenter = "earth";
+    duration = (k.days ?? (id === "earth" ? 120 : 90)) * DAY;
+  } else {
+    const prim = c.orbit?.primary ?? "sun";
+    frameCenter = prim;
+    const P = c.orbit ? 2 * Math.PI * Math.sqrt(((c.orbit.a * df) ** 3) / (G * requireCatalogBody(prim).mass)) : YEAR;
+    duration = k.days ? k.days * DAY : Math.min(3 * P, 30 * YEAR);
   }
   const changes: string[] = [];
   if (mf !== 1) changes.push(`masa × ${fmtNum(mf)}`);
@@ -541,7 +550,7 @@ function buildModifyBody(req: TemplateRequest): ScenarioSpec {
     category: "astronomia",
     model: orbital({
       bodies, duration, integrator: "dopri5", timestep: 3600, tolerance: 1e-10, collisions: "fragment",
-      rocheDisruption: true, frameCenter, focus: id, baseline: true,
+      rocheDisruption: true, frameCenter, focus: id, baseline: true, controlBodies,
     }),
     validation: "approximate",
     assumptions: [
