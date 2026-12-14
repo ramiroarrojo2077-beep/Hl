@@ -40,8 +40,11 @@ export class ColonyScene implements SceneModule {
   private xs!: Float64Array; private ys!: Float64Array; private xe!: Float64Array; private ye!: Float64Array;
   private bodyName = "";
 
+  private ctx?: LabContext;
+
   init(ctx: LabContext) {
     this.out = ctx.out;
+    this.ctx = ctx;
 
     const e = ctx.out.extra as { body: string; xs: Float64Array; ys: Float64Array; xe: Float64Array; ye: Float64Array; range: number; rangeEarth: number; apex: number; domeRadius: number; population: number; hasAtmosphere: boolean; crushed: boolean };
     this.xs = e.xs; this.ys = e.ys; this.xe = e.xe; this.ye = e.ye;
@@ -168,5 +171,6 @@ export class ColonyScene implements SceneModule {
   dispose() {
     disposeObject(this.group);
     for (const l of this.lights) l.parent?.remove(l);
+    if (this.ctx) { this.ctx.scene.fog = null; this.ctx.sky.mesh.visible = true; }
   }
 }

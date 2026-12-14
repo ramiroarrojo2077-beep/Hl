@@ -282,6 +282,10 @@ export class LabRenderer {
 
   load(module: SceneModule, out: SimOutput, spec: ScenarioSpec, tl: Timeline) {
     this.unload();
+    // shared state a previous scene may have changed
+    this.sky.uniforms.uBeta.value = 0;
+    this.sky.mesh.visible = true;
+    this.scene.fog = null;
     this.module = module;
     this.ctx = {
       scene: this.scene, camera: this.camera, controls: this.controls, renderer: this.renderer,

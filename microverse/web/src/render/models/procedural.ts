@@ -161,7 +161,8 @@ export function solarField(area: number, seed: number): THREE.Group {
   const panel = 10; // m per panel side
   const n = Math.min(4000, Math.max(1, Math.round(area / (panel * panel))));
   const cols = Math.ceil(Math.sqrt(n));
-  const mat = new THREE.MeshStandardMaterial({ color: 0x1b2f5c, roughness: 0.25, metalness: 0.6, emissive: 0x050a18 });
+  // low metalness: with a black (airless) sky a mirror-like panel would read as a hole in the ground
+  const mat = new THREE.MeshStandardMaterial({ color: 0x2f4f8f, roughness: 0.4, metalness: 0.15, emissive: 0x0a1630 });
   const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(panel * 0.92, 0.2, panel * 0.92), mat, n);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.4);
   for (let i = 0; i < n; i++) {

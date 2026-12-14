@@ -160,6 +160,8 @@ function LabView({ exp }: { exp: Experiment }) {
     narration: (on) => updateSettings({ narration: on }),
   };
 
+  if (import.meta.env.DEV) (window as unknown as { __mvLab?: unknown }).__mvLab = { handle, pb: pbRef.current, events: exp.out.events, end: tl.frameTimes[tl.n - 1] };
+
   const togglePlay = () => {
     const p = pbRef.current;
     if (!p) return;
