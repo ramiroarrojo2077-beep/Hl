@@ -1,2 +1,6 @@
 node_modules/
 .env
+microverse/web/dist/
+microverse/android/build/
+*.jks
+!microverse/android/debug.keystore.README
