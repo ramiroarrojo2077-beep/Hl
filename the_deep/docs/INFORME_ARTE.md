@@ -99,5 +99,23 @@ partículas de ambiente ≤ 30, filtro *nearest* en todo.
 
 Proporciones probadas (capturas reales): 20:9 (vista 355×160), 16:9 (284×160) y 4:3 (240×180).
 
+## 8. Pruebas automáticas (v1.3)
+
+Batería final con el código de esta versión: 62 (normal), 49 (exploración), 30 (finales),
+114 (partida completa), 16 + 16 + 16 (los tres finales desde el capítulo 6), 21 (secundarias),
+7 (radio) y 32 (centinelas) comprobaciones, todas bien; pantalla de título táctil bien.
+
+- **Corregido al probar:** un golpe recibido en el borde de la arena de un centinela te
+  empujaba afuera, y eso reiniciaba la pelea. Ahora el empujón no te saca de la arena.
+  Hay una prueba nueva que lo reproduce (fallaba antes del arreglo y pasa después).
+- **Ajustado en la prueba de centinelas:** las criaturas salvajes de la Estación Olvidada
+  a veces se cruzaban en la línea del arpón. El juego hace lo correcto (las asusta y el
+  arpón vuelve), pero la prueba fallaba. Ahora reintenta o aparta esas criaturas, y
+  registra cuántas había.
+- **Intermitente, sin arreglar:** el modo de criaturas falló una vez de seis (27/27 las
+  otras cinco). Las dos comprobaciones que fallaron (el pez rezagado alcanza al cardumen
+  en 8 s; el dragón paciente queda a más de 20 px) dependen del deambular al azar. El
+  reposo animado de v1.3 solo cambia el dibujo, no el movimiento.
+
 **No probado en un dispositivo Android real** (no hay uno disponible en este entorno): la
 APK se compila, se firma y se verifica, pero los FPS en teléfono no están medidos.
