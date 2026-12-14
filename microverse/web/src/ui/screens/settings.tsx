@@ -25,7 +25,7 @@ export function Settings() {
     const k = key.trim();
     if (!k) return;
     if (!/^sk-ant-[\w-]{20,}$/.test(k)) toast("La clave no tiene el formato habitual (sk-ant-…). Se guarda igual; probá la conexión.", "warn");
-    storage.setApiKey(k);
+    if (!storage.setApiKey(k)) { toast("No se pudo guardar la clave de forma segura en este dispositivo.", "error"); return; }
     setKey("");
     setHasKey(true);
     toast(secrets.secure() ? "Clave guardada cifrada en el dispositivo." : "Clave guardada en este navegador.", "ok");
@@ -129,10 +129,11 @@ export function Settings() {
         <div class="field">
           <label for="remote">URL del servidor de simulación MICROVERSE</label>
           <div class="row">
-            <input id="remote" class="input grow" type="url" placeholder="http://192.168.0.10:8787" value={s.remoteUrl} onInput={(e) => updateSettings({ remoteUrl: (e.target as HTMLInputElement).value.trim() })} />
+            <input id="remote" class="input grow" type="url" placeholder={isAndroid() ? "https://mi-servidor.example:8787" : "http://localhost:8787"} value={s.remoteUrl} onInput={(e) => updateSettings({ remoteUrl: (e.target as HTMLInputElement).value.trim() })} />
             <button class="btn small" disabled={!s.remoteUrl} onClick={testRemote}>Probar</button>
           </div>
           <div class="tiny dim">Ejecuta los mismos motores en una computadora (ver BUILD.md). Si no responde, se calcula en el dispositivo. {remoteState}</div>
+          {isAndroid() && /^http:\/\//i.test(s.remoteUrl) && <Notice kind="warn">La app de Android solo se conecta por https (no envía datos sin cifrar). Iniciá el servidor con certificado (TLS_CERT y TLS_KEY) o detrás de un proxy https.</Notice>}
         </div>
       </div>
 
@@ -141,7 +142,7 @@ export function Settings() {
         <button class="list-item" onClick={() => setConfirmClear(true)}><Icon name="trash" /><span class="grow">Borrar experimentos guardados, recientes y ajustes</span></button>
         <button class="list-item" onClick={() => setAbout(true)}><Icon name="info" /><span class="grow">Acerca de MICROVERSE y sus modelos</span></button>
       </div>
-      <p class="tiny dim center" style="margin-top:16px">Versión {appVersion()} · memoria disponible ≈ {deviceMemoryMB() || "?"} MB · {isAndroid() ? "app Android" : "web"}</p>
+      <p class="tiny dim center" style="margin-top:16px">Versión {appVersion()} · memoria del dispositivo ≈ {deviceMemoryMB() || "?"} MB · {isAndroid() ? "app Android" : "web"}</p>
 
       {confirmClear && (
         <Modal title="¿Borrar todos los datos?" onClose={() => setConfirmClear(false)}>

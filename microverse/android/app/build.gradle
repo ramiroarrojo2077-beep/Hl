@@ -1,0 +1,82 @@
+// Android Studio / Gradle build. The same app can be built without Gradle by
+// android/tools/build-apk.sh, which reads applicationId, versions and SDK levels from this file.
+plugins {
+    id "com.android.application"
+}
+
+def webDir = file("../../web")
+def webAssets = layout.buildDirectory.dir("generated/webassets")
+
+android {
+    namespace "com.microverse.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.microverse.app"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        // Development key shipped with the repo so debug/release builds install over each other.
+        // For a store release pass your own: -Pmv.keystore=... -Pmv.storePass=... -Pmv.keyAlias=... -Pmv.keyPass=...
+        mv {
+            storeFile file(project.findProperty("mv.keystore") ?: "../keystore/microverse-dev.jks")
+            storePassword project.findProperty("mv.storePass") ?: "microverse-dev"
+            keyAlias project.findProperty("mv.keyAlias") ?: "microverse"
+            keyPassword project.findProperty("mv.keyPass") ?: "microverse-dev"
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.mv
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.mv
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += webAssets
+        }
+    }
+
+    androidResources {
+        // keep every file of the web bundle (aapt drops names starting with "_" by default)
+        ignoreAssetsPattern "!.svn:!.git:.*:!CVS:!thumbs.db:!picasa.ini:!*.scc:*~"
+        noCompress "jpg", "png", "woff", "woff2"
+    }
+}
+
+// Build the TypeScript lab (Vite) and stage it as assets/www.
+def npm = System.getProperty("os.name").toLowerCase().contains("windows") ? "npm.cmd" : "npm"
+tasks.register("npmInstall", Exec) {
+    workingDir webDir
+    onlyIf { !new File(webDir, "node_modules").exists() }
+    commandLine npm, "ci"
+}
+tasks.register("buildWeb", Exec) {
+    dependsOn "npmInstall"
+    workingDir webDir
+    inputs.dir(new File(webDir, "src"))
+    inputs.dir(new File(webDir, "public"))
+    inputs.file(new File(webDir, "package.json"))
+    outputs.dir(new File(webDir, "dist"))
+    commandLine npm, "run", "build"
+}
+tasks.register("syncWebAssets", Sync) {
+    dependsOn "buildWeb"
+    from(new File(webDir, "dist"))
+    into(webAssets.map { it.dir("www") })
+}
+tasks.named("preBuild") { dependsOn "syncWebAssets" }

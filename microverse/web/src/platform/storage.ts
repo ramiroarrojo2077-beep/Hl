@@ -70,9 +70,11 @@ export const storage = {
   apiKey(): string {
     return secrets.get("anthropic_api_key") ?? "";
   },
-  setApiKey(k: string) {
-    if (k.trim()) secrets.set("anthropic_api_key", k.trim());
-    else secrets.remove("anthropic_api_key");
+  /** Returns false if the key could not be stored. */
+  setApiKey(k: string): boolean {
+    if (k.trim()) return secrets.set("anthropic_api_key", k.trim());
+    secrets.remove("anthropic_api_key");
+    return true;
   },
   recents(): string[] {
     return read<string[]>(K.recents, []);

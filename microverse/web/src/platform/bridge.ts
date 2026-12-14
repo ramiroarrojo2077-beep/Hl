@@ -13,7 +13,8 @@ interface NativeApi {
   ttsSpeak(text: string, id: string, rate: number): void;
   ttsStop(): void;
   secretGet(key: string): string | null;
-  secretSet(key: string, value: string): void;
+  /** false when the Keystore could not encrypt the value (nothing was stored). */
+  secretSet(key: string, value: string): boolean;
   secretDelete(key: string): void;
   share(title: string, text: string): void;
   shareImage(dataUrl: string, title: string): void;
@@ -270,10 +271,11 @@ export const secrets = {
     if (n) return n.secretGet(key);
     return localStorage.getItem(SECRET_PREFIX + key);
   },
-  set(key: string, value: string) {
+  /** Returns false if the value could not be stored. */
+  set(key: string, value: string): boolean {
     const n = native();
     if (n) return n.secretSet(key, value);
-    localStorage.setItem(SECRET_PREFIX + key, value);
+    try { localStorage.setItem(SECRET_PREFIX + key, value); return true; } catch { return false; }
   },
   remove(key: string) {
     const n = native();
@@ -306,7 +308,7 @@ export async function shareImage(dataUrl: string, title: string): Promise<"share
 }
 
 export const appVersion = () => native()?.appVersion() ?? "web";
-/** Device memory class in MB (Android ActivityManager), or a browser estimate. */
+/** Total device RAM in MB (Android ActivityManager.MemoryInfo.totalMem), or the browser's navigator.deviceMemory estimate. */
 export function deviceMemoryMB(): number {
   const n = native();
   if (n) return n.memoryClass();

@@ -26,8 +26,11 @@ export class SimRunner {
   private worker?: Worker;
   private pending?: { id: number; reject: (e: Error) => void };
   private abort?: AbortController;
+  /** Set when the worker script could not even start (e.g. a WebView that blocks module workers). */
+  private workersBroken = false;
 
   private spawn(): Worker | undefined {
+    if (this.workersBroken) return undefined;
     if (this.worker) return this.worker;
     try {
       this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
@@ -63,7 +66,9 @@ export class SimRunner {
     const id = ++seq;
     return new Promise<SimOutput>((resolve, reject) => {
       this.pending = { id, reject };
+      let heard = false;
       w.onmessage = (ev: MessageEvent) => {
+        heard = true;
         const m = ev.data;
         if (m.id !== id) return;
         if (m.type === "progress") opts.onProgress?.(m.fraction, m.message);
@@ -81,6 +86,12 @@ export class SimRunner {
         this.worker?.terminate();
         this.worker = undefined;
         const msg = ev.message || "";
+        if (!heard && !/memory|allocation|Array buffer/i.test(msg)) {
+          // the worker never started: compute on the main thread instead of failing
+          this.workersBroken = true;
+          resolve(this.runInline(spec, opts));
+          return;
+        }
         reject(new RunError(/memory|allocation|Array buffer/i.test(msg) ? "Memoria insuficiente para esta simulación. Probá con calidad Básica." : `El cálculo falló: ${msg || "error desconocido"}`, /memory|allocation/i.test(msg) ? "memory" : "crash"));
       };
       w.postMessage({ type: "run", id, spec });

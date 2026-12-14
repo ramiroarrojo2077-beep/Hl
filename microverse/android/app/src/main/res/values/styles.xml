@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mv_bg">#FF05070B</color>
+    <color name="mv_icon_bg">#FF0A1424</color>
+    <style name="Theme.Microverse" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/mv_bg</item>
+        <item name="android:colorBackground">@color/mv_bg</item>
+        <item name="android:colorPrimary">#FF0B0F16</item>
+        <item name="android:colorPrimaryDark">#FF05070B</item>
+        <item name="android:colorAccent">#FF2F8CFF</item>
+        <item name="android:statusBarColor">#FF05070B</item>
+        <item name="android:navigationBarColor">#FF05070B</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

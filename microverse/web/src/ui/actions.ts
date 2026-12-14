@@ -68,7 +68,7 @@ export async function runScenario(spec: ScenarioSpec, plan: RunPlan = {}): Promi
   const cost = estimateCost(v.value);
   const mem = deviceMemoryMB();
   let s = v.value;
-  if (cost.heavy && mem && mem < 192 && s.complexity === "advanced") {
+  if (cost.heavy && mem && mem < 3072 && s.complexity === "advanced") {
     s = { ...s, complexity: "intermediate" };
     toast("Memoria del dispositivo limitada: se usa el nivel Intermedio para esta simulación.", "warn");
   }

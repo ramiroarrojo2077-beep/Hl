@@ -1,6 +1,11 @@
 node_modules/
 .env
 microverse/web/dist/
+microverse/web/dist-server/
 microverse/android/build/
+microverse/android/app/build/
+microverse/android/.gradle/
+microverse/android/local.properties
 *.jks
-!microverse/android/debug.keystore.README
+# development signing key (public password, documented in BUILD.md) so builds install over each other
+!microverse/android/keystore/microverse-dev.jks

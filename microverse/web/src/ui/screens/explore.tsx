@@ -36,8 +36,15 @@ export function Explore() {
     }
     return m;
   }, []);
-  const needle = q.trim().toLowerCase();
-  const list = LIBRARY.filter((e) => (cat === "all" || e.category === cat) && (!needle || `${e.title} ${e.description} ${e.variables.join(" ")}`.toLowerCase().includes(needle)));
+  // accent-insensitive search over the text, the category and the physics engine that runs it
+  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const needle = fold(q.trim());
+  const engineWords: Record<string, string> = { relativity: "relatividad einstein velocidad de la luz", orbital: "gravedad orbita impacto", rotation: "rotacion dia viento", thermo: "clima temperatura energia", colony: "colonia gravedad planeta" };
+  const haystack = (e: (typeof LIBRARY)[number]) => {
+    const eng = specs.get(e.id)?.model.engine ?? "";
+    return fold(`${e.title} ${e.question} ${e.description} ${e.variables.join(" ")} ${CATEGORY_LABELS[e.category]} ${ENGINE_LABEL[eng] ?? ""} ${engineWords[eng] ?? ""}`);
+  };
+  const list = LIBRARY.filter((e) => (cat === "all" || e.category === cat) && (!needle || needle.split(/\s+/).every((w) => haystack(e).includes(w))));
   const cats = Object.keys(CATEGORY_LABELS) as Category[];
 
   return (

@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "textures": "node scripts/gen-textures.mjs",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.cjs",
+    "thumbs": "node scripts/thumbs.cjs",
+    "build:server": "vite build --ssr server/main.ts --outDir dist-server --emptyOutDir",
+    "server": "node dist-server/main.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

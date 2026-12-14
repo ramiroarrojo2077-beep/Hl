@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MICROVERSE</string>
+    <string name="webview_missing">MICROVERSE necesita Android System WebView actualizado. Actualizalo desde Google Play e intentá de nuevo.</string>
+    <string name="renderer_restart">El motor gráfico se reinició para liberar memoria.</string>
+    <string name="share_title">Compartir</string>
+    <string name="no_app_for_link">No hay una app para abrir este enlace.</string>
+</resources>
