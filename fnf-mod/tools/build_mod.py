@@ -305,6 +305,17 @@ def build_zip() -> Path:
         for f in sorted(MOD.rglob("*")):
             if f.is_file():
                 z.write(f, f.relative_to(MOD).as_posix())
+    # Alternativa para descomprimir a mano dentro de mods/: trae la carpeta kairo/
+    # adentro, con entradas explícitas para cada carpeta (algunos exploradores de
+    # Android aplanan todo si no las encuentran).
+    with zipfile.ZipFile(dist / "kairo-carpeta.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(zipfile.ZipInfo("kairo/"), b"")
+        for f in sorted(MOD.rglob("*")):
+            rel = "kairo/" + f.relative_to(MOD).as_posix()
+            if f.is_dir():
+                z.writestr(zipfile.ZipInfo(rel + "/"), b"")
+            else:
+                z.write(f, rel)
     return zpath
 
 

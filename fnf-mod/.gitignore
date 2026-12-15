@@ -2,3 +2,4 @@
 kairo/
 __pycache__/
 .pytest_cache/
+dist/kairo-carpeta.zip

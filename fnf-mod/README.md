@@ -52,6 +52,10 @@ El juego tiene que ser versión **0.8.x** (se ve abajo a la izquierda en el men�
 - Verificá que el juego esté actualizado (el mod es para la versión 0.8.x).
 - Revisá que en `mods` esté `kairo.zip` y que no haya carpetas viejas del mod con los archivos sueltos.
 - Forzá el cierre de la app antes de abrirla de nuevo.
+- Si el zip directo no carga en tu celular, usá **`kairo-carpeta.zip`** (se genera junto a `kairo.zip`):
+  descomprimilo **dentro de `mods`** con un explorador que respete carpetas (por ejemplo ZArchiver).
+  Tiene que quedar `mods/kairo/_polymod_meta.json`, `mods/kairo/data/...`, `mods/kairo/images/...`.
+  Usá una sola de las dos formas: si queda la carpeta `kairo`, sacá `kairo.zip` de `mods`.
 
 ## Para desarrolladores
 Todo se genera con código (`tools/`):
