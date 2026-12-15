@@ -16,8 +16,11 @@ from pathlib import Path
 from PIL import Image
 
 import build_songs
+import dialogue
 from pack_atlas import Frame, pack
-from songs import SONGS, STEPS_PER_BAR
+from songs import SONGS, STEPS_PER_BAR, VARIATIONS
+
+STAGE_LAYERS = json.loads((Path(__file__).resolve().parent / "art" / "stage_layers.json").read_text())
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
@@ -39,35 +42,26 @@ def node(script: str, out: Path) -> None:
 
 # ---------------------------------------------------------------------------
 
-def build_character(tmp: Path) -> None:
-    frames_dir = tmp / "frames"
-    node("render.cjs", frames_dir)
-    manifest = json.loads((frames_dir / "manifest.json").read_text())
+# Formas de Kairo: (forma en el manifiesto, atlas, prefijo en el atlas, sufijo de animación)
+FORMS = {
+    "normal": ("kairo", "kairo ", ""),
+    "awakened": ("kairo-awakened", "kairo aw ", "-awakened"),
+    "demon": ("kairo-demon", "kairo dm ", "-demon"),
+}
 
-    for awakened, atlas_name in ((False, "kairo"), (True, "kairo-awakened")):
-        frames = [
-            Frame(f"kairo {'aw ' if awakened else ''}{m['anim']}{m['index']:04d}", Image.open(m["file"]).convert("RGBA"))
-            for m in manifest if m["awakened"] == awakened
-        ]
-        size = pack(frames, MOD / "images" / "characters" / f"{atlas_name}.png")
-        print(f"atlas {atlas_name}: {size[0]}x{size[1]}")
 
+def _character_json(name: str, forms: list[str], icon: str) -> dict:
     animations = []
-    for awakened in (False, True):
+    for form in forms:
+        atlas, prefix, suffix = FORMS[form]
         for anim, game_name in ANIM_NAMES.items():
-            entry = {
-                "name": game_name + ("-awakened" if awakened else ""),
-                "prefix": f"kairo {'aw ' if awakened else ''}{anim}",
-                "frameRate": 24,
-                "offsets": [0, 0],
-            }
-            if awakened:
-                entry["assetPath"] = "characters/kairo-awakened"
+            entry = {"name": game_name + suffix, "prefix": f"{prefix}{anim}", "frameRate": 24, "offsets": [0, 0]}
+            if form != "normal":
+                entry["assetPath"] = f"characters/{atlas}"
             animations.append(entry)
-
-    write_json("data/characters/kairo.json", {
+    return {
         "version": "1.0.0",
-        "name": "Kairo",
+        "name": name,
         "renderType": "multisparrow",
         "assetPath": "characters/kairo",
         "startingAnimation": "idle",
@@ -79,9 +73,28 @@ def build_character(tmp: Path) -> None:
         "cameraOffsets": [40, 60],
         "flipX": False,
         "isPixel": False,
-        "healthIcon": {"id": "kairo", "isPixel": False, "flipX": False, "scale": 1.0, "offsets": [0, 0]},
+        "healthIcon": {"id": icon, "isPixel": False, "flipX": False, "scale": 1.0, "offsets": [0, 0]},
         "animations": animations,
-    })
+    }
+
+
+def build_character(tmp: Path) -> None:
+    frames_dir = tmp / "frames"
+    node("render.cjs", frames_dir)
+    manifest = json.loads((frames_dir / "manifest.json").read_text())
+
+    for form, (atlas_name, prefix, _) in FORMS.items():
+        frames = [
+            Frame(f"{prefix}{m['anim']}{m['index']:04d}", Image.open(m["file"]).convert("RGBA"))
+            for m in manifest if m["form"] == form
+        ]
+        size = pack(frames, MOD / "images" / "characters" / f"{atlas_name}.png")
+        print(f"atlas {atlas_name}: {size[0]}x{size[1]}")
+
+    # Kairo de la semana: normal + despertado. Kairo gigante (solo Nightmare):
+    # normal + forma demonio, así no carga en memoria un atlas que no usa.
+    write_json("data/characters/kairo.json", _character_json("Kairo", ["normal", "awakened"], "kairo"))
+    write_json("data/characters/kairo-gigante.json", _character_json("Kairo Gigante", ["normal", "demon"], "kairo"))
 
 
 def build_extras(tmp: Path) -> None:
@@ -90,7 +103,8 @@ def build_extras(tmp: Path) -> None:
     img = lambda n: Image.open(ex / f"{n}.png").convert("RGBA")
 
     # Íconos de vida: formato de 2 cuadros (normal | perdiendo), 300x150.
-    for suffix, a, b in (("", "icon_normal", "icon_losing"), ("-awakened", "icon_aw_normal", "icon_aw_losing")):
+    for suffix, a, b in (("", "icon_normal", "icon_losing"), ("-awakened", "icon_aw_normal", "icon_aw_losing"),
+                         ("-demon", "icon_dm_normal", "icon_dm_losing")):
         icon = Image.new("RGBA", (300, 150))
         icon.alpha_composite(img(a), (0, 0))
         icon.alpha_composite(img(b), (150, 0))
@@ -113,12 +127,64 @@ def build_extras(tmp: Path) -> None:
     img("mod_icon").save(MOD / "_polymod_icon.png", optimize=True)
 
     stage_dir = MOD / "images" / "kairoArena"
+    if stage_dir.exists():
+        shutil.rmtree(stage_dir)
     stage_dir.mkdir(parents=True, exist_ok=True)
-    for n in ("sky", "mountains", "floor"):
+    for n, layer in STAGE_LAYERS.items():
+        anim = layer.get("anim")
+        if anim:
+            # Capa animada: atlas Sparrow con sus cuadros.
+            frames = [Frame(f"{anim['prefix']}{i:04d}", img(f"{n}_{i}")) for i in range(anim["frames"])]
+            pack(frames, stage_dir / f"{n}.png")
+            continue
         im = img(n)
-        if n == "sky":
+        if layer.get("opaque"):
             im = im.convert("RGB")  # opaco: pesa menos en memoria/disco
         im.save(stage_dir / f"{n}.png", optimize=True)
+
+
+def build_dialogue(tmp: Path) -> None:
+    """Diálogos del Modo Historia: retratos, cajas, conversaciones, scripts y audio."""
+    dl = tmp / "dialogue"
+    node("render_dialogue.cjs", dl)
+    man = json.loads((dl / "manifest.json").read_text())
+    out_dir = MOD / "images" / "dialogue"
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)
+    pack([Frame(f"kairo {m['expr']}{m['index']:04d}", Image.open(m["file"]).convert("RGBA")) for m in man["portraits"]],
+         out_dir / "kairo-portrait.png")
+    for style in sorted({m["style"] for m in man["boxes"]}):
+        pack([Frame(f"box {m['anim']}{m['index']:04d}", Image.open(m["file"]).convert("RGBA"))
+              for m in man["boxes"] if m["style"] == style], out_dir / f"box-{style}.png")
+
+    for sid, data in dialogue.speakers().items():
+        write_json(f"data/dialogue/speakers/{sid}.json", data)
+    # Texto dentro de la imagen de la caja: el panel empieza en (14, 44).
+    for bid, data in dialogue.boxes([66, 82], 1070).items():
+        write_json(f"data/dialogue/boxes/{bid}.json", data)
+        side = "bf" if bid == "kairo-bf" else "kairo"
+        cls = "".join(p.capitalize() for p in bid.split("-")) + "DialogueBox"
+        script = (TOOLS / "templates" / "dialogue-box.hxc").read_text(encoding="utf-8")
+        script = script.replace("{{CLASS}}", cls).replace("{{ID}}", bid).replace("{{SIDE}}", side)
+        out = MOD / "scripts" / "dialogue" / "boxes" / f"{bid}.hxc"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(script, encoding="utf-8")
+
+    conv_tpl = (TOOLS / "templates" / "dialogue-conversation.hxc").read_text(encoding="utf-8")
+    song_tpl = (TOOLS / "templates" / "dialogue-song.hxc").read_text(encoding="utf-8")
+    for sid in dialogue.CONVERSATIONS:
+        write_json(f"data/dialogue/conversations/{sid}.json", dialogue.conversation(sid))
+        base = "".join(p.capitalize() for p in sid.split("-"))
+        out = MOD / "scripts" / "dialogue" / "conversations" / f"{sid}.hxc"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(conv_tpl.replace("{{CLASS}}", base + "Conversation").replace("{{ID}}", sid), encoding="utf-8")
+        if sid != "limite-roto":  # Límite Roto ya tiene su script (con la transformación)
+            out = MOD / "scripts" / "songs" / f"{sid}.hxc"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(song_tpl.replace("{{CLASS}}", base + "Song").replace("{{SONG_ID}}", sid)
+                           .replace("{{CONVERSATION}}", sid), encoding="utf-8")
+    dialogue.write_audio(MOD)
 
 
 def build_story_prop(tmp: Path) -> None:
@@ -144,18 +210,25 @@ def build_data() -> None:
         "license": "CC-BY-4.0",
     })
 
+    props = []
+    for n, layer in STAGE_LAYERS.items():
+        instances = layer.get("instances") or [{"name": n, "position": layer["position"]}]
+        anim = layer.get("anim")
+        for inst in instances:
+            prop = {"name": inst["name"], "assetPath": f"kairoArena/{n}", "position": inst["position"],
+                    "zIndex": layer["z"], "scroll": [layer["scroll"], layer["scroll"]], "scale": [1, 1],
+                    "animType": "sparrow", "isPixel": False, "danceEvery": 0, "animations": []}
+            if anim:
+                prop["animations"] = [{"name": "idle", "prefix": anim["prefix"], "frameRate": anim["fps"],
+                                       "looped": bool(anim.get("loop", False)), "flipX": False, "flipY": False}]
+                prop["startingAnimation"] = "idle"
+                prop["danceEvery"] = anim.get("danceEvery", 0)
+            props.append(prop)
     write_json("data/stages/kairoArena.json", {
         "version": "1.0.0",
         "name": "Arena de la Montania",
         "cameraZoom": 0.9,
-        "props": [
-            {"name": "sky", "assetPath": "kairoArena/sky", "position": [-1150, -700], "zIndex": 10,
-             "scroll": [0.15, 0.15], "scale": [1, 1], "animType": "sparrow", "isPixel": False, "danceEvery": 0, "animations": []},
-            {"name": "mountains", "assetPath": "kairoArena/mountains", "position": [-1150, 60], "zIndex": 20,
-             "scroll": [0.45, 0.45], "scale": [1, 1], "animType": "sparrow", "isPixel": False, "danceEvery": 0, "animations": []},
-            {"name": "floor", "assetPath": "kairoArena/floor", "position": [-1000, 470], "zIndex": 30,
-             "scroll": [0.95, 0.95], "scale": [1, 1], "animType": "sparrow", "isPixel": False, "danceEvery": 0, "animations": []},
-        ],
+        "props": props,
         "characters": {
             "bf": {"zIndex": 300, "position": [989.5, 885], "cameraOffsets": [-100, -100]},
             "dad": {"zIndex": 200, "position": [335, 885], "cameraOffsets": [150, -100]},
@@ -183,18 +256,20 @@ def build_data() -> None:
         "songs": [s.song_id for s in SONGS],
     })
 
-    nk = MOD / "scripts" / "notekinds" / "kairo-awakened.hxc"
-    nk.parent.mkdir(parents=True, exist_ok=True)
-    nk.write_text("""import funkin.play.notes.notekind.NoteKind;
+    for kind_id, label, suffix in (("kairo-awakened", "Kairo Despertado", "awakened"), ("kairo-demon", "Kairo Demonio", "demon")):
+        cls = "".join(p.capitalize() for p in kind_id.split("-")) + "NoteKind"
+        nk = MOD / "scripts" / "notekinds" / f"{kind_id}.hxc"
+        nk.parent.mkdir(parents=True, exist_ok=True)
+        nk.write_text(f"""import funkin.play.notes.notekind.NoteKind;
 
-// Notas de Kairo transformado: usan las animaciones con sufijo "-awakened".
-class KairoAwakenedNoteKind extends NoteKind
-{
+// Notas de {label}: usan las animaciones con sufijo "-{suffix}".
+class {cls} extends NoteKind
+{{
   public function new()
-  {
-    super('kairo-awakened', 'Kairo Despertado', null, null, false, 'awakened');
-  }
-}
+  {{
+    super('{kind_id}', '{label}', null, null, false, '{suffix}');
+  }}
+}}
 """, encoding="utf-8")
 
     spec = next(s for s in SONGS if s.song_id == "limite-roto")
@@ -205,6 +280,15 @@ class KairoAwakenedNoteKind extends NoteKind
     out = MOD / "scripts" / "songs" / "limite-roto.hxc"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(song_script, encoding="utf-8")
+
+    # Variación gigante (solo Nightmare): su propio script de canción.
+    giant = next(s for s in VARIATIONS if s.variation == "gigante")
+    beat = giant.transform_step // 4
+    script = (TOOLS / "templates" / "limite-roto-gigante.hxc").read_text(encoding="utf-8")
+    script = (script.replace("{{TRANSFORM_BEAT}}", str(beat))
+              .replace("{{TENSION_BEAT}}", str(beat - 8))
+              .replace("{{GIANT_SCALE}}", f"{giant.giant_scale:.2f}"))
+    (MOD / "scripts" / "songs" / "limite-roto-gigante.hxc").write_text(script, encoding="utf-8")
 
 
 def build_zip() -> Path:
@@ -235,6 +319,7 @@ def main() -> None:
         build_character(tmp)
         build_extras(tmp)
         build_story_prop(tmp)
+        build_dialogue(tmp)
     build_data()
     z = build_zip()
     print(f"zip: {z} ({z.stat().st_size / 1e6:.1f} MB)")

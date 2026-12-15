@@ -72,6 +72,112 @@ def ogg_seconds(p: Path) -> float:
     return float(out or 0)
 
 
+def check_song(sid: str, sfx: str) -> None:
+    name = sid + sfx
+    md = load(f"data/songs/{sid}/{sid}-metadata{sfx}.json")
+    chart = load(f"data/songs/{sid}/{sid}-chart{sfx}.json")
+    if not md or not chart:
+        return
+    pd = md["playData"]
+    if pd["stage"] != "kairoArena":
+        err(f"{name}: stage incorrecto")
+    if pd["characters"]["opponent"] != ("kairo-gigante" if sfx == "-gigante" else "kairo"):
+        err(f"{name}: oponente incorrecto")
+    if sfx and pd.get("songVariations"):
+        err(f"{name}: una variación no debe declarar otras variaciones")
+    audio = MOD / "songs" / sid
+    inst = f"Inst{sfx}.ogg"
+    files = [inst] + [f"Voices-{c}{sfx}.ogg" for c in pd["characters"]["playerVocals"] + pd["characters"]["opponentVocals"]]
+    for f in files:
+        if not (audio / f).exists():
+            err(f"{name}: falta audio {f}")
+    inst_len = ogg_seconds(audio / inst) * 1000 if (audio / inst).exists() else 0
+    if set(chart["notes"]) != set(pd["difficulties"]):
+        err(f"{name}: dificultades de la chart {sorted(chart['notes'])} != metadata {pd['difficulties']}")
+    for diff in pd["difficulties"]:
+        notes = chart["notes"].get(diff)
+        if not notes:
+            err(f"{name}: chart sin notas en {diff}")
+            continue
+        if diff not in chart["scrollSpeed"]:
+            err(f"{name}: falta scrollSpeed {diff}")
+        if diff not in pd.get("ratings", {}):
+            err(f"{name}: falta rating {diff}")
+        last = max(n["t"] + n.get("l", 0) for n in notes)
+        if last + 1000 > inst_len:
+            err(f"{name} {diff}: la última nota ({last:.0f} ms) está muy cerca del final del audio ({inst_len:.0f} ms)")
+        seen = set()
+        for n in notes:
+            if not (0 <= n["d"] <= 7):
+                err(f"{name}: dirección inválida {n}")
+            if n.get("k") and n["k"] not in ("kairo-awakened", "kairo-demon"):
+                err(f"{name}: note kind desconocido {n['k']}")
+            if (n["t"], n["d"]) in seen:
+                err(f"{name}: nota duplicada {n}")
+            seen.add((n["t"], n["d"]))
+    for e in chart["events"]:
+        if e["e"] not in ("FocusCamera", "ZoomCamera"):
+            err(f"{name}: evento no esperado {e['e']}")
+    bpm = md["timeChanges"][0]["bpm"]
+    print(f"  {name}: {pd['difficulties']} {bpm} BPM, {inst_len / 1000:.1f}s")
+
+
+def check_base_atlas(asset: str, prefixes: list[str], base: Path | None) -> None:
+    """Atlas que viene del juego base (biblioteca shared): verificar que tenga los prefijos."""
+    if not base:
+        return
+    xml = base / "shared" / "images" / f"{asset}.xml"
+    if not xml.exists():
+        err(f"no existe en el juego base: {asset}")
+        return
+    names = [st.get("name") for st in ET.parse(xml).getroot().iter("SubTexture")]
+    for p in prefixes:
+        if not any(n.startswith(p) for n in names):
+            err(f"{asset} (juego base): ningún frame con prefijo '{p}'")
+
+
+def check_dialogue(base: Path | None) -> None:
+    """Conversaciones del Modo Historia: speakers, cajas, animaciones, música y scripts."""
+    lv = load("data/levels/kairo-week.json")
+    for sid in lv.get("songs", []):
+        conv = load(f"data/dialogue/conversations/{sid}.json")
+        if not conv:
+            continue
+        if not (MOD / f"scripts/songs/{sid}.hxc").read_text(encoding="utf-8").count(f"startConversation('{sid}')"):
+            err(f"{sid}: el script de la canción no inicia su conversación")
+        music = conv.get("music", {}).get("asset")
+        if music and not (MOD / "music" / f"{music}.ogg").exists():
+            err(f"{sid}: falta la música {music}")
+        for i, e in enumerate(conv.get("dialogue", [])):
+            sp = load(f"data/dialogue/speakers/{e['speaker']}.json")
+            bx = load(f"data/dialogue/boxes/{e['box']}.json")
+            if not sp or not bx:
+                continue
+            if e["speakerAnimation"] not in {a["name"] for a in sp["animations"]}:
+                err(f"{sid} #{i}: {e['speaker']} no tiene la animación {e['speakerAnimation']}")
+            box_anims = {a["name"]: a for a in bx["animations"]}
+            if e["boxAnimation"] not in box_anims:
+                err(f"{sid} #{i}: la caja {e['box']} no tiene la animación {e['boxAnimation']}")
+            elif box_anims[e["boxAnimation"]].get("looped"):
+                err(f"{sid} #{i}: la animación de caja no puede ser en loop (la conversación se trabaría)")
+            if not e["text"] or any(len(t) > 110 for t in e["text"]):
+                err(f"{sid} #{i}: texto vacío o demasiado largo para la caja")
+    for sp_file in (MOD / "data/dialogue/speakers").glob("*.json"):
+        sp = json.loads(sp_file.read_text(encoding="utf-8"))
+        prefixes = [a["prefix"] for a in sp["animations"]]
+        if (MOD / "images" / f"{sp['assetPath']}.png").exists():
+            check_atlas(sp["assetPath"], prefixes)
+        else:
+            check_base_atlas(sp["assetPath"], prefixes, base)
+    for bx_file in (MOD / "data/dialogue/boxes").glob("*.json"):
+        bx = json.loads(bx_file.read_text(encoding="utf-8"))
+        check_atlas(bx["assetPath"], [a["prefix"] for a in bx["animations"]])
+        side = "bf" if bx_file.stem == "kairo-bf" else "kairo"
+        for v in range(3):
+            if not (MOD / "sounds" / f"{side}Text{v}.ogg").exists():
+                err(f"falta el sonido de texto {side}Text{v}")
+
+
 def main() -> None:
     base = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 
@@ -81,22 +187,30 @@ def main() -> None:
     if not (MOD / "_polymod_icon.png").exists():
         err("falta _polymod_icon.png")
 
-    # Personaje
-    ch = load("data/characters/kairo.json")
-    by_asset: dict[str, list[str]] = {}
-    for a in ch.get("animations", []):
-        by_asset.setdefault(a.get("assetPath", ch["assetPath"]), []).append(a["prefix"])
-    for asset, prefixes in by_asset.items():
-        check_atlas(asset, prefixes)
-    anim_names = {a["name"] for a in ch.get("animations", [])}
-    for n in ("idle", "singLEFT", "singDOWN", "singUP", "singRIGHT"):
-        for suf in ("", "-awakened"):
-            if n + suf not in anim_names:
-                err(f"kairo: falta animación {n + suf}")
-    if not (MOD / "images/icons/icon-kairo.png").exists():
-        err("falta ícono de vida")
-    elif Image.open(MOD / "images/icons/icon-kairo.png").size != (300, 150):
-        err("ícono de vida debe ser 300x150")
+    # Personajes: Kairo (normal + despertado) y Kairo gigante (normal + demonio).
+    for cid, form in (("kairo", "-awakened"), ("kairo-gigante", "-demon")):
+        ch = load(f"data/characters/{cid}.json")
+        by_asset: dict[str, list[str]] = {}
+        for a in ch.get("animations", []):
+            by_asset.setdefault(a.get("assetPath", ch["assetPath"]), []).append(a["prefix"])
+        for asset, prefixes in by_asset.items():
+            check_atlas(asset, prefixes)
+        anim_names = {a["name"] for a in ch.get("animations", [])}
+        for n in ("idle", "singLEFT", "singDOWN", "singUP", "singRIGHT"):
+            for suf in ("", form):
+                if n + suf not in anim_names:
+                    err(f"{cid}: falta animación {n + suf}")
+    for icon in ("icon-kairo", "icon-kairo-awakened", "icon-kairo-demon"):
+        p = MOD / f"images/icons/{icon}.png"
+        if not p.exists():
+            err(f"falta ícono de vida {icon}")
+        elif Image.open(p).size != (300, 150):
+            err(f"{icon} debe ser 300x150")
+    for kind in ("kairo-awakened", "kairo-demon"):
+        if not (MOD / f"scripts/notekinds/{kind}.hxc").exists():
+            err(f"falta el note kind {kind}")
+
+    check_dialogue(base)
 
     # Escenario
     st = load("data/stages/kairoArena.json")
@@ -117,39 +231,12 @@ def main() -> None:
 
     # Canciones
     for sid in lv.get("songs", []):
-        md = load(f"data/songs/{sid}/{sid}-metadata.json")
-        chart = load(f"data/songs/{sid}/{sid}-chart.json")
-        if not md or not chart:
+        base_md = load(f"data/songs/{sid}/{sid}-metadata.json")
+        if not base_md:
             continue
-        pd = md["playData"]
-        if pd["stage"] != "kairoArena":
-            err(f"{sid}: stage incorrecto")
-        if pd["characters"]["opponent"] != "kairo":
-            err(f"{sid}: oponente incorrecto")
-        audio = MOD / "songs" / sid
-        files = ["Inst.ogg"] + [f"Voices-{c}.ogg" for c in pd["characters"]["playerVocals"] + pd["characters"]["opponentVocals"]]
-        for f in files:
-            if not (audio / f).exists():
-                err(f"{sid}: falta audio {f}")
-        inst_len = ogg_seconds(audio / "Inst.ogg") * 1000 if (audio / "Inst.ogg").exists() else 0
-        for diff in pd["difficulties"]:
-            notes = chart["notes"].get(diff)
-            if not notes:
-                err(f"{sid}: chart sin notas en {diff}")
-                continue
-            if diff not in chart["scrollSpeed"]:
-                err(f"{sid}: falta scrollSpeed {diff}")
-            last = max(n["t"] + n.get("l", 0) for n in notes)
-            if last + 1000 > inst_len:
-                err(f"{sid} {diff}: la última nota ({last:.0f} ms) está muy cerca del final del audio ({inst_len:.0f} ms)")
-            for n in notes:
-                if not (0 <= n["d"] <= 7):
-                    err(f"{sid}: dirección inválida {n}")
-                if n.get("k") and n["k"] != "kairo-awakened":
-                    err(f"{sid}: note kind desconocido {n['k']}")
-        for e in chart["events"]:
-            if e["e"] not in ("FocusCamera", "ZoomCamera"):
-                err(f"{sid}: evento no esperado {e['e']}")
+        variations = [""] + [f"-{v}" for v in base_md["playData"].get("songVariations", [])]
+        for sfx in variations:
+            check_song(sid, sfx)
 
     # Scripts: sanity básico (llaves balanceadas, clase con super correcto).
     for hx in (MOD / "scripts").rglob("*.hxc"):

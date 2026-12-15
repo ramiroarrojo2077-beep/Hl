@@ -1,4 +1,4 @@
-# Carpeta generada por tools/build_mod.py (va completa dentro de dist/kairo-mod.zip)
+# Carpeta generada por tools/build_mod.py (va completa dentro de dist/kairo.zip)
 kairo/
 __pycache__/
 .pytest_cache/

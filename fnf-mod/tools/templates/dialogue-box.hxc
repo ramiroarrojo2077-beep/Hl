@@ -1,0 +1,23 @@
+import funkin.play.cutscene.dialogue.DialogueBox;
+import funkin.audio.FunkinSound;
+
+// Caja "{{ID}}": cada personaje tiene su propio sonido al escribir
+// (Kairo grave y suave, BF agudo tipo "bip").
+class {{CLASS}} extends DialogueBox
+{
+  function new()
+  {
+    super('{{ID}}');
+  }
+
+  public override function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    if (textDisplay == null) return;
+    textDisplay.sounds = [
+      FunkinSound.load(Paths.sound('{{SIDE}}Text0'), 0.5),
+      FunkinSound.load(Paths.sound('{{SIDE}}Text1'), 0.5),
+      FunkinSound.load(Paths.sound('{{SIDE}}Text2'), 0.5)
+    ];
+  }
+}

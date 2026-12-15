@@ -1,0 +1,29 @@
+import funkin.play.cutscene.dialogue.Conversation;
+import funkin.play.PlayState;
+
+// Efectos de la conversacion "{{ID}}": la pantalla tiembla cuando Kairo se enoja
+// o grita, y destella en rojo cuando despierta su ki.
+class {{CLASS}} extends Conversation
+{
+  function new()
+  {
+    super('{{ID}}');
+  }
+
+  override function playSpeakerAnimation():Void
+  {
+    super.playSpeakerAnimation();
+    if (PlayState.instance == null) return;
+    if (currentDialogueEntry < 0 || currentDialogueEntry >= _data.dialogue.length) return;
+
+    var anim:String = _data.dialogue[currentDialogueEntry].speakerAnimation;
+    var cam = PlayState.instance.camCutscene;
+    if (anim == 'shout') cam.shake(0.012, 0.35);
+    else if (anim == 'angry') cam.shake(0.004, 0.2);
+    else if (anim == 'awakened')
+    {
+      cam.flash(0xFFFF2448, 0.7);
+      cam.shake(0.02, 0.8);
+    }
+  }
+}

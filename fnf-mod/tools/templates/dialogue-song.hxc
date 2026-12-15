@@ -1,0 +1,43 @@
+import funkin.play.song.Song;
+import funkin.play.PlayState;
+import funkin.play.PlayStatePlaylist;
+
+// {{SONG_ID}}: antes de la cuenta regresiva, en el Modo Historia, Kairo y BF
+// tienen una conversacion (como en la Semana 6). En Freeplay se juega directo.
+class {{CLASS}} extends Song
+{
+  var hasPlayedCutscene:Bool = false;
+
+  public function new()
+  {
+    super('{{SONG_ID}}');
+  }
+
+  function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    hasPlayedCutscene = false;
+  }
+
+  public override function onCountdownStart(event:CountdownScriptEvent):Void
+  {
+    super.onCountdownStart(event);
+
+    if (!PlayStatePlaylist.isStoryMode) hasPlayedCutscene = true;
+    if (PlayState.instance.isChartingMode) hasPlayedCutscene = true;
+    if (hasPlayedCutscene) return;
+
+    hasPlayedCutscene = true;
+    // Frenar la cuenta: arranca sola cuando termina la conversacion.
+    event.cancel();
+    PlayState.instance.camCutscene.visible = true;
+    PlayState.instance.startConversation('{{CONVERSATION}}');
+  }
+
+  // Al reintentar no se repite la charla.
+  function onSongRetry(event:ScriptEvent)
+  {
+    super.onSongRetry(event);
+    hasPlayedCutscene = true;
+  }
+}

@@ -43,7 +43,11 @@ LEVEL_WEIGHTS = {
     2: {"q": 3, "e": 6, "off": 2, "dot": 3, "es": 2, "r": 1},
     3: {"e": 4, "es": 4, "se": 4, "dot": 2, "s": 2, "q": 1, "syn": 1},
     4: {"s": 5, "es": 4, "se": 4, "e": 2, "syn": 2, "dot": 1},
+    5: {"s": 9, "es": 3, "se": 3, "syn": 2, "e": 1},  # solo Nightmare (gigante)
 }
+
+# Probabilidad de acorde (dos flechas a la vez) en tiempo fuerte, por nivel.
+CHORD_CHANCE = {5: 0.45}
 
 
 @dataclass
@@ -70,6 +74,17 @@ class SongSpec:
     # Paso (absoluto) donde Kairo se transforma; None si no aplica.
     transform_step: int | None = None
     root_shift_after_transform: int = 0  # semitonos
+    # Variación (None = la versión normal). Las variaciones van en archivos "-<id>".
+    variation: str | None = None
+    difficulties: list[str] = field(default_factory=lambda: ["easy", "normal", "hard"])
+    variations: list[str] = field(default_factory=list)  # variaciones que ofrece la versión normal
+    giant_scale: float | None = None  # Kairo crece al transformarse
+    opponent: str = "kairo"  # personaje del oponente en la metadata
+    transform_kind: str = "kairo-awakened"  # note kind de las notas de Kairo transformado
+
+    @property
+    def suffix(self) -> str:
+        return f"-{self.variation}" if self.variation else ""
 
     @property
     def step_ms(self) -> float:
@@ -169,11 +184,54 @@ def _song_specs() -> list[SongSpec]:
         # La transformación ocurre a mitad del break (2 compases de tensión + 2 de explosión).
         transform_step=(break_start_bar + 2) * STEPS_PER_BAR,
         root_shift_after_transform=1,
+        variations=["gigante"],
     )
     return [calentamiento, ki, limite]
 
 
+def _variation_specs() -> list[SongSpec]:
+    # Límite Roto (Gigante): solo dificultad Nightmare. Más rápida, con acordes,
+    # y Kairo crece al doble de tamaño en la transformación.
+    blocks = [
+        Block("intro", 4),
+        Block("duel", 8, level=4),
+        Block("duel", 8, level=5),
+        Block("break", 4),  # transformación en gigante
+        Block("duel", 8, level=5, awakened=True),
+        Block("duel", 8, level=5, awakened=True),
+        Block("duel", 8, level=4, awakened=True),
+        Block("duel", 8, level=5, awakened=True),
+        Block("duel", 8, level=5, awakened=True),
+        Block("outro", 4),
+    ]
+    break_start_bar = 4 + 8 + 8
+    gigante = SongSpec(
+        song_id="limite-roto",
+        name="Limite Roto",
+        bpm=186,
+        key="D",
+        scale="phrygian",
+        seed=4421,
+        progression=[0, 0, 1, 0, 5, 6, 1, 0],
+        blocks=blocks,
+        scroll={"nightmare": 3.3},
+        ratings={"nightmare": 16},
+        preview=(5200, 15500),
+        transform_step=(break_start_bar + 2) * STEPS_PER_BAR,
+        root_shift_after_transform=1,
+        variation="gigante",
+        difficulties=["nightmare"],
+        giant_scale=2.0,
+        # Al transformarse cambia de diseño: forma demonio con su propio atlas.
+        opponent="kairo-gigante",
+        transform_kind="kairo-demon",
+    )
+    return [gigante]
+
+
 SONGS: list[SongSpec] = _song_specs()
+VARIATIONS: list[SongSpec] = _variation_specs()
+ALL_SPECS: list[SongSpec] = SONGS + VARIATIONS
 
 
 # ---------------------------------------------------------------------------
@@ -257,15 +315,26 @@ def compose(spec: SongSpec) -> list[Note]:
             degs = _phrase_pitches(rng, onsets, opp_bar, spec, start_degree)
             start_degree = degs[-1]
             bf_degs = _vary_second_bar(rng, degs, onsets)
-            kind = "kairo-awakened" if block.awakened else None
-            for s, d in zip(onsets, degs):
+            kind = spec.transform_kind if block.awakened else None
+            chord_p = CHORD_CHANCE.get(block.level, 0.0)
+            chords = [chord_p > 0 and s % 4 == 0 and rng.random() < chord_p for s in onsets]
+            for s, d, ch in zip(onsets, degs, chords):
                 notes.append(Note(step=opp_bar * STEPS_PER_BAR + s, degree=d, side="opp", kind=kind))
-            for s, d in zip(onsets, bf_degs):
+                if ch:
+                    notes.append(Note(step=opp_bar * STEPS_PER_BAR + s, degree=_chord_partner(d), side="opp", kind=kind))
+            for s, d, ch in zip(onsets, bf_degs, chords):
                 notes.append(Note(step=bf_bar * STEPS_PER_BAR + s, degree=d, side="bf"))
+                if ch:
+                    notes.append(Note(step=bf_bar * STEPS_PER_BAR + s, degree=_chord_partner(d), side="bf"))
         bar += block.bars
 
     _assign_sustains(notes)
     return notes
+
+
+def _chord_partner(degree: int) -> int:
+    """Segunda flecha del acorde: una tercera (2 grados) en otro carril."""
+    return degree + 2 if degree + 2 <= 9 else degree - 2
 
 
 def _assign_sustains(notes: list[Note]) -> None:
@@ -274,6 +343,8 @@ def _assign_sustains(notes: list[Note]) -> None:
         side_notes = sorted((n for n in notes if n.side == side), key=lambda n: n.step)
         for cur, nxt in zip(side_notes, side_notes[1:] + [None]):
             gap = (nxt.step - cur.step) if nxt else 8
+            if gap == 0:
+                continue  # primera nota de un acorde: la sostiene la otra
             if gap >= 3:
                 # Dejar 1 paso (o 2 si el hueco es grande) antes de la siguiente nota.
                 cur.length_steps = gap - (2 if gap >= 6 else 1)
@@ -281,7 +352,7 @@ def _assign_sustains(notes: list[Note]) -> None:
 
 
 def notes_for_difficulty(notes: list[Note], difficulty: str) -> list[Note]:
-    if difficulty == "hard":
+    if difficulty in ("hard", "nightmare"):
         return list(notes)
     out = []
     for n in notes:
@@ -323,6 +394,12 @@ def chart_notes(spec: SongSpec, notes: list[Note]) -> list[dict]:
     return out
 
 
+# Cámara con Kairo gigante (zoom relativo al del escenario y desplazamiento del foco).
+GIANT_ZOOM = 0.55
+GIANT_FOCUS_DAD = {"char": 1, "x": 60, "y": -300}
+GIANT_FOCUS_BF = {"char": 0, "x": -220, "y": -330}
+
+
 def chart_events(spec: SongSpec) -> list[dict]:
     """Cámara: enfoca a quien canta. Valor 1 = oponente, 0 = jugador."""
     events = [{"t": 0.0, "e": "FocusCamera", "v": {"char": 1}}]
@@ -343,9 +420,18 @@ def chart_events(spec: SongSpec) -> list[dict]:
         # Tensión: la cámara se acerca durante 2 compases y rebota al transformarse.
         events.append({"t": _ms(spec, ts - 2 * STEPS_PER_BAR), "e": "ZoomCamera",
                        "v": {"zoom": 1.3, "duration": 32, "ease": "expo", "easeDir": "In", "mode": "stage"}})
-        events.append({"t": _ms(spec, ts), "e": "ZoomCamera",
-                       "v": {"zoom": 1.0, "duration": 8, "ease": "elastic", "easeDir": "Out", "mode": "stage"}})
-        events.sort(key=lambda e: e["t"])
+        if spec.giant_scale:
+            # Gigante: la cámara se aleja para que entre entero y sube a mirarlo.
+            events.append({"t": _ms(spec, ts), "e": "ZoomCamera",
+                           "v": {"zoom": GIANT_ZOOM, "duration": 12, "ease": "elastic", "easeDir": "Out", "mode": "stage"}})
+            for e in events:
+                if e["e"] == "FocusCamera" and e["t"] >= _ms(spec, ts):
+                    e["v"] = dict(GIANT_FOCUS_DAD if e["v"]["char"] == 1 else GIANT_FOCUS_BF)
+            events.append({"t": _ms(spec, ts), "e": "FocusCamera", "v": dict(GIANT_FOCUS_DAD)})
+        else:
+            events.append({"t": _ms(spec, ts), "e": "ZoomCamera",
+                           "v": {"zoom": 1.0, "duration": 8, "ease": "elastic", "easeDir": "Out", "mode": "stage"}})
+        events.sort(key=lambda e: (e["t"], e["e"]))
     # Quitar duplicados consecutivos en el mismo instante (solo cámara).
     dedup = []
     for e in events:
@@ -361,7 +447,7 @@ def build_chart(spec: SongSpec, notes: list[Note]) -> dict:
         "version": "2.0.0",
         "scrollSpeed": dict(spec.scroll),
         "events": chart_events(spec),
-        "notes": {diff: chart_notes(spec, notes_for_difficulty(notes, diff)) for diff in ("easy", "normal", "hard")},
+        "notes": {diff: chart_notes(spec, notes_for_difficulty(notes, diff)) for diff in spec.difficulties},
         "generatedBy": "Kairo mod generator",
     }
 
@@ -374,12 +460,12 @@ def build_metadata(spec: SongSpec) -> dict:
         "charter": "Kairo Mod",
         "offsets": {},
         "playData": {
-            "songVariations": [],
-            "difficulties": ["easy", "normal", "hard"],
+            "songVariations": list(spec.variations),
+            "difficulties": list(spec.difficulties),
             "characters": {
                 "player": "bf",
                 "girlfriend": "gf",
-                "opponent": "kairo",
+                "opponent": spec.opponent,
                 "opponentVocals": ["kairo"],
                 "playerVocals": ["bf"],
             },

@@ -1,14 +1,17 @@
 import funkin.play.song.Song;
 import funkin.play.PlayState;
+import funkin.play.PlayStatePlaylist;
 
 // Limite Roto: Kairo se transforma a mitad de la cancion.
 // Las notas de Kairo despues de la transformacion usan el note kind "kairo-awakened"
 // (animaciones con sufijo -awakened); este script cambia su idle y da el golpe visual.
+// En el Modo Historia, antes de empezar, Kairo habla con BF (conversacion "limite-roto").
 class LimiteRotoSong extends Song
 {
   var TENSION_BEAT:Int = {{TENSION_BEAT}};
   var TRANSFORM_BEAT:Int = {{TRANSFORM_BEAT}};
   var transformed:Bool = false;
+  var hasPlayedCutscene:Bool = false;
 
   public function new()
   {
@@ -34,6 +37,26 @@ class LimiteRotoSong extends Song
     if (mountains != null) mountains.color = awakened ? 0xFFE0708C : 0xFFFFFFFF;
   }
 
+  function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    hasPlayedCutscene = false;
+  }
+
+  public override function onCountdownStart(event:CountdownScriptEvent):Void
+  {
+    super.onCountdownStart(event);
+
+    if (!PlayStatePlaylist.isStoryMode) hasPlayedCutscene = true;
+    if (PlayState.instance.isChartingMode) hasPlayedCutscene = true;
+    if (hasPlayedCutscene) return;
+
+    hasPlayedCutscene = true;
+    event.cancel();
+    PlayState.instance.camCutscene.visible = true;
+    PlayState.instance.startConversation('limite-roto');
+  }
+
   function onSongStart(event:ScriptEvent)
   {
     super.onSongStart(event);
@@ -44,6 +67,7 @@ class LimiteRotoSong extends Song
   function onSongRetry(event:ScriptEvent)
   {
     super.onSongRetry(event);
+    hasPlayedCutscene = true;
     transformed = false;
     setForm(false);
   }

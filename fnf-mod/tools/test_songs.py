@@ -1,6 +1,6 @@
 """Pruebas de las charts generadas (python3 -m pytest fnf-mod/tools)."""
 
-from songs import SONGS, STEPS_PER_BAR, build_chart, build_metadata, compose, notes_for_difficulty
+from songs import SONGS, STEPS_PER_BAR, VARIATIONS, build_chart, build_metadata, compose, notes_for_difficulty
 
 
 def test_lanes_and_sides_are_valid():
@@ -65,3 +65,44 @@ def test_metadata_shape():
 def test_deterministic():
     for spec in SONGS:
         assert build_chart(spec, compose(spec)) == build_chart(spec, compose(spec))
+
+
+def test_gigante_solo_nightmare_y_mas_dificil():
+    from songs import VARIATIONS
+
+    giant = next(s for s in VARIATIONS if s.variation == "gigante")
+    base = next(s for s in SONGS if s.song_id == "limite-roto")
+    assert "gigante" in build_metadata(base)["playData"]["songVariations"]
+    md = build_metadata(giant)
+    assert md["playData"]["difficulties"] == ["nightmare"]
+    assert md["playData"]["songVariations"] == []
+    chart = build_chart(giant, compose(giant))
+    assert set(chart["notes"]) == {"nightmare"} and set(chart["scrollSpeed"]) == {"nightmare"}
+    hard = [n for n in build_chart(base, compose(base))["notes"]["hard"] if n["d"] < 4]
+    night = [n for n in chart["notes"]["nightmare"] if n["d"] < 4]
+    assert len(night) > len(hard) * 1.3
+    # Tiene acordes (dos flechas a la vez) y nunca la misma flecha repetida en el mismo instante.
+    times = [n["t"] for n in night]
+    assert len(times) != len(set(times))
+    assert len({(n["t"], n["d"]) for n in night}) == len(night)
+
+
+def test_gigante_camara_se_aleja_al_transformarse():
+    from songs import GIANT_ZOOM, VARIATIONS
+
+    giant = next(s for s in VARIATIONS if s.variation == "gigante")
+    events = build_chart(giant, compose(giant))["events"]
+    ts_ms = giant.transform_step * giant.step_ms
+    zooms = [e for e in events if e["e"] == "ZoomCamera" and abs(e["t"] - ts_ms) < 1]
+    assert zooms and zooms[0]["v"]["zoom"] == GIANT_ZOOM
+    late_focus = [e for e in events if e["e"] == "FocusCamera" and e["t"] >= ts_ms]
+    assert late_focus and all("y" in e["v"] for e in late_focus)
+
+
+def test_gigante_usa_forma_demonio():
+    giant = next(s for s in VARIATIONS if s.variation == "gigante")
+    assert build_metadata(giant)["playData"]["characters"]["opponent"] == "kairo-gigante"
+    notes = compose(giant)
+    dm = [n for n in notes if n.kind == "kairo-demon"]
+    assert dm and all(n.side == "opp" and n.step >= giant.transform_step for n in dm)
+    assert not any(n.kind == "kairo-awakened" for n in notes)

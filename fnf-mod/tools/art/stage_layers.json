@@ -1,0 +1,148 @@
+{
+ "sky": {
+  "size": [
+   4400,
+   2600
+  ],
+  "position": [
+   -1700,
+   -1300
+  ],
+  "scroll": 0.1,
+  "z": 10,
+  "opaque": true
+ },
+ "far": {
+  "size": [
+   4400,
+   1500
+  ],
+  "position": [
+   -1700,
+   -330
+  ],
+  "scroll": 0.25,
+  "z": 15
+ },
+ "mountains": {
+  "size": [
+   4200,
+   1300
+  ],
+  "position": [
+   -1600,
+   -200
+  ],
+  "scroll": 0.5,
+  "z": 20
+ },
+ "temple": {
+  "size": [
+   1950,
+   750
+  ],
+  "position": [
+   -230,
+   -30
+  ],
+  "scroll": 0.78,
+  "z": 40
+ },
+ "crowd": {
+  "size": [
+   2600,
+   330
+  ],
+  "position": [
+   -650,
+   445
+  ],
+  "scroll": 0.88,
+  "z": 45,
+  "anim": {
+   "prefix": "crowd",
+   "frames": 4,
+   "fps": 24,
+   "danceEvery": 1
+  }
+ },
+ "floor": {
+  "size": [
+   4600,
+   1150
+  ],
+  "position": [
+   -1950,
+   580
+  ],
+  "scroll": 1.0,
+  "z": 50,
+  "surface": 120
+ },
+ "brazier": {
+  "size": [
+   260,
+   260
+  ],
+  "scroll": 1.0,
+  "z": 60,
+  "instances": [
+   {
+    "name": "brazierL",
+    "position": [
+     -560,
+     528
+    ]
+   },
+   {
+    "name": "brazierR",
+    "position": [
+     1600,
+     528
+    ]
+   }
+  ]
+ },
+ "fire": {
+  "size": [
+   360,
+   420
+  ],
+  "scroll": 1.0,
+  "z": 61,
+  "anim": {
+   "prefix": "fire",
+   "frames": 8,
+   "fps": 14,
+   "loop": true
+  },
+  "instances": [
+   {
+    "name": "fireL",
+    "position": [
+     -610,
+     160
+    ]
+   },
+   {
+    "name": "fireR",
+    "position": [
+     1550,
+     160
+    ]
+   }
+  ]
+ },
+ "foreground": {
+  "size": [
+   3600,
+   700
+  ],
+  "position": [
+   -1500,
+   760
+  ],
+  "scroll": 1.3,
+  "z": 500
+ }
+}

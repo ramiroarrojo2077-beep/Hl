@@ -22,6 +22,22 @@ const PAL = {
   obi: '#1b1e30', obiShade: '#0f111c',
   shoe: '#4a3328', shoeShade: '#2f2019', eye: '#35c4d8', ki: '#ff3d5a',
 };
+// Forma "demonio" (Límite Roto gigante): piel de ceniza, pelo negro con puntas
+// carmesí, ropa casi negra con ribetes rojos y vendas quemadas.
+const PAL_DEMON = {
+  skin: '#a395a8', skinShade: '#74657f', skinDeep: '#54465e', skinLight: '#cbbdd0',
+  hair: '#2b2230', hairShade: '#170f1a', hairDeep: '#0c070e',
+  scarf: '#2a0a14', scarfShade: '#12040a', scarfLight: '#6a1024',
+  jacket: '#1a1424', jacketShade: '#0d0a14', jacketLight: '#3b2440', gold: '#d21f3f', goldShade: '#6e0a1e',
+  pants: '#17141c', pantsShade: '#0c0a10', pantsLight: '#2c2734',
+  wrap: '#6b5a60', wrapShade: '#40333a',
+  obi: '#0b0910', obiShade: '#050408',
+  shoe: '#231a1e', shoeShade: '#120c0f', eye: '#ff1a3a', ki: '#ff2448',
+};
+const PAL_BASE = { ...PAL };
+let FORM = 'normal';
+const demon = () => FORM === 'demon';
+
 // Largo de los huesos: piernas y brazos con proporción real respecto del torso.
 const LEG_A = 134, LEG_B = 132, ARM_A = 104, ARM_B = 98;
 const LIGHT = [0.55, -0.83]; // dirección hacia la luz (arriba a la derecha)
@@ -49,16 +65,27 @@ function wob(pts, amp = 1.1, seed = 0) {
   return pts.map((p, i) => [p[0] + (hash(i + seed * 13, 1) - 0.5) * 2 * amp, p[1] + (hash(i + seed * 13, 2) - 0.5) * 2 * amp]);
 }
 
-function ik(root, target, l1, l2, bend) {
+// IK de dos huesos con vector polar: de las dos soluciones posibles se queda con
+// la que deja la articulación del lado de `pole` (dirección en el mundo hacia donde
+// apunta el codo/rodilla). Así el codo nunca se dobla al revés.
+// `minFrac` limita cuánto se puede plegar (el antebrazo no atraviesa el bíceps).
+function ik(root, target, l1, l2, pole, minFrac = 0) {
   let d = sub(target, root);
   let dist = len(d);
   const maxD = (l1 + l2) * 0.995;
   if (dist > maxD) { if (dist > maxD + 2) REACH_WARN.push(Math.round(dist - maxD)); d = mul(d, maxD / dist); dist = maxD; target = add(root, d); }
-  dist = Math.max(dist, Math.abs(l1 - l2) + 1);
+  const minD = Math.max(Math.abs(l1 - l2) + 1, (l1 + l2) * minFrac);
+  if (dist < minD) { d = mul(norm(d), minD); dist = minD; target = add(root, d); }
   const base = Math.atan2(d[1], d[0]);
   const cosA = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist);
   const a = Math.acos(Math.max(-1, Math.min(1, cosA)));
-  const joint = add(root, [Math.cos(base + bend * a) * l1, Math.sin(base + bend * a) * l1]);
+  const cand = [1, -1].map((b) => add(root, [Math.cos(base + b * a) * l1, Math.sin(base + b * a) * l1]));
+  let joint;
+  if (typeof pole === 'number') joint = cand[pole > 0 ? 0 : 1];
+  else {
+    const mid = lerp2(root, target, 0.5);
+    joint = dot(sub(cand[0], mid), pole) >= dot(sub(cand[1], mid), pole) ? cand[0] : cand[1];
+  }
   return { joint, end: target };
 }
 
@@ -201,8 +228,9 @@ function fist(at, dir, back, flip) {
   return part(outline, skin, inner, { seed: 41 });
 }
 
-function arm(shoulder, fistTarget, back, awakened, bend, motion) {
-  const reach = ik(shoulder, fistTarget, ARM_A, ARM_B, bend);
+function arm(shoulder, fistTarget, back, awakened, pole, motion) {
+  // El codo no se pliega más allá de ~40° (minFrac) y apunta hacia `pole`.
+  const reach = ik(shoulder, fistTarget, ARM_A, ARM_B, pole, 0.36);
   const elbow = reach.joint;
   fistTarget = reach.end; // el puño siempre queda pegado al antebrazo
   const wrist = lerp2(elbow, fistTarget, 0.86);
@@ -225,6 +253,7 @@ function arm(shoulder, fistTarget, back, awakened, bend, motion) {
     wraps += taper([add(c, mul(fo.nrm, 26)), add(c, mul(fo.dir, 4)), add(add(c, mul(fo.nrm, -26)), mul(fo.dir, 10))], spike(2.6), INK, 'opacity="0.5"');
   }
   wraps += taper([lerp2(elbow, wrist, 0.92), add(lerp2(elbow, wrist, 1.08), mul(fo.nrm, -16))], spike(5), PAL.wrapShade);
+  if (demon()) wraps += `<g filter="url(#glow)">` + taper([lerp2(elbow, wrist, 0.1), add(lerp2(elbow, wrist, 0.35), mul(fo.nrm, 8)), add(lerp2(elbow, wrist, 0.6), mul(fo.nrm, -6)), lerp2(elbow, wrist, 0.85)], spike(3.4), PAL.ki) + `</g>`;
   s += part(fo.pts, back ? PAL.wrapShade : PAL.wrap, wraps, { seed: back ? 7 : 8 });
   const dir = norm(sub(fistTarget, elbow));
   // Las líneas de velocidad van detrás de todo el cuerpo para no tapar la cara.
@@ -301,7 +330,7 @@ function ribbon(pts, w0, w1, fill, shade, seed, awakened) {
   const notch = sub(pts[n - 1], mul(endDir, w1 * 0.8));
   const outline = left.concat([notch], right.slice().reverse());
   let inner = taper(right.slice(1).map((p, i) => add(p, mul(perp(norm(sub(pts[Math.min(n - 1, i + 2)], pts[i]))), w1 * 0.22))), spike(w1 * 0.55), shade, 'opacity="0.95"');
-  inner += taper(left.slice(1, -2).map((p, i) => sub(p, mul(perp(norm(sub(pts[Math.min(n - 1, i + 2)], pts[i]))), w1 * 0.18))), spike(w1 * 0.2), awakened ? '#ffd27a' : PAL.scarfLight, 'opacity="0.8"');
+  inner += taper(left.slice(1, -2).map((p, i) => sub(p, mul(perp(norm(sub(pts[Math.min(n - 1, i + 2)], pts[i]))), w1 * 0.18))), spike(w1 * 0.2), demon() ? '#ff2448' : awakened ? '#ffd27a' : PAL.scarfLight, 'opacity="0.8"');
   return part(outline, fill, inner, { seed, wob: 1.2 });
 }
 
@@ -319,14 +348,20 @@ function scarfTails(root, sway, awakened, frame) {
       const y = root[1] + t * (60 + k * 50) + Math.sin(t * 5.5 + frame * 0.9 + k) * 22 * t + sway * 10 * t + side * 10 * t;
       pts.push([x, y]);
     }
-    const fill = awakened ? '#ff4a5c' : (k ? PAL.scarfShade : PAL.scarf);
+    const fill = demon() ? (k ? PAL.scarfShade : PAL.scarf) : awakened ? '#ff4a5c' : (k ? PAL.scarfShade : PAL.scarf);
     s += ribbon(pts, w0, w1, fill, PAL.scarfShade, 300 + k, awakened);
     if (awakened) {
       // Fuego en la punta de la bufanda
       const tip = pts[pts.length - 1];
       const base = pts[pts.length - 3];
       const flame = [add(base, [10, -14]), add(tip, [-6, -40]), add(tip, [-34, -70]), add(tip, [-22, -30]), add(tip, [-40, -8]), add(tip, [-4, 8]), add(base, [8, 16])];
-      s += part(flame, '#ff7a45', fillPath([add(tip, [-4, -20]), add(tip, [-22, -48]), add(tip, [-14, -10])], '#ffd27a'), { seed: 330 + k });
+      if (demon()) {
+        // Jirones: la punta de la bufanda está rota en tiras, con brasas rojas.
+        const rag = [add(base, [6, -16]), add(tip, [-18, -22]), add(tip, [-46, -30]), add(tip, [-26, -8]), add(tip, [-58, 4]), add(tip, [-22, 12]), add(tip, [-40, 30]), add(base, [4, 18])];
+        s += part(rag, PAL.scarf, taper([add(tip, [-6, -8]), add(tip, [-30, -14]), add(tip, [-48, -22])], spike(3), '#ff2448', 'filter="url(#glow)"'), { seed: 330 + k });
+      } else {
+        s += part(flame, '#ff7a45', fillPath([add(tip, [-4, -20]), add(tip, [-22, -48]), add(tip, [-14, -10])], '#ffd27a'), { seed: 330 + k });
+      }
     }
   });
   return s;
@@ -338,8 +373,8 @@ function scarfWrap(T, B, awakened) {
   let inner = fillPath([T(-60, 150), T(-10, 150), T(-14, 200), T(-60, 200)], PAL.scarfShade);
   inner += taper(quad(T(-40, 176 + B), T(0, 166 + B), T(40, 174 + B)), spike(4), INK, 'opacity="0.6"');
   inner += taper(quad(T(-20, 186 + B), T(10, 182 + B), T(36, 186 + B)), spike(3), INK, 'opacity="0.45"');
-  inner += taper(quad(T(-10, 162 + B), T(16, 160 + B), T(38, 166 + B)), spike(5), awakened ? '#ffd27a' : PAL.scarfLight, 'opacity="0.85"');
-  return part(w, awakened ? '#ff4a5c' : PAL.scarf, inner, { seed: 310 });
+  inner += taper(quad(T(-10, 162 + B), T(16, 160 + B), T(38, 166 + B)), spike(5), demon() ? '#ff2448' : awakened ? '#ffd27a' : PAL.scarfLight, 'opacity="0.85"');
+  return part(w, demon() ? PAL.scarf : awakened ? '#ff4a5c' : PAL.scarf, inner, { seed: 310 });
 }
 
 function pauldron(at, rt, up) {
@@ -425,26 +460,51 @@ function head(neckTop, tilt, lean, face, sway, awakened) {
   const eyeY = face.eyes === 'up' ? -12 : -6;
   const look = face.eyes === 'up' ? add(mul(up, 3.5), mul(rt, 2)) : mul(rt, 4);
   const drawEye = (e, w, h, ir) => {
-    let s = fillPath([add(e, mul(rt, -w)), add(add(e, mul(up, -h * 0.8)), mul(rt, w * 0.2)), add(e, mul(rt, w)), add(add(e, mul(up, h)), mul(rt, w * 0.1))], '#ffffff');
+    let s = fillPath([add(e, mul(rt, -w)), add(add(e, mul(up, -h * 0.8)), mul(rt, w * 0.2)), add(e, mul(rt, w)), add(add(e, mul(up, h)), mul(rt, w * 0.1))], demon() ? '#120308' : '#ffffff');
+    if (demon()) ir *= 0.85;
     s += `<circle cx="${add(e, look)[0].toFixed(1)}" cy="${add(e, look)[1].toFixed(1)}" r="${ir}" fill="${eyeCol}" ${glow}/>`;
-    s += `<circle cx="${add(e, look)[0].toFixed(1)}" cy="${add(e, look)[1].toFixed(1)}" r="${ir * 0.5}" fill="${INK}"/>`;
+    // Pupila: redonda normalmente, una rendija vertical en la forma demonio.
+    s += demon()
+      ? `<ellipse cx="${add(e, look)[0].toFixed(1)}" cy="${add(e, look)[1].toFixed(1)}" rx="${(ir * 0.2).toFixed(1)}" ry="${(ir * 0.8).toFixed(1)}" fill="#12000a"/>`
+      : `<circle cx="${add(e, look)[0].toFixed(1)}" cy="${add(e, look)[1].toFixed(1)}" r="${ir * 0.5}" fill="${INK}"/>`;
     s += `<circle cx="${add(add(e, look), add(mul(up, 2), mul(rt, -2)))[0].toFixed(1)}" cy="${add(add(e, look), add(mul(up, 2), mul(rt, -2)))[1].toFixed(1)}" r="${ir * 0.32}" fill="#fff"/>`;
     // Línea superior gruesa (pestañas) y párpado inferior fino
     s += taper([add(e, mul(rt, -w - 3)), add(add(e, mul(up, h + 1)), mul(rt, -w * 0.2)), add(add(e, mul(up, h * 0.6)), mul(rt, w + 3))], belly(2, 6, 3.5));
     s += taper([add(add(e, mul(rt, -w * 0.6)), mul(up, -h * 0.85)), add(add(e, mul(rt, w * 0.7)), mul(up, -h * 0.7))], spike(2), INK, 'opacity="0.7"');
     return s;
   };
-  front += drawEye(at(0, eyeY), 13 * HS * 0.8, 8, 7);
-  front += drawEye(at(37, eyeY - 1), 9 * HS * 0.8, 7, 5.5);
-  // Cejas gruesas: más bajas hacia la nariz (gesto decidido)
-  front += taper([at(-18, eyeY - 17), at(0, eyeY - 18), at(17, eyeY - 10)], belly(3, 9, 6));
-  front += taper([at(28, eyeY - 11), at(40, eyeY - 15), at(50, eyeY - 14)], belly(6, 7, 2));
+  // Ojos cerrados (meditando): solo la línea de las pestañas, curvada hacia abajo.
+  const closedEye = (e, w) => taper([add(e, mul(rt, -w - 2)), add(add(e, mul(up, -4)), mul(rt, 0)), add(e, mul(rt, w + 2))], belly(2, 5.5, 2.5));
+  if (face.eyes === 'closed') {
+    front += closedEye(at(0, eyeY + 2), 13 * HS * 0.8);
+    front += closedEye(at(37, eyeY + 1), 9 * HS * 0.8);
+  } else {
+    front += drawEye(at(0, eyeY), 13 * HS * 0.8, 8, 7);
+    front += drawEye(at(37, eyeY - 1), 9 * HS * 0.8, 7, 5.5);
+  }
+  // Cejas gruesas. normal: más bajas hacia la nariz (gesto decidido);
+  // angry: fruncidas y bajas; raised: arqueadas (sorpresa o burla).
+  // Desplazamiento vertical [exterior, medio, interior] de cada ceja (+ = hacia abajo).
+  const bd = { normal: [0, 0, 0], angry: [-3, 1, 7], raised: [-5, -9, -6] }[face.brow || 'normal'];
+  front += taper([at(-18, eyeY - 17 + bd[0]), at(0, eyeY - 18 + bd[1]), at(17, eyeY - 10 + bd[2])], belly(3, 9, 6));
+  front += taper([at(28, eyeY - 11 + bd[2]), at(40, eyeY - 15 + bd[1]), at(50, eyeY - 14 + bd[0])], belly(6, 7, 2));
   // Nariz
   front += taper([at(25, eyeY + 6), at(34, 13), at(24, 17)], belly(2, 4, 2.5));
   // Marca de ki: dos trazos rojos bajo el ojo cercano (brillan al transformarse)
   const kiMark = taper([at(-14, 6), at(-6, 10), at(4, 12)], spike(4.2), PAL.ki) + taper([at(-12, 14), at(-4, 18), at(4, 19)], spike(3.4), PAL.ki);
   front += awakened ? `<g filter="url(#glow)">${kiMark}</g>` : kiMark;
   front += mouth(face.mouth, at);
+  if (demon()) {
+    // Colmillos superiores (sobre la boca abierta o los dientes apretados).
+    if (['a', 'o', 'e', 'grit'].includes(face.mouth)) {
+      front += part([at(6, 29), at(12, 29), at(9, 40)], '#fff6f0', '', { w: 2, seed: 140 });
+      front += part([at(22, 29), at(27, 29), at(25, 38)], '#fff6f0', '', { w: 2, seed: 141 });
+    }
+    // Grietas de ki que le parten la cara.
+    front += `<g filter="url(#glow)">` +
+      taper([at(-26, -30), at(-18, -20), at(-22, -8), at(-12, 2)], spike(3.4), PAL.ki) +
+      taper([at(30, 18), at(40, 28), at(34, 40), at(44, 50)], spike(3), PAL.ki) + `</g>`;
+  }
   if (awakened) {
     front += `<g filter="url(#glow)">` + taper([at(40, 4), at(46, 9), at(50, 12)], spike(3.4), PAL.ki) + taper([at(-30, -20), at(-22, -26), at(-12, -28)], spike(3), PAL.ki) + `</g>`;
   }
@@ -465,6 +525,15 @@ function head(neckTop, tilt, lean, face, sway, awakened) {
   // Dos mechones rebeldes que caen sobre la frente
   front += tuft(at(14, -60), at(26, -40), at(16, -14), 15 * HS, PAL.hair, PAL.hairShade, 95);
   front += tuft(at(46, -58), at(58, -40), at(54, -22), 11 * HS, PAL.hair, PAL.hairShade, 96);
+  if (demon()) {
+    // Cuernos de ki: salen del pelo y se curvan hacia atrás.
+    const horn = (b0, b1, ctrl, tip, seed) => {
+      const pts = [b0, lerp2(b0, ctrl, 0.6), tip, lerp2(b1, ctrl, 0.55), b1];
+      return part(pts, '#1c1220', taper([lerp2(b0, b1, 0.5), lerp2(lerp2(b0, b1, 0.5), ctrl, 0.7), tip], spike(3.2), '#ff2448', 'filter="url(#glow)"'), { seed });
+    };
+    front += horn(at(-14, -78), at(8, -86), at(-24, -130), at(-66, -150), 150);
+    front += horn(at(30, -78), at(48, -70), at(44, -122), at(14, -146), 151);
+  }
   return { back, front, center: c };
 }
 
@@ -491,7 +560,7 @@ function aura(center, hipY, flameSeed, color1, color2, scale = 1) {
   const layers = [
     { r: 215, h: 430, op: 0.55, col: color2 },
     { r: 180, h: 390, op: 0.45, col: color1 },
-    { r: 130, h: 330, op: 0.22, col: '#ff9db0' },
+    { r: 130, h: 330, op: demon() ? 0.3 : 0.22, col: demon() ? '#b3002a' : '#ff9db0' },
   ];
   for (const L of layers) {
     const pts = [];
@@ -520,13 +589,15 @@ function aura(center, hipY, flameSeed, color1, color2, scale = 1) {
     }
     pts.push([center[0] + 120, GROUND_Y - 60]);
     pts.push([center[0] - 120, GROUND_Y - 60]);
-    s += `<path d="${smoothClosed(pts)}" fill="#ff3d5a" fill-opacity="0.18" stroke="#ff8a9c" stroke-width="5" stroke-opacity="0.8" stroke-linejoin="round"/>`;
+    s += demon()
+      ? `<path d="${smoothClosed(pts)}" fill="#0a0006" fill-opacity="0.35" stroke="#c0102e" stroke-width="6" stroke-opacity="0.9" stroke-linejoin="round"/>`
+      : `<path d="${smoothClosed(pts)}" fill="#ff3d5a" fill-opacity="0.18" stroke="#ff8a9c" stroke-width="5" stroke-opacity="0.8" stroke-linejoin="round"/>`;
   }
   for (let i = 0; i < 10; i++) {
     const x = center[0] + (rnd() - 0.5) * 360;
     const y = hipY - 340 + rnd() * 520;
     const r = 4 + rnd() * 6;
-    s += `<path d="M${x},${y - r * 2} L${x + r},${y} L${x},${y + r * 2} L${x - r},${y} Z" fill="#fff1f3" opacity="0.9" filter="url(#glow)"/>`;
+    s += `<path d="M${x},${y - r * 2} L${x + r},${y} L${x},${y + r * 2} L${x - r},${y} Z" fill="${demon() ? '#ff3350' : '#fff1f3'}" opacity="0.9" filter="url(#glow)"/>`;
   }
   return s;
 }
@@ -548,46 +619,58 @@ const BASE = {
   hip: [292, 520], lean: 6, tilt: -2,
   backFoot: [200, GROUND_Y], frontFoot: [390, GROUND_Y],
   backFist: [352, 348], frontFist: [412, 318],
-  backBend: 1, frontBend: 1,
+  backPole: [-0.35, 1], frontPole: [-0.35, 1],
   face: { mouth: 'smirk', eyes: 'normal' },
 };
 
 const POSES = {
   idle: BASE,
+  // Izquierda: golpe de revés con el brazo de atrás, que es el que está de ese lado.
+  // El de adelante se recoge a la guardia, frente al pecho.
   left: {
-    hip: [268, 528], lean: -6, tilt: -10,
-    backFoot: [170, GROUND_Y], frontFoot: [374, GROUND_Y],
-    backFist: [306, 408], frontFist: [170, 478], backBend: 1, frontBend: 1,
+    hip: [262, 528], lean: -10, tilt: -12,
+    backFoot: [160, GROUND_Y], frontFoot: [372, GROUND_Y],
+    backFist: [4, 404], frontFist: [356, 318],
+    backPole: [-0.2, 1], frontPole: [-0.3, 1],
     face: { mouth: 'a', eyes: 'normal' },
   },
+  // Abajo: agachado, golpe al piso con el de adelante; el de atrás queda cargado en
+  // la cadera con el codo hacia atrás (como un puño en guardia de karate).
   down: {
     hip: [290, 616], lean: 30, tilt: 12,
     backFoot: [150, GROUND_Y], frontFoot: [446, GROUND_Y],
-    backFist: [330, 470], frontFist: [470, 640], backBend: 1, frontBend: -1,
+    backFist: [312, 566], frontFist: [474, 652],
+    backPole: [-1, 0.25], frontPole: [-0.9, 0.5],
     face: { mouth: 'grit', eyes: 'normal' },
   },
+  // Arriba: uppercut casi recto sobre el hombro; el otro puño cargado en la cadera.
   up: {
     hip: [298, 490], lean: -2, tilt: -16,
     backFoot: [218, GROUND_Y], frontFoot: [370, GROUND_Y],
-    backFist: [246, 452], frontFist: [356, 178], backBend: -1, frontBend: 1,
+    backFist: [262, 470], frontFist: [372, 156],
+    backPole: [-1, 0.25], frontPole: [1, 0.15],
     face: { mouth: 'o', eyes: 'up' },
   },
+  // Derecha: directo hacia BF con el brazo casi estirado; el de atrás cuida la cara.
   right: {
     hip: [326, 528], lean: 20, tilt: 6,
     backFoot: [196, GROUND_Y], frontFoot: [450, GROUND_Y],
-    backFist: [380, 380], frontFist: [566, 318], backBend: 1, frontBend: 1,
+    backFist: [420, 332], frontFist: [596, 320],
+    backPole: [-0.2, 1], frontPole: [0.2, 1],
     face: { mouth: 'e', eyes: 'normal' },
   },
 };
 
 // Qué brazo da el golpe en cada pose (para las líneas de velocidad).
-const STRIKE = { left: 'front', down: 'front', up: 'front', right: 'front' };
+const STRIKE = { left: 'back', down: 'front', up: 'front', right: 'front' };
 
 function mixPose(a, b, t) {
   const o = {};
-  for (const k of Object.keys(a)) {
-    if (Array.isArray(a[k])) o[k] = lerp2(a[k], b[k], t);
-    else if (typeof a[k] === 'number' && !k.endsWith('Bend')) o[k] = lerp(a[k], b[k], t);
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (!(k in a)) o[k] = b[k];
+    else if (!(k in b)) o[k] = a[k];
+    else if (Array.isArray(a[k])) o[k] = lerp2(a[k], b[k], t);
+    else if (typeof a[k] === 'number') o[k] = lerp(a[k], b[k], t);
     else o[k] = t < 0.5 ? a[k] : b[k];
   }
   return o;
@@ -618,9 +701,48 @@ function animationFrames(name) {
   return frames;
 }
 
-function kairoSVG(pose, sway, seed, awakened, motion = false, breathe = 0) {
+// Codo hacia abajo y un poco hacia atrás: como cae un brazo real.
+const ELBOW_POLE = [-0.35, 1];
+
+function shoulders(tor) {
+  const sh = tor.shoulderC, rt = tor.rt, up = tor.up;
+  return { back: add(add(sh, mul(rt, -46)), mul(up, -12)), front: add(add(sh, mul(rt, 44)), mul(up, -14)) };
+}
+
+// Para pruebas: ángulo interior del codo y hacia dónde apunta en cada brazo.
+function armInfo(pose) {
+  const tor = torso(pose.hip, pose.lean, 0);
+  const S = shoulders(tor);
+  return [['back', S.back, pose.backFist, pose.backPole], ['front', S.front, pose.frontFist, pose.frontPole]].map(([side, sh, f, pole]) => {
+    const r = ik(sh, f, ARM_A, ARM_B, pole || ELBOW_POLE, 0.36);
+    const u = norm(sub(sh, r.joint)), w = norm(sub(r.end, r.joint));
+    const angle = Math.acos(Math.max(-1, Math.min(1, dot(u, w)))) * 180 / Math.PI;
+    const ed = norm(sub(r.joint, lerp2(sh, r.end, 0.5)));
+    return { side, angle, ed, ud: norm(sub(r.joint, sh)), fist: r.end, sh, elbow: r.joint };
+  });
+}
+
+// Ejecuta fn con la forma (y su paleta) activa; para dibujar partes sueltas (íconos, retratos).
+function withForm(form, fn) {
+  FORM = form;
+  Object.assign(PAL, form === 'demon' ? PAL_DEMON : PAL_BASE);
+  try { return fn(); } finally { FORM = 'normal'; Object.assign(PAL, PAL_BASE); }
+}
+
+function kairoSVG(pose, sway, seed, awakened, motion = false, breathe = 0, form = 'normal') {
+  FORM = form;
+  Object.assign(PAL, form === 'demon' ? PAL_DEMON : PAL_BASE);
+  if (form === 'demon') awakened = true;
+  try { return kairoBody(pose, sway, seed, awakened, motion, breathe); } finally { FORM = 'normal'; Object.assign(PAL, PAL_BASE); }
+}
+
+function kairoBody(pose, sway, seed, awakened, motion, breathe) {
   BOIL = seed % 7; // temblor de línea distinto por frame, como animación a mano
   const p = JSON.parse(JSON.stringify(pose));
+  if (demon()) {
+    p.face.brow = 'angry';
+    if (p.face.mouth === 'smirk') p.face.mouth = 'e'; // sonrisa torcida con colmillos
+  }
   // Si un pie no llega al piso, bajar la cadera (nunca estirar la pierna ni despegar el pie).
   {
     const rt0 = rightVec(p.lean), maxLeg = (LEG_A + LEG_B) * 0.97;
@@ -632,8 +754,7 @@ function kairoSVG(pose, sway, seed, awakened, motion = false, breathe = 0) {
   }
   const tor = torso(p.hip, p.lean, breathe);
   const sh = tor.shoulderC, rt = tor.rt, up = tor.up;
-  const backSh = add(add(sh, mul(rt, -46)), mul(up, -12));
-  const frontSh = add(add(sh, mul(rt, 44)), mul(up, -14));
+  const { back: backSh, front: frontSh } = shoulders(tor);
   const hipBack = add(p.hip, mul(rt, -24));
   const hipFront = add(p.hip, mul(rt, 22));
   const neckTop = add(sh, mul(up, 16));
@@ -646,9 +767,10 @@ function kairoSVG(pose, sway, seed, awakened, motion = false, breathe = 0) {
     <filter id="rim" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ff2d4a" flood-opacity="0.9"/></filter>
   </defs>`;
   s += `<g transform="translate(${PAD},${PAD_TOP})">`;
-  if (awakened) s += aura([p.hip[0] + 10, p.hip[1]], p.hip[1], seed, '#ff2d4a', '#7a0a2a');
-  const backArm = arm(backSh, p.backFist, true, awakened, p.backBend, motion === 'back');
-  const frontArm = arm(frontSh, p.frontFist, false, awakened, p.frontBend, motion === 'front');
+  if (demon()) s += aura([p.hip[0] + 10, p.hip[1]], p.hip[1], seed, '#5c0424', '#12000a');
+  else if (awakened) s += aura([p.hip[0] + 10, p.hip[1]], p.hip[1], seed, '#ff2d4a', '#7a0a2a');
+  const backArm = arm(backSh, p.backFist, true, awakened, p.backPole || ELBOW_POLE, motion === 'back');
+  const frontArm = arm(frontSh, p.frontFist, false, awakened, p.frontPole || ELBOW_POLE, motion === 'front');
   s += backArm.lines + frontArm.lines;
   s += `<g ${awakened ? 'filter="url(#rim)"' : ''}>`;
   s += scarfTails(tor.T(-26, 176 + breathe), sway, awakened, seed % 8);
@@ -658,6 +780,7 @@ function kairoSVG(pose, sway, seed, awakened, motion = false, breathe = 0) {
   s += leg(hipFront, p.frontFoot, false, 30);
   s += sashTails(tor.sashKnot, sway);
   s += tor.svg;
+  if (demon()) s += `<g filter="url(#glow)">` + taper([tor.T(-8, 170 + breathe), tor.T(-1, 152), tor.T(-10, 136), tor.T(-3, 118)], spike(3.6), PAL.ki) + `</g>`;
   s += pauldron(add(backSh, mul(up, 6)), rt, up);
   s += scarfWrap(tor.T, breathe, awakened);
   s += hd.front;
@@ -667,5 +790,5 @@ function kairoSVG(pose, sway, seed, awakened, motion = false, breathe = 0) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { REACH_WARN, kairoSVG, animationFrames, FRAME_W, FRAME_H, GROUND_Y, POSES, BASE, PAL, head, mulberry };
+  module.exports = { withForm, armInfo, REACH_WARN, kairoSVG, animationFrames, FRAME_W, FRAME_H, GROUND_Y, POSES, BASE, PAL, head, mulberry };
 }

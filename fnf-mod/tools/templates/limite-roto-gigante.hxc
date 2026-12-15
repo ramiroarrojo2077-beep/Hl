@@ -1,0 +1,175 @@
+import funkin.play.song.Song;
+import funkin.play.PlayState;
+
+// Limite Roto (Gigante): version que solo existe en dificultad Nightmare.
+// A mitad de la cancion Kairo se transforma en su forma demonio (piel de ceniza,
+// cuernos de ki, ojos negros) y crece hasta ser gigante:
+// la camara se aleja, cada tiempo hace temblar el piso y cada nota que canta
+// le saca un poco de vida al jugador (nunca por debajo de un minimo).
+class LimiteRotoGiganteSong extends Song
+{
+  var TENSION_BEAT:Int = {{TENSION_BEAT}};
+  var TRANSFORM_BEAT:Int = {{TRANSFORM_BEAT}};
+  var GIANT_SCALE:Float = {{GIANT_SCALE}};
+  var GROW_TIME:Float = 1.2;
+  var DRAIN:Float = 0.014;
+  var DRAIN_FLOOR:Float = 0.25;
+
+  var transformed:Bool = false;
+  var growT:Float = -1;
+  var hasBase:Bool = false;
+  var baseX:Float = 0;
+  var baseY:Float = 0;
+  var feetX:Float = 0;
+  var feetY:Float = 0;
+
+  public function new()
+  {
+    super('limite-roto', {
+      variation: 'gigante'
+    });
+  }
+
+  function getDad()
+  {
+    if (PlayState.instance == null) return null;
+    var stage = PlayState.instance.currentStage;
+    if (stage == null) return null;
+    return stage.getDad();
+  }
+
+  function rememberBase()
+  {
+    var dad = getDad();
+    if (dad == null || hasBase) return;
+    hasBase = true;
+    baseX = dad.x;
+    baseY = dad.y;
+    feetX = dad.x + dad.width / 2;
+    feetY = dad.y + dad.height;
+  }
+
+  // Escala con los pies fijos en el piso.
+  function applyScale(s:Float)
+  {
+    var dad = getDad();
+    if (dad == null) return;
+    dad.scale.set(s, s);
+    dad.updateHitbox();
+    dad.x = feetX - dad.width / 2;
+    dad.y = feetY - dad.height;
+  }
+
+  function setIcon(id:String)
+  {
+    var icon = PlayState.instance.iconP2;
+    if (icon == null) return;
+    icon.configure({id: id, isPixel: false, scale: 1.0, flipX: false, offsets: [0, 0]});
+  }
+
+  function setForm(awakened:Bool)
+  {
+    if (PlayState.instance == null) return;
+    var stage = PlayState.instance.currentStage;
+    if (stage == null) return;
+
+    var dad = stage.getDad();
+    if (dad != null)
+    {
+      dad.idleSuffix = awakened ? '-demon' : '';
+      if (!awakened && hasBase)
+      {
+        dad.scale.set(1, 1);
+        dad.updateHitbox();
+        dad.x = baseX;
+        dad.y = baseY;
+      }
+      dad.dance(true);
+    }
+    growT = awakened ? 0 : -1;
+    setIcon(awakened ? 'kairo-demon' : 'kairo');
+
+    // El atardecer se apaga: cielo color sangre y montañas casi negras.
+    var sky = stage.getNamedProp('sky');
+    if (sky != null) sky.color = awakened ? 0xFFB02848 : 0xFFFFFFFF;
+    var mountains = stage.getNamedProp('mountains');
+    if (mountains != null) mountains.color = awakened ? 0xFF5A1838 : 0xFFFFFFFF;
+    var floor = stage.getNamedProp('floor');
+    if (floor != null) floor.color = awakened ? 0xFF9C6878 : 0xFFFFFFFF;
+    for (name in ['far', 'temple', 'crowd'])
+    {
+      var prop = stage.getNamedProp(name);
+      if (prop != null) prop.color = awakened ? 0xFF6E3050 : 0xFFFFFFFF;
+    }
+  }
+
+  function onSongStart(event:ScriptEvent)
+  {
+    super.onSongStart(event);
+    // Puede ser un PlayState nuevo (personaje nuevo): volver a medir la posicion base.
+    hasBase = false;
+    rememberBase();
+    transformed = false;
+    setForm(false);
+  }
+
+  function onSongRetry(event:ScriptEvent)
+  {
+    super.onSongRetry(event);
+    transformed = false;
+    setForm(false);
+  }
+
+  function onUpdate(event:UpdateScriptEvent)
+  {
+    super.onUpdate(event);
+    if (growT < 0 || growT >= 1) return;
+    growT += event.elapsed / GROW_TIME;
+    if (growT > 1) growT = 1;
+    // Crece con un pequeno rebote al final (ease out back).
+    var t:Float = growT - 1;
+    var k:Float = 1 + 2.70158 * t * t * t + 1.70158 * t * t;
+    applyScale(1 + (GIANT_SCALE - 1) * k);
+  }
+
+  function onNoteHit(event:HitNoteScriptEvent)
+  {
+    super.onNoteHit(event);
+    if (!transformed || PlayState.instance == null) return;
+    if (event.note.noteData.getMustHitNote()) return;
+    // Cada nota del gigante pesa: drena vida sin poder matar.
+    if (PlayState.instance.health > DRAIN_FLOOR)
+    {
+      PlayState.instance.health = Math.max(DRAIN_FLOOR, PlayState.instance.health - DRAIN);
+    }
+  }
+
+  function onBeatHit(event:SongTimeScriptEvent)
+  {
+    super.onBeatHit(event);
+    if (PlayState.instance == null) return;
+
+    if (transformed)
+    {
+      // Pisadas del gigante.
+      if (event.beat % 2 == 0) PlayState.instance.camGame.shake(0.006, 0.15);
+      return;
+    }
+
+    if (event.beat >= TENSION_BEAT && event.beat < TRANSFORM_BEAT)
+    {
+      var power:Float = 0.002 + 0.0016 * (event.beat - TENSION_BEAT);
+      PlayState.instance.camGame.shake(power, 0.25);
+    }
+
+    if (event.beat >= TRANSFORM_BEAT)
+    {
+      rememberBase();
+      transformed = true;
+      setForm(true);
+      PlayState.instance.camGame.flash(0xFF1A0008, 1.4);
+      PlayState.instance.camGame.shake(0.04, 1.4);
+      PlayState.instance.camHUD.shake(0.012, 0.8);
+    }
+  }
+}

@@ -1,8 +1,8 @@
 """Sintetizador: genera Inst, Voices-bf y Voices-kairo a partir de la canción.
 
 Las voces se construyen nota por nota desde la chart (difícil), así que siempre
-quedan sincronizadas con lo que se ve en pantalla. Síntesis aditiva con formantes
-para que suenen a "sílabas" cantadas, como en FNF.
+quedan sincronizadas con lo que se ve en pantalla: cada nota es una sílaba real
+afinada a su altura (ver voice.py).
 """
 
 from __future__ import annotations
@@ -13,7 +13,8 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import butter, sosfilt
 
-from songs import STEPS_PER_BAR, Note, SongSpec, degree_to_midi
+import voice
+from songs import STEPS_PER_BAR, Block, Note, SongSpec, degree_to_midi
 
 SR = 44100
 rng_global = np.random.default_rng(7)
@@ -95,39 +96,68 @@ def add(buf: np.ndarray, start: int, sig: np.ndarray, gain: float = 1.0) -> None
 # ---------------------------------------------------------------------------
 
 def kick(power: float = 1.0) -> np.ndarray:
-    n = int(0.42 * SR)
+    """Bombo: cuerpo con caída de altura + sub largo + click de ataque."""
+    n = int(0.5 * SR)
     t = np.arange(n) / SR
-    f = 45 + 115 * np.exp(-t * 28)
+    f = 47 + 140 * np.exp(-t * 32) + 30 * np.exp(-t * 300)
     ph = 2 * np.pi * np.cumsum(f) / SR
-    body = np.sin(ph) * np.exp(-t * 7.5)
-    click = rng_global.standard_normal(n) * np.exp(-t * 400) * 0.25
-    return np.tanh((body + click) * 1.6 * power) * 0.9
+    body = np.sin(ph) * (np.exp(-t * 6.5) * 0.85 + np.exp(-t * 2.8) * 0.15)
+    click = highpass(rng_global.standard_normal(n), 2500) * np.exp(-t * 900) * 0.5
+    x = np.tanh((body * 1.25 + click) * 1.7 * power)
+    return x * 0.95
 
 
 def snare() -> np.ndarray:
-    n = int(0.25 * SR)
+    """Caja: dos tonos de parche + bordonera (ruido) con cola corta."""
+    n = int(0.32 * SR)
     t = np.arange(n) / SR
-    noise = bandpass(rng_global.standard_normal(n), 1200, 7500) * np.exp(-t * 18)
-    tone = np.sin(2 * np.pi * 185 * t) * np.exp(-t * 30) * 0.6
-    return (noise * 0.9 + tone) * 0.75
+    tone = (np.sin(2 * np.pi * 182 * t) * 0.7 + np.sin(2 * np.pi * 330 * t) * 0.35) * np.exp(-t * 26)
+    wires = bandpass(rng_global.standard_normal(n), 1800, 9500) * (np.exp(-t * 15) * 0.9 + np.exp(-t * 60) * 0.5)
+    crack = highpass(rng_global.standard_normal(n), 3000) * np.exp(-t * 500) * 0.6
+    return np.tanh((tone + wires + crack) * 1.3) * 0.8
 
 
 def clap() -> np.ndarray:
-    n = int(0.22 * SR)
+    n = int(0.3 * SR)
     t = np.arange(n) / SR
-    noise = bandpass(rng_global.standard_normal(n), 900, 4000)
-    env = np.exp(-t * 22)
-    for off in (0.0, 0.011, 0.022):
+    noise = bandpass(rng_global.standard_normal(n), 900, 5000)
+    env = np.exp(-t * 16) * 0.7
+    for off in (0.0, 0.009, 0.019, 0.027):
         k = int(off * SR)
-        env[k:k + int(0.004 * SR)] += 0.8
-    return noise * env * 0.45
+        m = int(0.006 * SR)
+        env[k:k + m] += np.linspace(1, 0.2, m)
+    return noise * env * 0.5
+
+
+def _metal(n: int) -> np.ndarray:
+    """Base metálica de platillo: cuadradas en frecuencias inarmónicas (estilo caja de ritmos)."""
+    freqs = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0]
+    x = np.zeros(n)
+    for fr in freqs:
+        x += square(fr * 1.7, n, phase0=rng_global.random())
+    return x
 
 
 def hat(open_: bool = False) -> np.ndarray:
-    n = int((0.22 if open_ else 0.05) * SR)
+    n = int((0.3 if open_ else 0.06) * SR)
     t = np.arange(n) / SR
-    noise = highpass(rng_global.standard_normal(n), 7000, order=4)
-    return noise * np.exp(-t * (14 if open_ else 90)) * (0.28 if open_ else 0.22)
+    x = highpass(_metal(n) * 0.5 + rng_global.standard_normal(n) * 0.5, 7500, order=4)
+    return x * np.exp(-t * (11 if open_ else 75)) * (0.2 if open_ else 0.16)
+
+
+def ride() -> np.ndarray:
+    n = int(0.9 * SR)
+    t = np.arange(n) / SR
+    x = bandpass(_metal(n), 3000, 12000) * (np.exp(-t * 5) * 0.6 + np.exp(-t * 60) * 0.5)
+    return x * 0.09
+
+
+def tom(freq: float) -> np.ndarray:
+    n = int(0.35 * SR)
+    t = np.arange(n) / SR
+    f = freq * (1 + 0.6 * np.exp(-t * 25))
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 9)
+    return np.tanh(body * 1.5) * 0.7
 
 
 def crash() -> np.ndarray:
@@ -171,7 +201,19 @@ DRUM_PATTERNS = {
     2: ([0, 8, 10], [4, 12], [0, 2, 4, 6, 8, 10, 12, 14, 15], [6]),
     3: ([0, 6, 8, 11], [4, 12], list(range(16)), [2, 10]),
     4: ([0, 3, 6, 8, 10, 14], [4, 12, 15], list(range(16)), [2, 6, 10, 14]),
+    5: ([0, 2, 3, 6, 8, 10, 11, 14], [4, 12, 13, 15], list(range(16)), [2, 6, 10, 14]),
 }
+
+
+def stomp() -> np.ndarray:
+    """Pisada del gigante: golpe muy grave con temblor."""
+    n = int(0.9 * SR)
+    t = np.arange(n) / SR
+    f = 38 + 60 * np.exp(-t * 14)
+    boom = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 4.5)
+    rumble = lowpass(rng_global.standard_normal(n), 220) * np.exp(-t * 6) * 0.8
+    thud = lowpass(rng_global.standard_normal(n), 1200) * np.exp(-t * 40) * 0.5
+    return np.tanh((boom + rumble + thud) * 1.8) * 0.8
 
 
 # ---------------------------------------------------------------------------
@@ -198,6 +240,18 @@ class Renderer:
         at = self.after_transform(bar * STEPS_PER_BAR)
         return [degree_to_midi(self.spec, root + i, octave, at) for i in (0, 2, 4)]
 
+    def voice_base(self, side: str) -> int:
+        """Semitonos a sumar para cantar en un registro natural.
+
+        Kairo: tónica entre E2 y D#3 (voz grave). BF: una octava arriba si no
+        queda demasiado agudo (tónica hasta A3); si no, en la misma octava.
+        """
+        tonic0 = degree_to_midi(self.spec, 0, 0)
+        kairo = next(12 * k for k in range(8) if 40 <= tonic0 + 12 * k <= 51)
+        if side == "opp":
+            return kairo
+        return kairo + 12 if tonic0 + kairo + 12 <= 57 else kairo
+
     def bar_blocks(self):
         bar = 0
         for block in self.spec.blocks:
@@ -206,51 +260,86 @@ class Renderer:
             bar += block.bars
 
     # --- instrumental -----------------------------------------------------
+    def drum_pattern(self, block: Block, i_in_block: int):
+        level = block.level if block.kind == "duel" else 0
+        if block.kind == "intro":
+            return DRUM_PATTERNS[0] if i_in_block < block.bars - 2 else DRUM_PATTERNS[1]
+        if block.kind == "break":
+            return ([0], [], [0, 4, 8, 12], []) if not self.spec.transform_step else ([], [], [], [])
+        if block.kind == "outro":
+            return DRUM_PATTERNS[1] if i_in_block < 2 else ([0], [], [], [])
+        return DRUM_PATTERNS[level]
+
+    def hook(self) -> list[tuple[int, int, int]]:
+        """Motivo principal (paso, grado relativo a la raíz, duración) de 2 compases."""
+        rng = np.random.default_rng(self.spec.seed)
+        rhythm = [(0, 3), (3, 3), (6, 2), (8, 2), (10, 2), (12, 4), (16, 3), (19, 3), (22, 2), (24, 8)]
+        degs, cur = [], 4
+        for _ in rhythm:
+            cur = int(np.clip(cur + rng.choice([-2, -1, 1, 2, 0]), 0, 7))
+            degs.append(cur)
+        degs[-1] = 0 if degs[-2] < 4 else 7  # resolver en la tónica
+        return [(st, d, du) for (st, du), d in zip(rhythm, degs)]
+
     def render_inst(self) -> np.ndarray:
-        drums = np.zeros(self.n)
-        bass = np.zeros(self.n)
-        pad_l = np.zeros(self.n)
-        pad_r = np.zeros(self.n)
-        arp = np.zeros(self.n)
-        fx = np.zeros(self.n)
+        n_all = self.n
+        kick_bus = np.zeros(n_all)
+        drums = np.zeros(n_all)
+        snare_send = np.zeros(n_all)
+        bass = np.zeros(n_all)
+        pad_l, pad_r = np.zeros(n_all), np.zeros(n_all)
+        arp = np.zeros(n_all)
+        lead = np.zeros(n_all)
+        fx = np.zeros(n_all)
+        kick_times: list[int] = []
 
         k_sig, sn_sig, cl_sig = kick(), snare(), clap()
-        h_sig, oh_sig = hat(False), hat(True)
+        h_sig, oh_sig, rd_sig = hat(False), hat(True), ride()
+        toms = [tom(f) for f in (196, 147, 110, 82)]
         bar_steps = STEPS_PER_BAR
+        hook = self.hook()
 
-        for bar, block, i_in_block in self.bar_blocks():
+        blocks = list(self.bar_blocks())
+        for idx, (bar, block, i_in_block) in enumerate(blocks):
             b0 = bar * bar_steps
             level = block.level if block.kind == "duel" else 0
             last_bar_of_block = i_in_block == block.bars - 1
+            next_block = blocks[idx + 1][1] if idx + 1 < len(blocks) else None
 
-            # Batería
-            if block.kind == "intro":
-                pat = DRUM_PATTERNS[0] if i_in_block < block.bars - 2 else DRUM_PATTERNS[1]
-            elif block.kind == "break":
-                pat = ([0], [], [0, 4, 8, 12], []) if not self.spec.transform_step else ([], [], [], [])
-            elif block.kind == "outro":
-                pat = DRUM_PATTERNS[1] if i_in_block < 2 else ([0], [], [], [])
-            else:
-                pat = DRUM_PATTERNS[level]
-            kicks, snares, hats_, ohats = pat
-            for s in kicks:
-                add(drums, self.s2i(b0 + s), k_sig)
-            for s in snares:
-                add(drums, self.s2i(b0 + s), sn_sig)
+            # --- Batería
+            kicks, snares, hats_, ohats = self.drum_pattern(block, i_in_block)
+            fill = (last_bar_of_block and next_block is not None and next_block.kind == "duel"
+                    and next_block is not block)
+            for s_ in kicks:
+                if fill and s_ >= 12:
+                    continue
+                add(kick_bus, self.s2i(b0 + s_), k_sig)
+                kick_times.append(self.s2i(b0 + s_))
+            for s_ in snares:
+                if fill and s_ >= 12:
+                    continue
+                add(drums, self.s2i(b0 + s_), sn_sig)
+                add(snare_send, self.s2i(b0 + s_), sn_sig)
                 if level >= 3:
-                    add(drums, self.s2i(b0 + s), cl_sig)
-            for s in hats_:
-                add(drums, self.s2i(b0 + s), h_sig, 0.7 if s % 2 else 1.0)
-            for s in ohats:
-                add(drums, self.s2i(b0 + s), oh_sig)
-            # Redoble al final de cada bloque de duelo.
-            if block.kind == "duel" and last_bar_of_block:
-                for s in (12, 13, 14, 15):
-                    add(drums, self.s2i(b0 + s), sn_sig, 0.5 + 0.12 * (s - 12))
+                    add(drums, self.s2i(b0 + s_), cl_sig, 0.8)
+            for s_ in hats_:
+                if level >= 4 and s_ % 4 == 0:
+                    add(drums, self.s2i(b0 + s_), rd_sig)
+                add(drums, self.s2i(b0 + s_), h_sig, 0.55 + (0.45 if s_ % 4 == 2 else 0.2 if s_ % 2 == 0 else 0.0))
+            for s_ in ohats:
+                add(drums, self.s2i(b0 + s_), oh_sig)
+            if fill:
+                # Redoble de toms hacia el próximo duelo.
+                for j, s_ in enumerate((12, 13, 14, 15)):
+                    add(drums, self.s2i(b0 + s_), toms[j], 0.9)
+            elif block.kind == "duel" and last_bar_of_block:
+                for s_ in (12, 13, 14, 15):
+                    add(drums, self.s2i(b0 + s_), sn_sig, 0.45 + 0.12 * (s_ - 12))
+                    add(snare_send, self.s2i(b0 + s_), sn_sig, 0.4)
             if block.kind == "duel" and i_in_block == 0:
                 add(drums, self.s2i(b0), crash())
 
-            # Bajo
+            # --- Bajo (saw + sub, con envolvente de filtro tipo "pluck")
             root_midi = self.chord_midis(bar, 1)[0]
             if block.kind == "outro" and i_in_block >= 2:
                 bass_steps = [0]
@@ -261,150 +350,228 @@ class Renderer:
             elif level == 2:
                 bass_steps = [0, 2, 4, 6, 8, 10, 12, 14]
             else:
-                bass_steps = list(range(0, 16, 1)) if level == 4 else [0, 2, 3, 4, 6, 8, 10, 11, 12, 14]
-            for j, s in enumerate(bass_steps):
-                octv = 12 if (level >= 2 and s % 4 == 2 and j % 2 == 1) else 0
+                bass_steps = list(range(16)) if level >= 4 else [0, 2, 3, 4, 6, 8, 10, 11, 12, 14]
+            for j, s_ in enumerate(bass_steps):
+                octv = 12 if (level >= 2 and s_ % 4 == 2 and j % 2 == 1) else 0
+                if level >= 5 and s_ % 4 == 3:
+                    octv = 7  # quinta: línea de bajo más agresiva
                 dur_steps = 1 if level >= 3 else 2 if level == 2 else 4
                 n = self.s2i(dur_steps) + int(0.03 * SR)
                 f = midi_hz(root_midi + octv)
-                sig = saw(f, n) * 0.6 + square(f / 2, n) * 0.4
-                sig *= env_adsr(n, 0.004, 0.12, 0.55, 0.03)
-                add(bass, self.s2i(b0 + s), sig, 0.55)
+                raw = saw(f, n) * 0.55 + saw(f * 1.004, n) * 0.35
+                bright = lowpass(raw, 2400)
+                dark = lowpass(raw, 420)
+                fenv = np.exp(-np.arange(n) / SR * 22)
+                sig = dark + (bright - dark) * fenv
+                sig += np.sin(2 * np.pi * f * np.arange(n) / SR) * 0.45  # sub (misma nota, nunca por debajo de ~35 Hz)
+                sig *= env_adsr(n, 0.003, 0.1, 0.7, 0.025)
+                add(bass, self.s2i(b0 + s_), sig, 0.5)
 
-            # Pad de acordes (todo el compás)
+            # --- Pad supersaw (acorde de todo el compás)
             if not (block.kind == "break" and self.spec.transform_step):
                 chord = self.chord_midis(bar, 3)
-                n = self.s2i(bar_steps) + int(0.25 * SR)
-                for m in chord:
+                n = self.s2i(bar_steps) + int(0.3 * SR)
+                st = self.s2i(b0)
+                m_ = max(0, min(n, n_all - st))
+                pe = env_adsr(n, 0.06, 0.35, 0.75, 0.3)
+                for m in chord + [chord[0] + 12]:
                     f = midi_hz(m)
-                    for det, side in ((-0.09, "l"), (0.0, "c"), (0.09, "r")):
-                        fd = f * 2 ** (det / 12)
-                        sig = saw(fd, n, phase0=rng_global.random()) * env_adsr(n, 0.08, 0.3, 0.7, 0.25)
-                        if side in ("l", "c"):
-                            pad_l[self.s2i(b0): self.s2i(b0) + n] += sig[: max(0, min(n, self.n - self.s2i(b0)))] * 0.11
-                        if side in ("r", "c"):
-                            pad_r[self.s2i(b0): self.s2i(b0) + n] += sig[: max(0, min(n, self.n - self.s2i(b0)))] * 0.11
+                    for det, pan in ((-0.14, 0.0), (-0.06, 0.25), (0.0, 0.5), (0.06, 0.75), (0.14, 1.0)):
+                        sig = saw(f * 2 ** (det / 12), n, phase0=rng_global.random()) * pe * 0.085
+                        pad_l[st:st + m_] += sig[:m_] * np.cos(pan * np.pi / 2)
+                        pad_r[st:st + m_] += sig[:m_] * np.sin(pan * np.pi / 2)
 
-            # Arpegio en las partes intensas
+            # --- Arpegio pluck en las partes intensas
             if block.kind == "duel" and level >= 3:
                 chord = self.chord_midis(bar, 4)
-                seq = chord + [chord[1] + 12]
-                for s in range(16):
-                    if level == 3 and s % 2:
+                seq = chord + [chord[1] + 12, chord[2] + 12, chord[1] + 12]
+                for s_ in range(16):
+                    if level == 3 and s_ % 2:
                         continue
-                    m = seq[s % len(seq)]
-                    n = int(self.step_s * SR * 0.9)
-                    sig = square(midi_hz(m), n) * env_adsr(n, 0.002, 0.06, 0.25, 0.02)
-                    add(arp, self.s2i(b0 + s), sig, 0.09)
+                    m = seq[s_ % len(seq)]
+                    n = int(self.step_s * SR * 1.6)
+                    raw = saw(midi_hz(m), n) * 0.6 + square(midi_hz(m) * 1.002, n) * 0.4
+                    fenv = np.exp(-np.arange(n) / SR * 30)
+                    sig = lowpass(raw, 900) + (lowpass(raw, 6000) - lowpass(raw, 900)) * fenv
+                    sig *= env_adsr(n, 0.002, 0.08, 0.3, 0.05)
+                    add(arp, self.s2i(b0 + s_), sig, 0.075)
 
-        # Transformación: tensión + golpe
+            # --- Melodía principal en intro, break (sin transformación) y outro
+            hook_here = (block.kind == "intro" and i_in_block >= block.bars - 2) or \
+                        (block.kind == "outro" and i_in_block < 2) or \
+                        (block.kind == "break" and not self.spec.transform_step)
+            if hook_here:
+                half = (i_in_block % 2) * bar_steps
+                root_deg = self.spec.progression[bar % len(self.spec.progression)]
+                for st_, d, du in hook:
+                    if not (half <= st_ < half + bar_steps):
+                        continue
+                    m = degree_to_midi(self.spec, root_deg + d, 4, self.after_transform(b0))
+                    n = self.s2i(du) + int(0.08 * SR)
+                    tt = np.arange(n) / SR
+                    vib = 1 + 0.004 * np.sin(2 * np.pi * 5.5 * tt) * np.clip(tt * 4 - 0.5, 0, 1)
+                    f = midi_hz(m) * vib
+                    raw = saw(f, n) * 0.5 + saw(f * 1.006, n) * 0.5 + square(f / 2, n) * 0.25
+                    sig = lowpass(raw, 3800) * env_adsr(n, 0.01, 0.15, 0.7, 0.08)
+                    add(lead, self.s2i(b0 + st_ - half), sig, 0.16)
+
+        # --- Gigante: pisadas (cada 2 tiempos, igual que el temblor de pantalla) y coro grave
         ts = self.spec.transform_step
+        giant = np.zeros(n_all)
+        if ts is not None and self.spec.giant_scale:
+            st_sig = stomp()
+            for bar, block, i_in_block in blocks:
+                b0 = bar * bar_steps
+                if b0 < ts or block.kind not in ("duel", "break"):
+                    continue
+                for s_ in (0, 8):
+                    if b0 + s_ >= ts:
+                        add(giant, self.s2i(b0 + s_), st_sig, 0.7)
+                if block.kind == "duel":
+                    # Coro/metal grave: el acorde una octava abajo, con mucho cuerpo.
+                    chord = self.chord_midis(bar, 2)
+                    n = self.s2i(bar_steps) + int(0.2 * SR)
+                    e_ = env_adsr(n, 0.12, 0.3, 0.8, 0.2)
+                    for m in chord:
+                        f = midi_hz(m)
+                        sig = (saw(f, n) + saw(f * 1.008, n) + saw(f * 0.993, n)) * e_
+                        add(giant, self.s2i(b0), lowpass(sig, 1400), 0.05)
+
+        # --- Transformación: tensión + golpe
         if ts is not None:
             rise_steps = 2 * bar_steps
             r = riser(rise_steps * self.step_s)
             add(fx, self.s2i(ts - rise_steps), r, 0.8)
             add(fx, self.s2i(ts), impact(), 1.0)
             add(drums, self.s2i(ts), crash())
-            # Pulso de ki: bajo sostenido en los 2 compases posteriores.
             n = self.s2i(2 * bar_steps)
             f = midi_hz(self.chord_midis(ts // bar_steps, 1)[0])
             sig = lowpass(saw(f, n) + saw(f * 1.005, n), 500) * env_adsr(n, 0.01, 0.5, 0.6, 0.6)
             add(bass, self.s2i(ts), sig, 0.45)
 
-        bass = lowpass(bass, 1100)
-        pad_l = lowpass(pad_l, 2600)
-        pad_r = lowpass(pad_r, 2600)
-        arp = lowpass(arp, 5000)
+        # --- Mezcla
+        duck = sidechain(n_all, kick_times, depth=0.55, release=0.14)
+        bass = lowpass(bass, 1800) * duck
+        pad_l = highpass(lowpass(pad_l, 5000), 180) * duck
+        pad_r = highpass(lowpass(pad_r, 5000), 180) * duck
+        sn_l, sn_r = room_reverb(snare_send, 1.1)
+        ld_l, ld_r = room_reverb(lead, 1.6)
+        pd_l, pd_r = room_reverb((pad_l + pad_r) * 0.5, 2.0)
+        # Delay ping-pong del arpegio (corchea con puntillo).
+        dly = int(self.step_s * 3 * SR)
+        arp_l, arp_r = arp.copy(), arp.copy()
+        arp_r[dly:] += arp[:-dly] * 0.45
+        arp_l[2 * dly:] += arp[:-2 * dly] * 0.25
 
-        mono = drums * 0.85 + bass * 0.9 + arp + fx
-        left = mono + pad_l
-        right = mono + pad_r
-        # Pequeño delay estéreo en el arpegio para dar amplitud.
-        d = int(0.012 * SR)
-        right[d:] += arp[:-d] * 0.6
-        out = np.stack([left, right], axis=1)
-        return master(out, peak=0.8)
+        mono = kick_bus * 0.62 + drums * 0.85 + bass * 0.62 + fx + giant * duck
+        left = mono + pad_l + arp_l + lead + sn_l * 0.18 + ld_l * 0.22 + pd_l * 0.25
+        right = mono + pad_r + arp_r + lead + sn_r * 0.18 + ld_r * 0.22 + pd_r * 0.25
+        out = np.stack([highpass(left, 32), highpass(right, 32)], axis=1)
+        return loudness(master(out, peak=0.8), target_lufs=-13.5, ceiling=0.88)
 
     # --- voces --------------------------------------------------------------
     def render_voice(self, side: str) -> np.ndarray:
         buf = np.zeros(self.n)
         side_notes = sorted((n for n in self.notes if n.side == side), key=lambda n: n.step)
-        for cur, nxt in zip(side_notes, side_notes[1:] + [None]):
+        for i, (cur, nxt) in enumerate(zip(side_notes, side_notes[1:] + [None])):
             if cur.length_steps:
                 dur_steps = cur.length_steps + 1
             else:
                 gap = (nxt.step - cur.step) if nxt else 4
-                dur_steps = min(gap, 2) * 0.9
+                dur_steps = min(gap, 3) * 0.92
             at = self.after_transform(cur.step)
-            octave = 4 if side == "bf" else 3
-            midi = degree_to_midi(self.spec, cur.degree, octave, at)
-            sig = sing(midi, dur_steps * self.step_s, cur.lane, side, awakened=(cur.kind == "kairo-awakened"))
-            add(buf, self.s2i(cur.step), sig)
-        buf = highpass(buf, 90)
-        out = np.stack([buf, buf], axis=1)
-        return master(out, peak=0.7)
+            midi = degree_to_midi(self.spec, cur.degree, 0, at) + self.voice_base(side)
+            if side == "opp" and at and self.spec.giant_scale:
+                midi -= 12  # el gigante canta una octava más grave
+            seconds = round(dur_steps * self.step_s, 2)
+            # Alternar tomas: la misma sílaba seguida no suena idéntica.
+            take = (i + cur.step // 16) % 2
+            sig = voice.sing(side, cur.lane, take, midi, seconds, awakened=(cur.kind == "kairo-awakened"))
+            # Voz monofónica: la nota se corta cuando empieza la siguiente (con fundido corto).
+            if nxt is not None:
+                room = self.s2i(nxt.step) - self.s2i(cur.step) + int(0.006 * SR)
+                if len(sig) > room:
+                    sig = sig[:room].copy()
+                    f = min(room, int(0.012 * SR))
+                    sig[room - f:] *= np.linspace(1, 0, f)
+            # Acentos: tiempos fuertes un poco más fuertes.
+            gain = 1.0 if cur.step % 4 == 0 else 0.86
+            add(buf, self.s2i(cur.step), sig, gain)
+        buf = highpass(buf, 95)
+        dry = compress(buf)
+        wet_l, wet_r = room_reverb(dry)
+        out = np.stack([dry + wet_l * 0.16, dry + wet_r * 0.16], axis=1)
+        return loudness(master(out, peak=0.72), target_lufs=-11.5, ceiling=0.9)
 
 
-# Vocales por carril (cada dirección "dice" una sílaba distinta).
-VOWELS = {
-    "a": [(730, 90, 1.0), (1090, 110, 0.5), (2440, 170, 0.25)],
-    "o": [(570, 80, 1.0), (840, 100, 0.55), (2410, 170, 0.15)],
-    "u": [(300, 70, 1.0), (870, 100, 0.3), (2240, 170, 0.1)],
-    "e": [(530, 80, 1.0), (1840, 120, 0.5), (2480, 170, 0.3)],
-    "i": [(270, 70, 1.0), (2290, 130, 0.45), (3010, 180, 0.35)],
-}
-LANE_VOWELS = {"bf": ["a", "o", "e", "i"], "opp": ["a", "o", "u", "e"]}
+def sidechain(n: int, times: list[int], depth: float, release: float) -> np.ndarray:
+    """Ganancia que se hunde con cada bombo y vuelve (el "bombeo" típico)."""
+    g = np.ones(n)
+    rel = int(release * 4 * SR)
+    curve = 1 - depth * np.exp(-np.arange(rel) / (release * SR))
+    for t0 in times:
+        e = min(n, t0 + rel)
+        g[t0:e] = np.minimum(g[t0:e], curve[: e - t0])
+    return g
 
 
-def sing(midi: int, seconds: float, lane: int, side: str, awakened: bool = False) -> np.ndarray:
-    seconds = max(seconds, 0.09)
-    rel = 0.05
-    n = int((seconds + rel) * SR)
+def compress(x: np.ndarray, threshold: float = 0.35, ratio: float = 3.0) -> np.ndarray:
+    """Compresor simple con seguimiento de envolvente (ataque 5 ms, release 80 ms)."""
+    x = x / (np.abs(x).max() + 1e-9)
+    env = np.abs(x)
+    a_att, a_rel = np.exp(-1 / (0.005 * SR)), np.exp(-1 / (0.08 * SR))
+    from scipy.signal import lfilter
+    # Aproximación rápida: envolvente con release (filtro de un polo) y máximo con la señal.
+    smooth = lfilter([1 - a_rel], [1, -a_rel], env)
+    smooth = np.maximum(smooth, lfilter([1 - a_att], [1, -a_att], env))
+    gain = np.ones_like(smooth)
+    over = smooth > threshold
+    gain[over] = (threshold + (smooth[over] - threshold) / ratio) / smooth[over]
+    return x * gain
+
+
+def room_reverb(x: np.ndarray, seconds: float = 0.9) -> tuple[np.ndarray, np.ndarray]:
+    """Reverb corta de sala (respuesta al impulso sintética, distinta por canal)."""
+    from scipy.signal import fftconvolve
+    rng = np.random.default_rng(11)
+    n = int(seconds * SR)
     t = np.arange(n) / SR
-    f0 = midi_hz(midi)
-    # Entrada desde un poco abajo + vibrato en notas largas.
-    scoop = -0.9 * np.exp(-t * 45)
-    vib_depth = np.clip((t - 0.15) * 2.5, 0, 1) * 0.3
-    vib = vib_depth * np.sin(2 * np.pi * 5.6 * t)
-    f = f0 * 2 ** ((scoop + vib) / 12)
-    phase = 2 * np.pi * np.cumsum(f) / SR
-
-    formants = VOWELS[LANE_VOWELS[side][lane]]
-    shift = 1.18 if side == "bf" else 0.95
-    sig = np.zeros(n)
-    kmax = int(7000 / f0)
-    for k in range(1, max(kmax, 2) + 1):
-        fk = k * f0
-        amp = 0.02
-        for F, bw, g in formants:
-            F *= shift
-            amp += g / (1 + ((fk - F) / (bw / 2)) ** 2)
-        amp *= 1 / k ** 0.6
-        sig += amp * np.sin(k * phase)
-    # Consonante corta al inicio ("t"/"p").
-    cons_n = int(0.018 * SR)
-    noise = bandpass(rng_global.standard_normal(cons_n), 2000, 6000)
-    sig[:cons_n] += noise * np.linspace(1, 0, cons_n) * 0.35 * np.max(np.abs(sig[: cons_n * 3]) + 1e-9)
-
-    env = env_adsr(n, 0.008, 0.08, 0.85, rel)
-    sig *= env
-    if side == "opp":
-        # Voz más grave y con algo de "grano".
-        sub = np.sin(phase / 2) * 0.25 * env
-        sig = sig + sub
-        if awakened:
-            sig = np.tanh(sig / (np.max(np.abs(sig)) + 1e-9) * 2.4) * np.max(np.abs(sig))
-            trem = 1 + 0.18 * np.sin(2 * np.pi * 32 * t)
-            sig *= trem
-    peak = np.max(np.abs(sig)) + 1e-9
-    return sig / peak * 0.7
+    outs = []
+    for _ in range(2):
+        ir = rng.standard_normal(n) * np.exp(-t * 6.5)
+        ir = lowpass(ir, 5500)
+        ir[: int(0.012 * SR)] = 0  # pre-delay
+        ir /= np.sqrt(np.sum(ir ** 2)) + 1e-9
+        outs.append(fftconvolve(x, ir)[: len(x)])
+    return outs[0], outs[1]
 
 
 def master(x: np.ndarray, peak: float) -> np.ndarray:
-    # Compresión suave y normalización de pico.
-    x = x / (np.max(np.abs(x)) + 1e-9)
-    x = np.tanh(x * 1.3) / np.tanh(1.3)
-    return (x / (np.max(np.abs(x)) + 1e-9) * peak).astype(np.float32)
+    """Compresión de bus suave + limitador por saturación y normalización de pico."""
+    x = x / (np.abs(x).max() + 1e-9)
+    mono = np.abs(x).max(axis=1) if x.ndim == 2 else np.abs(x)
+    from scipy.signal import lfilter
+    a = np.exp(-1 / (0.12 * SR))
+    env = lfilter([1 - a], [1, -a], mono)
+    gain = 1 / (1 + 1.2 * np.clip(env - 0.25, 0, None))
+    x = x * (gain[:, None] if x.ndim == 2 else gain)
+    x = x / (np.abs(x).max() + 1e-9)
+    x = np.tanh(x * 1.4) / np.tanh(1.4)
+    return (x / (np.abs(x).max() + 1e-9) * peak).astype(np.float32)
+
+
+def loudness(x: np.ndarray, target_lufs: float, ceiling: float) -> np.ndarray:
+    """Lleva el archivo a una sonoridad percibida fija (LUFS) sin pasar el techo de pico."""
+    import pyloudnorm as pyln
+
+    cur = pyln.Meter(SR).integrated_loudness(x.astype(np.float64))
+    x = x * 10 ** ((target_lufs - cur) / 20)
+    # Limitador suave solo por encima del 80% del techo.
+    knee = ceiling * 0.8
+    a = np.abs(x)
+    over = a > knee
+    x[over] = np.sign(x[over]) * (knee + (ceiling - knee) * np.tanh((a[over] - knee) / (ceiling - knee)))
+    return x.astype(np.float32)
 
 
 def write_ogg(path: Path, audio: np.ndarray) -> None:
