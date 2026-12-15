@@ -1,36 +1,51 @@
 // Kairo: personaje original. Rig 2D en SVG con IK de dos huesos.
 // Mira hacia la derecha (hacia BF). Lienzo de FRAME_W x FRAME_H, pies en GROUND_Y.
+//
+// Estilo "dibujado a mano": línea de grosor variable (más gruesa abajo/derecha,
+// como un trazo de pincel), formas con músculos y pliegues, sombreado cel con luz
+// desde arriba a la derecha y un leve temblor en los contornos.
 
-const FRAME_W = 640;
-const FRAME_H = 820;
+const PAD = 100; // margen lateral para que los golpes exagerados no se corten
+const PAD_TOP = 70; // margen arriba para el aura
+const FRAME_W = 640 + PAD * 2;
+const FRAME_H = 820 + PAD_TOP;
 const GROUND_Y = 780;
 
-const INK = '#16121c';
+const INK = '#1a1320';
 const PAL = {
-  skin: '#f2c9a0', skinShade: '#d9a57c', skinBack: '#d8ad85',
-  hair: '#eef2f8', hairShade: '#b9c3d6', hairDeep: '#8e9ab2',
-  band: '#d6283a', bandShade: '#9c1626',
-  vest: '#1e7a80', vestShade: '#13555a', vestTrim: '#e9c46a',
-  pants: '#2f2b3d', pantsShade: '#221f2d', pantsBack: '#262234',
-  wrap: '#efe9df', wrapShade: '#c8beb0',
-  sash: '#d6283a', sashShade: '#9c1626',
-  shoe: '#3b2a22', eye: '#2a6fdb',
+  skin: '#f4c9a1', skinShade: '#d69a72', skinDeep: '#b97a58', skinLight: '#ffe3c6',
+  hair: '#f4f6fb', hairShade: '#b8c1d8', hairDeep: '#8a95b3',
+  band: '#d92c3f', bandShade: '#98172a',
+  vest: '#22808a', vestShade: '#155760', vestLight: '#3aa3ab', vestTrim: '#e8c066',
+  pants: '#332d44', pantsShade: '#221d30', pantsLight: '#4a4262',
+  wrap: '#f1ebe0', wrapShade: '#c9bca9',
+  sash: '#d92c3f', sashShade: '#98172a',
+  shoe: '#4a3328', shoeShade: '#2f2019', eye: '#2f7be0',
 };
+const LIGHT = [0.55, -0.83]; // dirección hacia la luz (arriba a la derecha)
 
 const deg = (a) => (a * Math.PI) / 180;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const mul = (a, k) => [a[0] * k, a[1] * k];
 const len = (a) => Math.hypot(a[0], a[1]);
+const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
+const perp = (a) => [-a[1], a[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerp2 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
 const P = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
 
-// Dirección "hacia arriba" del torso según inclinación (grados, + = hacia adelante/derecha).
 function upVec(lean) { return [Math.sin(deg(lean)), -Math.cos(deg(lean))]; }
 function rightVec(lean) { return [Math.cos(deg(lean)), Math.sin(deg(lean))]; }
 
-// IK de dos huesos. bend = +1 o -1 elige hacia qué lado se dobla la articulación.
+// Ruido determinista para el temblor de línea. BOIL cambia por frame (línea "viva").
+let BOIL = 0;
+function hash(a, b) { const h = Math.sin(a * 127.1 + b * 311.7 + BOIL * 74.7) * 43758.5453; return h - Math.floor(h); }
+function wob(pts, amp = 1.1, seed = 0) {
+  return pts.map((p, i) => [p[0] + (hash(i + seed * 13, 1) - 0.5) * 2 * amp, p[1] + (hash(i + seed * 13, 2) - 0.5) * 2 * amp]);
+}
+
 function ik(root, target, l1, l2, bend) {
   let d = sub(target, root);
   let dist = len(d);
@@ -42,21 +57,6 @@ function ik(root, target, l1, l2, bend) {
   const a = Math.acos(Math.max(-1, Math.min(1, cosA)));
   const joint = add(root, [Math.cos(base + bend * a) * l1, Math.sin(base + bend * a) * l1]);
   return { joint, end: target };
-}
-
-// Trazo con contorno: primero tinta gruesa, luego color.
-function limb(points, width, color, extra = '') {
-  const d = 'M' + points.map(P).join(' L');
-  return `<path d="${d}" stroke="${INK}" stroke-width="${width + 9}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>` +
-    `<path d="${d}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none" ${extra}/>`;
-}
-
-function circle(c, r, fill, stroke = INK, sw = 5) {
-  return `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
-}
-
-function poly(pts, fill, sw = 5, extra = '') {
-  return `<path d="M${pts.map(P).join(' L')} Z" fill="${fill}" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round" ${extra}/>`;
 }
 
 // Curva suave cerrada (Catmull-Rom -> Bézier).
@@ -71,200 +71,341 @@ function smoothClosed(pts) {
   }
   return d + ' Z';
 }
-function blob(pts, fill, sw = 5, extra = '') {
-  return `<path d="${smoothClosed(pts)}" fill="${fill}" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round" ${extra}/>`;
-}
 
-// ---------------------------------------------------------------------------
-// Partes
-// ---------------------------------------------------------------------------
-
-function leg(hip, foot, back) {
-  const { joint: knee } = ik(hip, foot, 118, 118, back ? 1 : -1);
-  const pc = back ? PAL.pantsBack : PAL.pants;
-  let s = '';
-  // Pantalón ancho: muslo y pierna gruesos.
-  s += limb([hip, knee], 58, pc);
-  s += limb([knee, lerp2(knee, foot, 0.78)], 50, pc);
-  // Pliegue del pantalón
-  const mid = lerp2(hip, knee, 0.55);
-  s += `<path d="M${P(add(mid, [-10, -6]))} Q${P(add(mid, [4, 4]))} ${P(add(mid, [14, -2]))}" stroke="${INK}" stroke-width="3" fill="none" opacity="0.55"/>`;
-  // Vendas en el tobillo
-  const ankle = lerp2(knee, foot, 0.86);
-  s += limb([lerp2(knee, foot, 0.7), ankle], 34, back ? PAL.wrapShade : PAL.wrap);
-  for (let i = 0; i < 3; i++) {
-    const a = lerp2(lerp2(knee, foot, 0.72), ankle, i / 3 + 0.1);
-    s += `<path d="M${P(add(a, [-15, -3]))} L${P(add(a, [15, 3]))}" stroke="${INK}" stroke-width="2.5" opacity="0.5"/>`;
-  }
-  // Pie (sandalia) apuntando a la derecha
-  const f = [foot[0], GROUND_Y - 12];
-  s += blob([add(f, [-26, -14]), add(f, [10, -18]), add(f, [40, -6]), add(f, [42, 8]), add(f, [-24, 10])], back ? '#2e2019' : PAL.shoe, 5);
+// Una "pieza" entintada: sombra de tinta desplazada (línea más gruesa abajo/derecha),
+// relleno, detalles internos (sombras) y contorno fino encima.
+function part(pts, fill, inner = '', opt = {}) {
+  const w = opt.w ?? 3.6;
+  const d = smoothClosed(opt.noWob ? pts : wob(pts, opt.wob ?? 1.0, opt.seed ?? pts.length));
+  const id = `c${Math.floor(hash(pts.length, pts[0][0]) * 1e9)}${Math.floor(pts[0][1] * 10)}`;
+  let s = `<path d="${d}" fill="${INK}" transform="translate(${opt.dx ?? 1.8},${opt.dy ?? 2.6})"/>`;
+  s += `<path d="${d}" fill="${fill}"/>`;
+  if (inner) s += `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`;
+  s += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"/>`;
   return s;
 }
 
-function arm(shoulder, fist, back, awakened, bend) {
-  const { joint: elbow } = ik(shoulder, fist, 98, 92, bend);
-  const skin = back ? PAL.skinBack : PAL.skin;
+function fillPath(pts, color, extra = '') {
+  return `<path d="${smoothClosed(pts)}" fill="${color}" ${extra}/>`;
+}
+
+// Trazo con punta afilada (pincel): ancho según perfil w(t).
+function taper(pts, wfn, color = INK, extra = '') {
+  const n = pts.length;
+  const left = [], right = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    const nrm = perp(norm(sub(b, a)));
+    const w = wfn(i / (n - 1)) / 2;
+    left.push(add(pts[i], mul(nrm, w)));
+    right.push(sub(pts[i], mul(nrm, w)));
+  }
+  return `<path d="${smoothClosed(left.concat(right.reverse()))}" fill="${color}" ${extra}/>`;
+}
+const belly = (w0, wm, w1) => (t) => (t < 0.5 ? lerp(w0, wm, t * 2) : lerp(wm, w1, (t - 0.5) * 2));
+const spike = (w) => (t) => w * Math.sin(Math.PI * Math.min(1, t * 1.15)) + 0.3;
+
+function quad(a, c, b, n = 10) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    out.push([(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]]);
+  }
+  return out;
+}
+
+// Silueta de un segmento (brazo, pierna) a partir de un perfil de anchos.
+// prof: [[t, ancho_izq, ancho_der], ...]. Devuelve puntos del contorno y la cara en sombra.
+function segment(a, b, prof, capA = true, capB = true) {
+  const dir = norm(sub(b, a)), nrm = perp(dir);
+  const L = len(sub(b, a));
+  const left = [], right = [];
+  for (const [t, wl, wr] of prof) {
+    const c = add(a, mul(dir, t * L));
+    left.push(add(c, mul(nrm, wl)));
+    right.push(sub(c, mul(nrm, wr)));
+  }
+  const pts = [];
+  if (capA) pts.push(sub(a, mul(dir, prof[0][1] * 0.55)));
+  pts.push(...left);
+  if (capB) pts.push(add(b, mul(dir, prof[prof.length - 1][1] * 0.5)));
+  pts.push(...right.reverse());
+  // Lado en sombra: el que mira en contra de la luz.
+  const shadeLeft = dot(nrm, LIGHT) < 0;
+  const side = shadeLeft ? left : right.slice().reverse();
+  const inner = prof.map(([t, wl, wr], i) => {
+    const c = add(a, mul(dir, t * L));
+    const w = shadeLeft ? wl : wr;
+    return add(c, mul(nrm, (shadeLeft ? 1 : -1) * w * 0.15));
+  });
+  const shade = side.concat(inner.reverse());
+  return { pts, shade, dir, nrm, left, right: right.slice().reverse() };
+}
+
+// ---------------------------------------------------------------------------
+// Partes del cuerpo
+// ---------------------------------------------------------------------------
+
+function leg(hip, foot, back, seed) {
+  const { joint: knee } = ik(hip, foot, 118, 118, back ? 1 : -1);
+  const ankle = lerp2(knee, foot, 0.8);
+  const pc = back ? PAL.pantsShade : PAL.pants;
   let s = '';
-  s += limb([shoulder, elbow], 48, skin);
-  // Antebrazo vendado
-  s += limb([elbow, fist], 42, back ? PAL.wrapShade : PAL.wrap);
-  const n = 4;
-  for (let i = 1; i < n; i++) {
-    const a = lerp2(elbow, fist, i / n);
-    const dir = sub(fist, elbow); const L = len(dir) || 1;
-    const perp = [-dir[1] / L * 20, dir[0] / L * 20];
-    const sk = mul(dir, 6 / L);
-    s += `<path d="M${P(add(sub(a, perp), sk))} L${P(sub(add(a, perp), sk))}" stroke="${INK}" stroke-width="2.5" opacity="0.45"/>`;
+  // Pie (sandalia) primero: queda detrás del bajo del pantalón.
+  const f = [foot[0], GROUND_Y - 13];
+  s += part([add(f, [-28, -12]), add(f, [6, -20]), add(f, [36, -10]), add(f, [46, 4]), add(f, [30, 11]), add(f, [-26, 10])],
+    back ? PAL.shoeShade : PAL.shoe,
+    fillPath([add(f, [-30, 2]), add(f, [46, 2]), add(f, [46, 14]), add(f, [-30, 14])], PAL.shoeShade), { seed: seed + 1 });
+  // Vendas del tobillo
+  const wr = segment(lerp2(knee, foot, 0.68), add(foot, [0, -18]), [[0, 17, 17], [0.5, 15, 15], [1, 14, 14]], false, false);
+  let stripes = '';
+  for (let i = 0; i < 4; i++) {
+    const t = 0.15 + i * 0.24 + (hash(i, seed) - 0.5) * 0.06;
+    const c = lerp2(lerp2(knee, foot, 0.68), add(foot, [0, -18]), t);
+    stripes += taper([add(c, mul(wr.nrm, 20)), add(add(c, mul(wr.dir, 5)), [0, 0]), add(add(c, mul(wr.nrm, -20)), mul(wr.dir, 9))], spike(2.6), INK, 'opacity="0.55"');
   }
+  s += part(wr.pts, back ? PAL.wrapShade : PAL.wrap, fillPath(wr.shade, PAL.wrapShade) + stripes, { seed: seed + 2 });
+  // Pantalón: muslo ancho, rodilla, pierna holgada que se recoge en el tobillo.
+  const th = segment(hip, knee, [[0, 34, 32], [0.35, 38, 35], [0.75, 33, 31], [1, 29, 28]], true, false);
+  const sh = segment(knee, ankle, [[0, 30, 29], [0.4, 33, 32], [0.8, 28, 27], [1, 21, 20]], false, true);
+  const pants = th.left.concat([add(knee, mul(th.nrm, 30))], sh.left, [add(ankle, mul(sh.dir, 8))], sh.right.slice().reverse(), [sub(knee, mul(th.nrm, 29))], th.right.slice().reverse(), [sub(hip, mul(th.dir, 16))]);
+  let folds = '';
+  // Pliegues: curvas de pincel cerca de la rodilla y del tobillo.
+  const fk = lerp2(hip, knee, 0.82), fa = lerp2(knee, ankle, 0.82);
+  folds += taper(quad(add(fk, mul(th.nrm, 24)), add(fk, mul(th.dir, 12)), add(fk, mul(th.nrm, -8))), spike(3.5), INK, 'opacity="0.7"');
+  folds += taper(quad(add(fa, mul(sh.nrm, -22)), add(fa, mul(sh.dir, 8)), add(fa, mul(sh.nrm, 6))), spike(3), INK, 'opacity="0.6"');
+  folds += taper(quad(lerp2(hip, knee, 0.3), add(lerp2(hip, knee, 0.5), mul(th.nrm, 10)), lerp2(hip, knee, 0.62)), spike(2.6), INK, 'opacity="0.45"');
+  const light = back ? '' : taper(th.left.slice(1, 4).map((p) => add(p, mul(th.nrm, -9))), spike(6), PAL.pantsLight, 'opacity="0.8"');
+  s += part(pants, pc, fillPath(th.shade, PAL.pantsShade) + fillPath(sh.shade, PAL.pantsShade) + light + folds, { seed: seed + 3, wob: 1.3 });
+  return s;
+}
+
+function fist(at, dir, back, flip) {
+  // Puño en coordenadas locales: x hacia adelante (dirección del golpe), y lateral.
+  const u = dir, v = mul(perp(dir), flip ? -1 : 1);
+  const L = (x, y) => add(at, add(mul(u, x), mul(v, y)));
+  const skin = back ? PAL.skinShade : PAL.skin;
+  const outline = [L(-10, -18), L(6, -23), L(24, -23), L(36, -17), L(41, -6), L(41, 7), L(36, 17), L(24, 22), L(6, 22), L(-10, 17)];
+  let inner = fillPath([L(-12, 6), L(44, 6), L(44, 26), L(-12, 26)], PAL.skinShade);
+  // Separación de dedos (nudillos)
+  for (const y of [-11, -1, 9]) inner += taper([L(25, y), L(33, y + 0.5), L(40, y + 1)], spike(2.8), INK, 'opacity="0.8"');
+  // Pulgar cruzando los dedos
+  inner += taper([L(4, 19), L(14, 14), L(26, 10), L(31, 7)], (t) => 9 * (1 - t) + 3, PAL.skinShade);
+  inner += taper([L(4, 21), L(16, 16), L(28, 12), L(32, 8)], spike(2.6), INK);
+  inner += taper([L(18, -18), L(30, -17)], spike(3.5), PAL.skinLight, 'opacity="0.8"');
+  return part(outline, skin, inner, { seed: 41 });
+}
+
+function arm(shoulder, fistTarget, back, awakened, bend, motion) {
+  const { joint: elbow } = ik(shoulder, fistTarget, 98, 92, bend);
+  const wrist = lerp2(elbow, fistTarget, 0.86);
+  let s = '';
+  // Brazo superior: deltoides y bíceps.
+  const up = segment(shoulder, elbow, [[0, 27, 25], [0.3, 28, 27], [0.55, 26, 24], [1, 19, 18]]);
+  let inner = fillPath(up.shade, PAL.skinShade);
+  inner += taper(quad(lerp2(shoulder, elbow, 0.25), add(lerp2(shoulder, elbow, 0.38), mul(up.nrm, -10)), lerp2(shoulder, elbow, 0.55)), spike(2.6), INK, 'opacity="0.45"');
+  if (!back) inner += taper(up.left.slice(1, 3).map((p) => add(p, mul(up.nrm, -8))), spike(5), PAL.skinLight, 'opacity="0.7"');
   if (awakened) {
-    // Marcas de ki brillando sobre el brazo.
-    s += `<path d="M${P(lerp2(shoulder, elbow, 0.15))} L${P(lerp2(shoulder, elbow, 0.5))} L${P(add(lerp2(shoulder, elbow, 0.7), [6, 0]))}" stroke="#ff3150" stroke-width="5" fill="none" stroke-linecap="round" filter="url(#glow)"/>`;
+    inner += `<g filter="url(#glow)">` + taper([lerp2(shoulder, elbow, 0.15), add(lerp2(shoulder, elbow, 0.45), mul(up.nrm, 6)), lerp2(shoulder, elbow, 0.75)], spike(5), '#ff3d5a') + `</g>`;
   }
-  // Puño
-  const dir = sub(fist, elbow); const L = len(dir) || 1; const u = mul(dir, 1 / L);
-  const fc = add(fist, mul(u, 6));
-  s += circle(fc, 29, skin, INK, 5);
-  const perp = [-u[1], u[0]];
-  for (let i = -1; i <= 1; i++) {
-    const k = add(fc, add(mul(u, 14), mul(perp, i * 9)));
-    s += `<path d="M${P(add(k, mul(u, -9)))} L${P(k)}" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
+  s += part(up.pts, back ? PAL.skinShade : PAL.skin, inner, { seed: back ? 5 : 6 });
+  // Antebrazo vendado, más ancho cerca del codo.
+  const fo = segment(elbow, wrist, [[0, 21, 20], [0.3, 23, 22], [0.75, 18, 17], [1, 16, 15]]);
+  let wraps = fillPath(fo.shade, PAL.wrapShade);
+  for (let i = 0; i < 5; i++) {
+    const t = 0.1 + i * 0.2 + (hash(i, back ? 3 : 4) - 0.5) * 0.07;
+    const c = lerp2(elbow, wrist, t);
+    wraps += taper([add(c, mul(fo.nrm, 26)), add(c, mul(fo.dir, 4)), add(add(c, mul(fo.nrm, -26)), mul(fo.dir, 10))], spike(2.6), INK, 'opacity="0.5"');
   }
+  wraps += taper([lerp2(elbow, wrist, 0.92), add(lerp2(elbow, wrist, 1.08), mul(fo.nrm, -16))], spike(5), PAL.wrapShade);
+  s += part(fo.pts, back ? PAL.wrapShade : PAL.wrap, wraps, { seed: back ? 7 : 8 });
+  const dir = norm(sub(fistTarget, elbow));
+  if (motion) s = speedLines(fistTarget, dir) + s;
+  s += fist(sub(fistTarget, mul(dir, 6)), dir, back, dot(perp(dir), [0, 1]) < 0);
   return { svg: s, elbow };
 }
 
-function torso(hip, lean) {
+function speedLines(tip, dir) {
+  // Líneas de velocidad detrás del puño en el primer frame del golpe.
+  let s = '';
+  const n = perp(dir);
+  [-30, -8, 16, 34].forEach((o, i) => {
+    const a = add(sub(tip, mul(dir, 70 + i * 18)), mul(n, o));
+    const b = add(sub(tip, mul(dir, 200 + (i % 2) * 50)), mul(n, o * 1.25));
+    s += taper([a, lerp2(a, b, 0.5), b], (t) => 9 * (1 - t) + 0.5, '#ffffff', `stroke="${INK}" stroke-width="2.5"`);
+  });
+  return s;
+}
+
+function torso(hip, lean, breathe = 0) {
   const up = upVec(lean), rt = rightVec(lean);
-  const sh = add(hip, mul(up, 168));
-  const pts = [
-    add(hip, mul(rt, -46)), add(hip, mul(rt, 44)),
-    add(add(hip, mul(up, 90)), mul(rt, 56)),
-    add(sh, mul(rt, 62)), add(add(sh, mul(up, 6)), mul(rt, 20)),
-    add(add(sh, mul(up, 6)), mul(rt, -30)), add(sh, mul(rt, -66)),
-    add(add(hip, mul(up, 90)), mul(rt, -54)),
-  ];
-  let s = blob(pts, PAL.vest, 6);
-  // Sombra lateral del chaleco
-  const shade = [pts[0], pts[7], pts[6], add(sh, mul(rt, -40)), add(add(hip, mul(up, 80)), mul(rt, -30)), add(hip, mul(rt, -24))];
-  s += `<path d="${smoothClosed(shade)}" fill="${PAL.vestShade}" opacity="0.9"/>`;
-  // Escote en V con el pecho
-  const neckL = add(add(sh, mul(up, 4)), mul(rt, -18));
-  const neckR = add(add(sh, mul(up, 4)), mul(rt, 26));
-  const vTip = add(add(sh, mul(up, -70)), mul(rt, 8));
-  s += poly([neckL, neckR, vTip], PAL.skin, 4);
-  s += `<path d="M${P(add(vTip, mul(up, 18)))} L${P(add(vTip, mul(up, 46)))}" stroke="${PAL.skinShade}" stroke-width="4"/>`;
-  // Ribete dorado
-  s += `<path d="M${P(neckL)} L${P(vTip)} L${P(neckR)}" stroke="${PAL.vestTrim}" stroke-width="5" fill="none" stroke-linejoin="round"/>`;
-  // Faja roja con nudo y puntas
-  const w0 = add(hip, mul(up, 22));
-  s += limb([add(w0, mul(rt, -50)), add(w0, mul(rt, 50))], 26, PAL.sash);
-  return { svg: s, shoulderC: sh, up, rt, sashKnot: add(w0, mul(rt, -36)) };
+  const T = (x, y) => add(add(hip, mul(rt, x)), mul(up, y)); // y hacia arriba desde la cadera
+  const sh = T(-2, 168 + breathe);
+  // Silueta de piel: hombros anchos, pecho, cintura.
+  const body = [T(-44, -4), T(42, -4), T(44, 60), T(56, 118), T(66, 158 + breathe), T(36, 176 + breathe), T(-30, 176 + breathe), T(-70, 156 + breathe), T(-58, 114), T(-44, 58)];
+  let inner = fillPath([T(-80, -10), T(-12, -10), T(-20, 80), T(-30, 190), T(-80, 190)], PAL.skinShade);
+  // Pecho y abdomen marcados (visibles en la abertura del chaleco)
+  inner += taper(quad(T(-2, 122), T(12, 106), T(32, 116)), spike(3.2), INK, 'opacity="0.7"');
+  inner += taper(quad(T(4, 92), T(10, 86), T(18, 90)), spike(2.6), INK, 'opacity="0.5"');
+  inner += taper(quad(T(6, 70), T(11, 66), T(18, 69)), spike(2.4), INK, 'opacity="0.45"');
+  inner += taper([T(10, 150), T(18, 138), T(22, 126)], spike(5), PAL.skinLight, 'opacity="0.8"');
+  let s = part(body, PAL.skin, inner, { seed: 11 });
+
+  // Chaleco: panel de atrás (izquierda) y panel delantero (derecha) con solapas.
+  const backPanel = [T(-46, -6), T(-8, -6), T(-6, 60), T(-12, 120), T(-22, 172 + breathe), T(-34, 178 + breathe), T(-74, 156 + breathe), T(-60, 112), T(-46, 56)];
+  let bInner = fillPath([T(-90, -10), T(-30, -10), T(-36, 100), T(-46, 190), T(-90, 190)], PAL.vestShade);
+  bInner += taper(quad(T(-40, 30), T(-30, 80), T(-44, 130)), spike(3), INK, 'opacity="0.5"');
+  s += part(backPanel, PAL.vest, bInner, { seed: 12 });
+  const frontPanel = [T(24, -6), T(44, -6), T(46, 58), T(58, 116), T(68, 158 + breathe), T(42, 178 + breathe), T(30, 170 + breathe), T(40, 130), T(34, 70)];
+  let fInner = taper(quad(T(50, 20), T(56, 70), T(62, 130)), spike(6), PAL.vestLight, 'opacity="0.85"');
+  fInner += fillPath([T(20, -10), T(30, -10), T(36, 70), T(42, 130), T(36, 190), T(20, 190)], PAL.vestShade);
+  s += part(frontPanel, PAL.vest, fInner, { seed: 13 });
+  // Ribete dorado en los bordes del chaleco
+  s += taper([T(-8, 0), T(-7, 60), T(-13, 120), T(-24, 172 + breathe)], belly(4, 7, 4), PAL.vestTrim, `stroke="${INK}" stroke-width="2"`);
+  s += taper([T(26, 0), T(36, 70), T(42, 130), T(32, 170 + breathe)], belly(4, 7, 4), PAL.vestTrim, `stroke="${INK}" stroke-width="2"`);
+
+  // Faja anudada
+  const sash = [T(-50, 6), T(-12, 2), T(48, 6), T(50, 34), T(10, 30), T(-50, 34)];
+  let sInner = fillPath([T(-60, 0), T(-10, 0), T(-14, 40), T(-60, 40)], PAL.sashShade);
+  sInner += taper(quad(T(-40, 24), T(0, 16), T(40, 22)), spike(3), INK, 'opacity="0.55"');
+  s += part(sash, PAL.sash, sInner, { seed: 14 });
+  return { svg: s, shoulderC: sh, up, rt, sashKnot: T(-38, 18), T };
 }
 
 function sashTails(knot, sway) {
-  const t1 = [add(knot, [-6, 6]), add(knot, [-30 + sway * 6, 60]), add(knot, [-18 + sway * 8, 66]), add(knot, [4, 8])];
-  const t2 = [add(knot, [-2, 8]), add(knot, [-10 + sway * 4, 78]), add(knot, [4 + sway * 5, 80]), add(knot, [10, 8])];
-  return blob(t1, PAL.sashShade, 4) + blob(t2, PAL.sash, 4) + circle(knot, 11, PAL.sash, INK, 4);
+  const t1 = [add(knot, [-8, 4]), add(knot, [-34 + sway * 7, 58]), add(knot, [-26 + sway * 9, 72]), add(knot, [-14 + sway * 6, 52]), add(knot, [2, 10])];
+  const t2 = [add(knot, [-2, 8]), add(knot, [-6 + sway * 5, 76]), add(knot, [8 + sway * 6, 84]), add(knot, [6 + sway * 3, 50]), add(knot, [12, 8])];
+  return part(t1, PAL.sashShade, '', { seed: 15 }) + part(t2, PAL.sash, taper([add(knot, [2, 20]), add(knot, [2 + sway * 4, 66])], spike(2.6), INK, 'opacity="0.5"'), { seed: 16 }) +
+    part([add(knot, [-12, -8]), add(knot, [10, -10]), add(knot, [14, 8]), add(knot, [-10, 12])], PAL.sash, '', { seed: 17 });
+}
+
+// Mechón de pelo: hoja curva con punta afilada.
+function tuft(root, ctrl, tip, w, fill, shade, seed) {
+  const pts = quad(root, ctrl, tip, 8);
+  const n = pts.length;
+  const left = [], right = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    const nr = perp(norm(sub(b, a)));
+    const t = i / (n - 1);
+    const ww = w * Math.pow(1 - t, 0.8) * (0.7 + 0.3 * Math.sin(Math.PI * Math.min(1, t * 2)));
+    left.push(add(pts[i], mul(nr, ww / 2)));
+    right.push(sub(pts[i], mul(nr, ww / 2)));
+  }
+  const outline = left.concat(right.reverse());
+  const inner = shade ? taper(pts.slice(1, -2).map((p, i) => add(p, mul(perp(norm(sub(pts[i + 2], pts[i]))), -w * 0.18))), spike(w * 0.28), shade, 'opacity="0.9"') : '';
+  return part(outline, fill, inner, { seed, wob: 0.7, w: 3.2 });
 }
 
 function head(neckTop, tilt, lean, face, sway, awakened) {
   const ang = lean + tilt;
   const up = upVec(ang), rt = rightVec(ang);
-  const HS = 1.34; // escala de cabeza (estilo FNF: cabezas grandes)
+  const HS = 1.34;
   const c = add(neckTop, mul(up, 52 * HS));
   const at = (x, y) => add(add(c, mul(rt, x * HS)), mul(up, -y * HS)); // x a la derecha, y hacia abajo
   let back = '', front = '';
+  const tipCol = awakened ? '#ff3d5a' : null;
 
-  // Coleta larga detrás (sale de la nuca y fluye a la izquierda).
-  const tieP = at(-48, -18);
+  // Coleta: varios mechones que salen del lazo de la nuca.
+  const tie = at(-50, -14);
+  const hairShadeCol = awakened ? '#ff5470' : PAL.hairDeep;
   const pony = [
-    tieP, at(-80, -30 + sway * 4), at(-120, -6 + sway * 8), at(-150, 40 + sway * 10), at(-150, 96 + sway * 6),
-    at(-132, 70 + sway * 4), at(-110, 40 + sway * 5), at(-90, 16), at(-56, 2),
+    [at(-104, -34 + sway * 4), at(-150, 70 + sway * 9), 44],
+    [at(-88, 0 + sway * 3), at(-120, 112 + sway * 7), 30],
   ];
-  back += blob(pony, PAL.hair, 5);
-  back += `<path d="M${P(at(-70, -8))} Q${P(at(-110, 10 + sway * 6))} ${P(at(-140, 80 + sway * 6))}" stroke="${PAL.hairShade}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
-  if (awakened) {
-    back += `<path d="${smoothClosed([at(-150, 40 + sway * 10), at(-150, 96 + sway * 6), at(-132, 70 + sway * 4), at(-125, 50 + sway * 6)])}" fill="#ff3150" opacity="0.85"/>`;
-  }
+  pony.forEach(([ctrl, tip, w], i) => { back += tuft(tie, ctrl, tip, w * HS, i ? PAL.hairShade : PAL.hair, hairShadeCol, 60 + i); });
   // Puntas de la banda flotando
-  const knot = at(-50, -42);
-  back += blob([knot, at(-96, -58 + sway * 6), at(-140, -40 + sway * 10), at(-104, -36 + sway * 6), at(-56, -30)], PAL.bandShade, 4);
-  back += blob([knot, at(-92, -30 + sway * 4), at(-128, 2 + sway * 8), at(-96, -12 + sway * 5), at(-54, -24)], PAL.band, 4);
+  const knot = at(-52, -40);
+  back += part([knot, at(-98, -62 + sway * 7), at(-146, -46 + sway * 12), at(-128, -34 + sway * 9), at(-98, -42 + sway * 6), at(-58, -28)], PAL.bandShade, '', { seed: 70 });
+  back += part([knot, at(-90, -34 + sway * 4), at(-132, -2 + sway * 9), at(-114, 4 + sway * 7), at(-86, -18 + sway * 5), at(-56, -24)], PAL.band,
+    taper([at(-62, -32), at(-104, -18 + sway * 6)], spike(2.4), INK, 'opacity="0.5"'), { seed: 71 });
+  // Melena trasera
+  back += part([at(-60, -60), at(-22, -84), at(28, -80), at(56, -50), at(58, -12), at(30, 0), at(-28, 36), at(-70, 34 + sway * 3), at(-98, 8 + sway * 4), at(-86, -30)],
+    PAL.hairShade, fillPath([at(-110, 0), at(-20, 0), at(-20, 60), at(-110, 60)], PAL.hairDeep), { seed: 72 });
+  // Cuello (sobre la melena, debajo de la cara)
+  const neckBase = add(neckTop, mul(up, -26));
+  const ns = segment(neckBase, at(-4, 30), [[0, 22, 22], [1, 20, 20]], false, false);
+  back += part(ns.pts, PAL.skin, fillPath(ns.shade, PAL.skinShade) + fillPath([at(-40, 20), at(30, 20), at(30, 44), at(-40, 44)], PAL.skinShade, 'opacity="0.7"'), { seed: 73 });
 
-  // Pelo de atrás (melena).
-  const mane = [at(-60, -56), at(-24, -80), at(24, -78), at(54, -48), at(56, -10), at(30, 0), at(-30, 34), at(-74, 30 + sway * 3), at(-96, 6 + sway * 4), at(-84, -30)];
-  back += blob(mane, PAL.hairShade, 5);
-
-  // Cara (3/4 mirando a la derecha), mandíbula marcada.
-  const faceP = [at(-40, -38), at(10, -52), at(44, -34), at(52, -4), at(48, 24), at(30, 48), at(6, 58), at(-22, 46), at(-40, 16)];
-  front += blob(faceP, PAL.skin, 5);
-  // Sombra del pómulo/lado
-  front += `<path d="${smoothClosed([at(-40, -10), at(-26, -4), at(-18, 30), at(-22, 46), at(-40, 16)])}" fill="${PAL.skinShade}" opacity="0.8"/>`;
   // Oreja
-  front += blob([at(-34, -6), at(-48, -14), at(-56, 2), at(-46, 18), at(-34, 14)], PAL.skin, 4);
+  front += part([at(-32, -8), at(-46, -18), at(-58, -2), at(-50, 18), at(-36, 16)], PAL.skin,
+    taper(quad(at(-46, -6), at(-52, 4), at(-44, 10)), spike(2.6), INK, 'opacity="0.7"'), { seed: 74 });
+  // Cara con mandíbula marcada y mentón
+  const faceP = [at(-38, -40), at(10, -54), at(46, -36), at(54, -6), at(52, 16), at(40, 40), at(20, 56), at(2, 58), at(-18, 48), at(-34, 22), at(-40, -6)];
+  let fin = fillPath([at(-60, -60), at(-18, -60), at(-12, 20), at(-2, 70), at(-60, 70)], PAL.skinShade);
+  fin += fillPath([at(-20, 44), at(30, 44), at(30, 70), at(-20, 70)], PAL.skinShade, 'opacity="0.6"');
+  fin += taper([at(44, -22), at(50, -4), at(48, 10)], spike(5), PAL.skinLight, 'opacity="0.75"');
+  // Rubor de esfuerzo en la mejilla
+  fin += `<ellipse cx="${at(36, 22)[0].toFixed(1)}" cy="${at(36, 22)[1].toFixed(1)}" rx="10" ry="5" fill="#e88a7a" opacity="0.45"/>`;
+  front += part(faceP, PAL.skin, fin, { seed: 75 });
 
-  // Ojos (3/4: el ojo cercano más grande a la izquierda, el lejano junto a la nariz)
+  // Ojos
   const eyeCol = awakened ? '#ff2d4a' : PAL.eye;
   const glow = awakened ? 'filter="url(#glow)"' : '';
   const eyeY = face.eyes === 'up' ? -12 : -6;
-  const eyeN = at(0, eyeY), eyeF = at(36, eyeY - 1);
-  const eyeShape = (e, w, h) => [add(e, mul(rt, -w)), add(e, add(mul(up, h * 0.9), mul(rt, w * 0.1))), add(e, mul(rt, w)), add(e, add(mul(up, -h), mul(rt, w * 0.15)))];
-  front += blob(eyeShape(eyeN, 13, 8), '#ffffff', 3.5);
-  front += blob(eyeShape(eyeF, 9, 7), '#ffffff', 3);
-  const look = face.eyes === 'up' ? add(mul(up, 3), mul(rt, 2)) : mul(rt, 4);
-  front += circle(add(eyeN, look), 6.5, eyeCol, INK, 2.5).replace('/>', ` ${glow}/>`);
-  front += circle(add(eyeF, look), 5, eyeCol, INK, 2).replace('/>', ` ${glow}/>`);
-  front += circle(add(add(eyeN, look), add(mul(up, 2), mul(rt, -2))), 1.8, '#ffffff', 'none', 0);
+  const look = face.eyes === 'up' ? add(mul(up, 3.5), mul(rt, 2)) : mul(rt, 4);
+  const drawEye = (e, w, h, ir) => {
+    let s = fillPath([add(e, mul(rt, -w)), add(add(e, mul(up, -h * 0.8)), mul(rt, w * 0.2)), add(e, mul(rt, w)), add(add(e, mul(up, h)), mul(rt, w * 0.1))], '#ffffff');
+    s += `<circle cx="${add(e, look)[0].toFixed(1)}" cy="${add(e, look)[1].toFixed(1)}" r="${ir}" fill="${eyeCol}" ${glow}/>`;
+    s += `<circle cx="${add(e, look)[0].toFixed(1)}" cy="${add(e, look)[1].toFixed(1)}" r="${ir * 0.5}" fill="${INK}"/>`;
+    s += `<circle cx="${add(add(e, look), add(mul(up, 2), mul(rt, -2)))[0].toFixed(1)}" cy="${add(add(e, look), add(mul(up, 2), mul(rt, -2)))[1].toFixed(1)}" r="${ir * 0.32}" fill="#fff"/>`;
+    // Línea superior gruesa (pestañas) y párpado inferior fino
+    s += taper([add(e, mul(rt, -w - 3)), add(add(e, mul(up, h + 1)), mul(rt, -w * 0.2)), add(add(e, mul(up, h * 0.6)), mul(rt, w + 3))], belly(2, 6, 3.5));
+    s += taper([add(add(e, mul(rt, -w * 0.6)), mul(up, -h * 0.85)), add(add(e, mul(rt, w * 0.7)), mul(up, -h * 0.7))], spike(2), INK, 'opacity="0.7"');
+    return s;
+  };
+  front += drawEye(at(0, eyeY), 13 * HS * 0.8, 8, 7);
+  front += drawEye(at(37, eyeY - 1), 9 * HS * 0.8, 7, 5.5);
   // Cejas gruesas: más bajas hacia la nariz (gesto decidido)
-  front += `<path d="M${P(at(-16, eyeY - 16))} L${P(at(16, eyeY - 10))}" stroke="${INK}" stroke-width="6.5" stroke-linecap="round"/>`;
-  front += `<path d="M${P(at(28, eyeY - 10))} L${P(at(48, eyeY - 15))}" stroke="${INK}" stroke-width="5.5" stroke-linecap="round"/>`;
-  // Nariz (entre los ojos, hacia el lado lejano)
-  front += `<path d="M${P(at(24, eyeY + 6))} L${P(at(34, 14))} L${P(at(24, 17))}" stroke="${INK}" stroke-width="3.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+  front += taper([at(-18, eyeY - 17), at(0, eyeY - 18), at(17, eyeY - 10)], belly(3, 9, 6));
+  front += taper([at(28, eyeY - 11), at(40, eyeY - 15), at(50, eyeY - 14)], belly(6, 7, 2));
+  // Nariz
+  front += taper([at(25, eyeY + 6), at(34, 13), at(24, 17)], belly(2, 4, 2.5));
   // Cicatriz en la mejilla cercana
-  front += `<path d="M${P(at(-14, 10))} L${P(at(-4, 24))}" stroke="#b56d5a" stroke-width="3.2" stroke-linecap="round"/>`;
-  // Boca
+  front += taper([at(-16, 8), at(-10, 16), at(-4, 25)], spike(3.4), '#b06a56');
   front += mouth(face.mouth, at);
   if (awakened) {
-    front += `<path d="M${P(at(-22, 0))} L${P(at(-12, 20))}" stroke="#ff3150" stroke-width="3.5" stroke-linecap="round" filter="url(#glow)"/>`;
-    front += `<path d="M${P(at(44, 2))} L${P(at(48, 16))}" stroke="#ff3150" stroke-width="3" stroke-linecap="round" filter="url(#glow)"/>`;
+    front += `<g filter="url(#glow)">` + taper([at(-24, 0), at(-18, 10), at(-12, 22)], spike(4), '#ff3d5a') + taper([at(46, 2), at(48, 10), at(49, 18)], spike(3.4), '#ff3d5a') + `</g>`;
   }
 
-  // Pelo de arriba: mechones blancos peinados hacia atrás (puntas a la izquierda).
-  const top = [
-    at(60, -36), at(56, -66), at(30, -90), at(-6, -100),
-    at(-62, -114 + sway * 3), at(-36, -90),
-    at(-96, -88 + sway * 4), at(-58, -66),
-    at(-110, -48 + sway * 5), at(-64, -40),
-    at(-58, -30), at(-20, -48), at(30, -50),
+  // Pelo de arriba: mechones blancos peinados hacia atrás, de distinto largo.
+  // Peinado hacia atrás, plano y fluido (las puntas van hacia la nuca, no hacia arriba).
+  const tufts = [
+    [at(-40, -40), at(-96, -48), at(-152, -18 + sway * 6), 40, PAL.hairShade],
+    [at(-20, -70), at(-82, -84), at(-152, -54 + sway * 5), 46, PAL.hair],
+    [at(10, -82), at(-60, -98), at(-142, -80 + sway * 4), 48, PAL.hair],
+    [at(40, -70), at(-20, -94), at(-112, -90 + sway * 3), 44, PAL.hair],
+    [at(58, -48), at(20, -80), at(-72, -84 + sway * 2), 38, PAL.hair],
   ];
-  front += blob(top, PAL.hair, 5);
-  front += `<path d="M${P(at(30, -80))} Q${P(at(-10, -86))} ${P(at(-50, -100 + sway * 3))}" stroke="${PAL.hairShade}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-  front += `<path d="M${P(at(10, -64))} Q${P(at(-30, -70))} ${P(at(-80, -76 + sway * 4))}" stroke="${PAL.hairShade}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-  if (awakened) {
-    front += `<path d="${smoothClosed([at(-62, -114 + sway * 3), at(-48, -104), at(-50, -96)])}" fill="#ff3150"/>`;
-    front += `<path d="${smoothClosed([at(-110, -48 + sway * 5), at(-92, -48), at(-96, -40)])}" fill="#ff3150"/>`;
-  }
+  tufts.forEach(([r, c2, tp, w, col], i) => { front += tuft(r, c2, tp, w * HS, col, awakened ? '#ff5470' : PAL.hairShade, 80 + i); });
+  // Base del peinado sobre la frente
+  front += part([at(-52, -40), at(-30, -74), at(10, -86), at(46, -72), at(64, -44), at(54, -36), at(10, -48), at(-30, -36)], PAL.hair,
+    taper(quad(at(-26, -50), at(10, -70), at(46, -54)), spike(5), PAL.hairShade, 'opacity="0.9"'), { seed: 90 });
   // Banda en la frente
-  front += `<path d="M${P(at(-56, -40))} Q${P(at(4, -58))} ${P(at(62, -40))}" stroke="${INK}" stroke-width="19" fill="none" stroke-linecap="round"/>`;
-  front += `<path d="M${P(at(-56, -40))} Q${P(at(4, -58))} ${P(at(62, -40))}" stroke="${PAL.band}" stroke-width="11" fill="none" stroke-linecap="round"/>`;
-  const emb = at(30, -49);
-  front += circle(emb, 7, PAL.vestTrim, INK, 2.5);
-  front += `<path d="M${P(add(emb, mul(rt, -4)))} L${P(add(emb, mul(rt, 4)))}" stroke="${INK}" stroke-width="2.5"/>`;
-  // Mechones que caen por delante de la banda
-  front += blob([at(6, -50), at(18, -52), at(14, -26), at(8, -20), at(4, -34)], PAL.hair, 4);
-  front += blob([at(46, -46), at(58, -44), at(56, -22), at(50, -16), at(46, -30)], PAL.hair, 4);
+  front += part([at(-56, -46), at(4, -66), at(62, -50), at(62, -36), at(4, -52), at(-56, -32)], PAL.band,
+    fillPath([at(-60, -40), at(70, -46), at(70, -30), at(-60, -24)], PAL.bandShade, 'opacity="0.8"'), { seed: 91 });
+  const emb = at(30, -50);
+  front += `<circle cx="${emb[0].toFixed(1)}" cy="${emb[1].toFixed(1)}" r="7.5" fill="${PAL.vestTrim}" stroke="${INK}" stroke-width="2.6"/>`;
+  front += taper([add(emb, mul(rt, -4)), add(emb, mul(rt, 4))], spike(2.4));
+  // Mechones que caen sobre la banda
+  front += tuft(at(10, -56), at(16, -40), at(10, -18), 13 * HS, PAL.hair, PAL.hairShade, 95);
+  front += tuft(at(50, -52), at(58, -34), at(52, -14), 12 * HS, PAL.hair, PAL.hairShade, 96);
   return { back, front, center: c };
 }
 
 function mouth(kind, at) {
+  const lip = (pts, w = belly(2, 5, 2)) => taper(pts, w);
   switch (kind) {
-    case 'a': return blob([at(2, 30), at(30, 28), at(30, 42), at(16, 50), at(4, 42)], '#5a1a22', 4) + `<path d="M${P(at(6, 31))} L${P(at(27, 29))}" stroke="#fff" stroke-width="3.5"/>` + blob([at(10, 44), at(20, 42), at(18, 48)], '#e0607a', 0);
-    case 'o': return blob([at(8, 30), at(24, 30), at(26, 44), at(16, 50), at(6, 42)], '#5a1a22', 4);
-    case 'e': return blob([at(0, 32), at(32, 28), at(30, 38), at(2, 40)], '#5a1a22', 4) + `<path d="M${P(at(2, 33))} L${P(at(30, 30))}" stroke="#fff" stroke-width="4"/>`;
-    case 'grit': return blob([at(0, 32), at(32, 30), at(30, 40), at(2, 41)], '#ffffff', 4) + `<path d="M${P(at(1, 36))} L${P(at(31, 35))}" stroke="${INK}" stroke-width="2"/>` + `<path d="M${P(at(10, 31))} L${P(at(10, 40))} M${P(at(20, 30))} L${P(at(20, 40))}" stroke="${INK}" stroke-width="1.6"/>`;
-    case 'smirk': return `<path d="M${P(at(4, 36))} Q${P(at(18, 39))} ${P(at(30, 30))}" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
-    case 'hurt': return blob([at(4, 36), at(28, 32), at(26, 40), at(6, 42)], '#5a1a22', 4);
-    default: return `<path d="M${P(at(6, 36))} L${P(at(28, 33))}" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
+    case 'a': return part([at(0, 30), at(16, 27), at(31, 28), at(30, 42), at(17, 52), at(4, 44)], '#5b1622',
+      fillPath([at(3, 29), at(30, 28), at(28, 34), at(4, 34)], '#ffffff') + fillPath([at(8, 44), at(22, 42), at(18, 54)], '#e06a7e'), { w: 3.2, seed: 100 });
+    case 'o': return part([at(8, 30), at(24, 29), at(27, 42), at(17, 51), at(6, 43)], '#5b1622', fillPath([at(10, 44), at(22, 43), at(18, 52)], '#e06a7e'), { w: 3.2, seed: 101 });
+    case 'e': return part([at(-2, 32), at(16, 28), at(33, 28), at(31, 38), at(14, 41), at(1, 40)], '#5b1622',
+      fillPath([at(0, 31), at(32, 28), at(32, 33), at(0, 35)], '#ffffff'), { w: 3.2, seed: 102 });
+    case 'grit': return part([at(-2, 31), at(16, 29), at(33, 30), at(32, 40), at(14, 42), at(0, 41)], '#ffffff',
+      taper([at(-2, 36), at(16, 35.5), at(33, 35)], spike(2.2)) + taper([at(10, 30), at(10, 41)], spike(1.8)) + taper([at(22, 30), at(22, 41)], spike(1.8)), { w: 3.2, seed: 103 });
+    case 'smirk': return lip([at(4, 37), at(18, 39), at(31, 30)], belly(2, 5, 3));
+    case 'hurt': return part([at(4, 36), at(18, 32), at(29, 34), at(26, 41), at(6, 43)], '#5b1622', '', { w: 3.2, seed: 104 });
+    default: return lip([at(5, 37), at(17, 36), at(29, 33)]);
   }
 }
 
@@ -282,8 +423,8 @@ function aura(center, hipY, flameSeed, color1, color2, scale = 1) {
     const nTongues = 9;
     for (let i = 0; i <= nTongues * 2; i++) {
       const t = i / (nTongues * 2);
-      const ang = Math.PI * (1 + t); // de izquierda a derecha por arriba
-      const tongue = i % 2 === 0 ? 1 + rnd() * 0.25 : 0.72 + rnd() * 0.08;
+      const ang = Math.PI * (1 + t);
+      const tongue = i % 2 === 0 ? 1 + rnd() * 0.14 : 0.84 + rnd() * 0.06;
       const x = center[0] + Math.cos(ang) * L.r * scale * (i % 2 === 0 ? 0.92 : 1);
       const y = hipY - 40 + Math.sin(ang) * L.h * scale * tongue;
       pts.push([x, y]);
@@ -292,7 +433,20 @@ function aura(center, hipY, flameSeed, color1, color2, scale = 1) {
     pts.push([center[0] - L.r * 0.7 * scale, GROUND_Y - 40]);
     s += `<path d="${smoothClosed(pts)}" fill="${L.col}" opacity="${L.op}" filter="url(#soft)"/>`;
   }
-  // Chispas
+  // Borde de llama dibujado (sin desenfoque) para que no parezca solo un degradado
+  {
+    const pts = [];
+    const n = 7;
+    for (let i = 0; i <= n * 2; i++) {
+      const t = i / (n * 2);
+      const ang = Math.PI * (1 + t);
+      const tongue = i % 2 === 0 ? 1.0 + rnd() * 0.1 : 0.9 + rnd() * 0.04;
+      pts.push([center[0] + Math.cos(ang) * 190 * scale, hipY - 40 + Math.sin(ang) * 400 * scale * tongue]);
+    }
+    pts.push([center[0] + 120, GROUND_Y - 60]);
+    pts.push([center[0] - 120, GROUND_Y - 60]);
+    s += `<path d="${smoothClosed(pts)}" fill="#ff3d5a" fill-opacity="0.18" stroke="#ff8a9c" stroke-width="5" stroke-opacity="0.8" stroke-linejoin="round"/>`;
+  }
   for (let i = 0; i < 10; i++) {
     const x = center[0] + (rnd() - 0.5) * 360;
     const y = hipY - 340 + rnd() * 520;
@@ -316,9 +470,9 @@ function mulberry(a) {
 // ---------------------------------------------------------------------------
 
 const BASE = {
-  hip: [292, 520], lean: 4, tilt: 0,
-  backFoot: [205, GROUND_Y], frontFoot: [385, GROUND_Y],
-  backFist: [345, 352], frontFist: [400, 322],
+  hip: [292, 520], lean: 6, tilt: -2,
+  backFoot: [200, GROUND_Y], frontFoot: [390, GROUND_Y],
+  backFist: [352, 348], frontFist: [412, 318],
   backBend: 1, frontBend: 1,
   face: { mouth: 'closed', eyes: 'normal' },
 };
@@ -326,30 +480,33 @@ const BASE = {
 const POSES = {
   idle: BASE,
   left: {
-    hip: [262, 524], lean: -14, tilt: -6,
-    backFoot: [180, GROUND_Y], frontFoot: [372, GROUND_Y],
-    backFist: [92, 318], frontFist: [318, 360], backBend: 1, frontBend: 1,
+    hip: [258, 528], lean: -18, tilt: -8,
+    backFoot: [172, GROUND_Y], frontFoot: [372, GROUND_Y],
+    backFist: [70, 312], frontFist: [318, 356], backBend: 1, frontBend: 1,
     face: { mouth: 'a', eyes: 'normal' },
   },
   down: {
-    hip: [294, 596], lean: 20, tilt: 8,
-    backFoot: [170, GROUND_Y], frontFoot: [430, GROUND_Y],
-    backFist: [318, 470], frontFist: [432, 712], backBend: 1, frontBend: -1,
+    hip: [294, 604], lean: 24, tilt: 10,
+    backFoot: [162, GROUND_Y], frontFoot: [436, GROUND_Y],
+    backFist: [316, 470], frontFist: [436, 716], backBend: 1, frontBend: -1,
     face: { mouth: 'grit', eyes: 'normal' },
   },
   up: {
-    hip: [296, 500], lean: 2, tilt: -14,
-    backFoot: [215, GROUND_Y], frontFoot: [372, GROUND_Y],
-    backFist: [232, 470], frontFist: [372, 120], backBend: -1, frontBend: 1,
+    hip: [298, 496], lean: 0, tilt: -16,
+    backFoot: [218, GROUND_Y], frontFoot: [370, GROUND_Y],
+    backFist: [228, 468], frontFist: [380, 104], backBend: -1, frontBend: 1,
     face: { mouth: 'o', eyes: 'up' },
   },
   right: {
-    hip: [318, 522], lean: 16, tilt: 4,
-    backFoot: [205, GROUND_Y], frontFoot: [440, GROUND_Y],
-    backFist: [352, 372], frontFist: [596, 314], backBend: 1, frontBend: 1,
+    hip: [322, 524], lean: 20, tilt: 6,
+    backFoot: [202, GROUND_Y], frontFoot: [446, GROUND_Y],
+    backFist: [352, 372], frontFist: [612, 308], backBend: 1, frontBend: 1,
     face: { mouth: 'e', eyes: 'normal' },
   },
 };
+
+// Qué brazo da el golpe en cada pose (para las líneas de velocidad).
+const STRIKE = { left: 'back', down: 'front', up: 'front', right: 'front' };
 
 function mixPose(a, b, t) {
   const o = {};
@@ -361,35 +518,38 @@ function mixPose(a, b, t) {
   return o;
 }
 
-// Frames de cada animación: lista de {pose, sway, seed}.
+// Frames de cada animación: lista de {pose, sway, seed, motion, breathe}.
 function animationFrames(name) {
   const frames = [];
   if (name === 'idle') {
-    const bob = [0, 5, 10, 12, 9, 5, 2, 0];
+    // Rebote con anticipación: baja rápido, sube lento, los hombros respiran.
+    const bob = [0, 7, 12, 13, 10, 6, 3, 1];
     bob.forEach((b, i) => {
       const p = JSON.parse(JSON.stringify(BASE));
       p.hip = [p.hip[0], p.hip[1] + b];
-      p.backFist = [p.backFist[0], p.backFist[1] + b * 0.8];
-      p.frontFist = [p.frontFist[0], p.frontFist[1] + b * 0.7];
-      frames.push({ pose: p, sway: Math.sin(i / bob.length * Math.PI * 2), seed: 100 + i });
+      p.backFist = [p.backFist[0] - b * 0.2, p.backFist[1] + b * 0.9];
+      p.frontFist = [p.frontFist[0] + b * 0.15, p.frontFist[1] + b * 0.6];
+      p.tilt = -2 + b * 0.15;
+      frames.push({ pose: p, sway: Math.sin(i / bob.length * Math.PI * 2), seed: 100 + i, motion: false, breathe: -b * 0.25 });
     });
     return frames;
   }
   const target = POSES[name];
-  // Golpe: sobre-extensión, llegada y asentamiento.
-  const ts = [1.12, 1.04, 1.0, 0.98];
+  // Golpe: exageración fuerte en el primer frame, llegada y asentamiento.
+  const ts = [1.2, 1.06, 1.0, 0.97];
   ts.forEach((t, i) => {
-    frames.push({ pose: mixPose(BASE, target, t), sway: [-0.8, -0.3, 0.2, 0.5][i], seed: 200 + i + name.length * 10 });
+    frames.push({ pose: mixPose(BASE, target, t), sway: [-1, -0.4, 0.2, 0.5][i], seed: 200 + i + name.length * 10, motion: i === 0 ? STRIKE[name] : false, breathe: 0 });
   });
   return frames;
 }
 
-function kairoSVG(pose, sway, seed, awakened) {
+function kairoSVG(pose, sway, seed, awakened, motion = false, breathe = 0) {
+  BOIL = seed % 7; // temblor de línea distinto por frame, como animación a mano
   const p = pose;
-  const tor = torso(p.hip, p.lean);
+  const tor = torso(p.hip, p.lean, breathe);
   const sh = tor.shoulderC, rt = tor.rt, up = tor.up;
-  const backSh = add(add(sh, mul(rt, -44)), mul(up, -10));
-  const frontSh = add(add(sh, mul(rt, 40)), mul(up, -10));
+  const backSh = add(add(sh, mul(rt, -46)), mul(up, -12));
+  const frontSh = add(add(sh, mul(rt, 44)), mul(up, -14));
   const hipBack = add(p.hip, mul(rt, -24));
   const hipFront = add(p.hip, mul(rt, 22));
   const neckTop = add(sh, mul(up, 16));
@@ -401,23 +561,20 @@ function kairoSVG(pose, sway, seed, awakened) {
     <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
     <filter id="rim" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ff2d4a" flood-opacity="0.9"/></filter>
   </defs>`;
+  s += `<g transform="translate(${PAD},${PAD_TOP})">`;
   if (awakened) s += aura([p.hip[0] + 10, p.hip[1]], p.hip[1], seed, '#ff2d4a', '#7a0a2a');
   s += `<g ${awakened ? 'filter="url(#rim)"' : ''}>`;
   s += hd.back;
-  // Brazo y pierna de atrás
-  const backArm = arm(backSh, p.backFist, true, awakened, p.backBend);
+  const backArm = arm(backSh, p.backFist, true, awakened, p.backBend, motion === 'back');
   s += backArm.svg;
-  s += leg(hipBack, p.backFoot, true);
-  s += leg(hipFront, p.frontFoot, false);
+  s += leg(hipBack, p.backFoot, true, 20);
+  s += leg(hipFront, p.frontFoot, false, 30);
   s += sashTails(tor.sashKnot, sway);
-  // Cuello
-  s += limb([sh, neckTop], 40, PAL.skin);
   s += tor.svg;
-  // Hombro delantero (deltoide)
   s += hd.front;
-  const frontArm = arm(frontSh, p.frontFist, false, awakened, p.frontBend);
+  const frontArm = arm(frontSh, p.frontFist, false, awakened, p.frontBend, motion === 'front');
   s += frontArm.svg;
-  s += `</g></svg>`;
+  s += `</g></g></svg>`;
   return s;
 }
 

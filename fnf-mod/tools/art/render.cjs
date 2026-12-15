@@ -18,9 +18,9 @@ async function main() {
     for (const anim of ANIMS) {
       const frames = K.animationFrames(anim);
       for (let i = 0; i < frames.length; i++) {
-        if (sheet && i !== (anim === 'idle' ? 0 : 2)) continue;
+        if (sheet && i !== (anim === 'idle' ? 0 : (process.argv.includes('--f0') ? 0 : 2))) continue;
         const f = frames[i];
-        const svg = K.kairoSVG(f.pose, f.sway, f.seed, awakened);
+        const svg = K.kairoSVG(f.pose, f.sway, f.seed, awakened, f.motion, f.breathe);
         await page.setContent(`<html><body style="margin:0;background:transparent">${svg}</body></html>`);
         const file = path.join(out, `${awakened ? 'aw' : 'n'}_${anim}_${i}.png`);
         await page.locator('svg').screenshot({ path: file, omitBackground: true });
