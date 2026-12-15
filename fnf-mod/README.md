@@ -30,18 +30,24 @@ Agrega una semana nueva con un rival original: **Kairo**, un luchador que domina
 
 ## Instalar en Android
 El juego carga el mod **directamente desde el zip**: no hay que descomprimir nada.
-Los mods van en **`Android/data/me.funkin.fnf/files/mods/`** (no en `Android/obb`).
 
-1. Abrí FNF una vez y cerralo (así crea la carpeta `mods`).
-2. Descargá `dist/kairo.zip`.
-3. Copiá **el archivo `kairo.zip` tal cual** (sin descomprimir) adentro de `mods`:
-   - Forma fácil: en el juego, **Opciones → OPEN DATA FOLDER** → entrá a `mods` → pegá `kairo.zip`.
-   - Si no, con un explorador de archivos o con el teléfono conectado a la PC por USB.
+**Importante:** en Android 11 o más nuevo el juego **no puede leer** los archivos que pegás
+en `Android/data/me.funkin.fnf/files/mods/` con un explorador (ZArchiver, Mis archivos, etc.)
+o por USB: el sistema los deja como de otra app, se ven en la carpeta pero el juego no los ve.
+Hay que copiarlos **a través del propio juego**:
+
+1. Abrí FNF → **Opciones → OPEN DATA FOLDER**. Se abre la app *Archivos* del sistema
+   parada en la carpeta del juego.
+2. Desde ahí borrá todo lo que hayas puesto antes en `mods` (archivos sueltos, la carpeta
+   `kairo`, zips viejos). **No borres la carpeta `mods`**; si ya la borraste y la creaste
+   de nuevo a mano, borrala desde esta pantalla y abrí y cerrá el juego para que la cree él.
+3. En esa misma app *Archivos*, abrí el menú (☰) → **Descargas** (o donde esté `kairo.zip`),
+   mantené apretado `kairo.zip` → menú ⋮ → **Copiar a…** → en el menú ☰ elegí
+   **Friday Night Funkin'** → entrá a `mods` → **Copiar**.
 4. Cerrá FNF del todo (forzar cierre) y volvé a abrirlo.
 5. La semana aparece en Modo Historia y las canciones en Freeplay.
 
-Tiene que quedar: `mods/kairo.zip`. No lo renombres (el nombre del zip es el id del mod)
-y no dejes al lado una carpeta `kairo` o copias viejas del mod descomprimido.
+Tiene que quedar solo `mods/kairo.zip`. No lo renombres (el nombre del zip es el id del mod).
 El juego tiene que ser versión **0.8.x** (se ve abajo a la izquierda en el menú principal).
 
 ## Instalar en iPhone / PC
@@ -49,13 +55,14 @@ El juego tiene que ser versión **0.8.x** (se ve abajo a la izquierda en el men�
 - **PC:** copiá `kairo.zip` en la carpeta `mods` junto al ejecutable del juego.
 
 ## Si no aparece
+- Asegurate de haber copiado el zip con **Opciones → OPEN DATA FOLDER** (ver arriba).
+  Es la causa más común: lo copiado con otro explorador o por USB el juego no lo puede leer.
 - Verificá que el juego esté actualizado (el mod es para la versión 0.8.x).
-- Revisá que en `mods` esté `kairo.zip` y que no haya carpetas viejas del mod con los archivos sueltos.
+- Revisá que en `mods` esté solo `kairo.zip`, sin carpetas viejas del mod.
 - Forzá el cierre de la app antes de abrirla de nuevo.
-- Si el zip directo no carga en tu celular, usá **`kairo-carpeta.zip`** (se genera junto a `kairo.zip`):
-  descomprimilo **dentro de `mods`** con un explorador que respete carpetas (por ejemplo ZArchiver).
-  Tiene que quedar `mods/kairo/_polymod_meta.json`, `mods/kairo/data/...`, `mods/kairo/images/...`.
-  Usá una sola de las dos formas: si queda la carpeta `kairo`, sacá `kairo.zip` de `mods`.
+- Alternativa: `kairo-carpeta.zip` (se genera junto a `kairo.zip`) trae todo dentro de una
+  carpeta `kairo/`, por si preferís el mod descomprimido. También hay que pasarlo por
+  OPEN DATA FOLDER, y tiene que quedar `mods/kairo/_polymod_meta.json`. Usá una sola forma.
 
 ## Para desarrolladores
 Todo se genera con código (`tools/`):
