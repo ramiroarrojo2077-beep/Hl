@@ -1,0 +1,73 @@
+import funkin.play.song.Song;
+import funkin.play.PlayState;
+
+// Limite Roto: Kairo se transforma a mitad de la cancion.
+// Las notas de Kairo despues de la transformacion usan el note kind "kairo-awakened"
+// (animaciones con sufijo -awakened); este script cambia su idle y da el golpe visual.
+class LimiteRotoSong extends Song
+{
+  var TENSION_BEAT:Int = {{TENSION_BEAT}};
+  var TRANSFORM_BEAT:Int = {{TRANSFORM_BEAT}};
+  var transformed:Bool = false;
+
+  public function new()
+  {
+    super('limite-roto');
+  }
+
+  function setForm(awakened:Bool)
+  {
+    if (PlayState.instance == null) return;
+    var stage = PlayState.instance.currentStage;
+    if (stage == null) return;
+
+    var dad = stage.getDad();
+    if (dad != null)
+    {
+      dad.idleSuffix = awakened ? '-awakened' : '';
+      dad.dance(true);
+    }
+
+    var sky = stage.getNamedProp('sky');
+    if (sky != null) sky.color = awakened ? 0xFFFF8C9C : 0xFFFFFFFF;
+    var mountains = stage.getNamedProp('mountains');
+    if (mountains != null) mountains.color = awakened ? 0xFFE0708C : 0xFFFFFFFF;
+  }
+
+  function onSongStart(event:ScriptEvent)
+  {
+    super.onSongStart(event);
+    transformed = false;
+    setForm(false);
+  }
+
+  function onSongRetry(event:ScriptEvent)
+  {
+    super.onSongRetry(event);
+    transformed = false;
+    setForm(false);
+  }
+
+  function onBeatHit(event:SongTimeScriptEvent)
+  {
+    // Siempre llamar a super.onBeatHit para no romper el resto de la logica.
+    super.onBeatHit(event);
+    if (transformed || PlayState.instance == null) return;
+
+    if (event.beat >= TENSION_BEAT && event.beat < TRANSFORM_BEAT)
+    {
+      // El ki se acumula: la pantalla tiembla cada vez mas.
+      var power:Float = 0.002 + 0.0012 * (event.beat - TENSION_BEAT);
+      PlayState.instance.camGame.shake(power, 0.25);
+    }
+
+    if (event.beat >= TRANSFORM_BEAT)
+    {
+      transformed = true;
+      setForm(true);
+      PlayState.instance.camGame.flash(0xFFFF3050, 0.9);
+      PlayState.instance.camGame.shake(0.025, 0.8);
+      PlayState.instance.camHUD.shake(0.008, 0.5);
+    }
+  }
+}

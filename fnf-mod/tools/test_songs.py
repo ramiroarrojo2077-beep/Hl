@@ -1,0 +1,67 @@
+"""Pruebas de las charts generadas (python3 -m pytest fnf-mod/tools)."""
+
+from songs import SONGS, STEPS_PER_BAR, build_chart, build_metadata, compose, notes_for_difficulty
+
+
+def test_lanes_and_sides_are_valid():
+    for spec in SONGS:
+        chart = build_chart(spec, compose(spec))
+        for diff, notes in chart["notes"].items():
+            assert notes, f"{spec.song_id} {diff} sin notas"
+            assert all(0 <= n["d"] <= 7 for n in notes)
+            assert any(n["d"] < 4 for n in notes) and any(n["d"] >= 4 for n in notes)
+
+
+def test_no_duplicate_note_same_lane_same_time():
+    for spec in SONGS:
+        chart = build_chart(spec, compose(spec))
+        for diff, notes in chart["notes"].items():
+            keys = [(n["t"], n["d"]) for n in notes]
+            assert len(keys) == len(set(keys)), f"{spec.song_id} {diff}"
+
+
+def test_sustain_ends_before_next_note_in_same_strumline():
+    for spec in SONGS:
+        chart = build_chart(spec, compose(spec))
+        for diff, notes in chart["notes"].items():
+            for side in (0, 1):
+                ns = sorted((n for n in notes if n["d"] // 4 == side), key=lambda n: n["t"])
+                for a, b in zip(ns, ns[1:]):
+                    assert a["t"] + a.get("l", 0) < b["t"], f"{spec.song_id} {diff} t={a['t']}"
+
+
+def test_difficulty_density_increases():
+    for spec in SONGS:
+        notes = compose(spec)
+        e, n, h = (len(notes_for_difficulty(notes, d)) for d in ("easy", "normal", "hard"))
+        assert e < n <= h, (spec.song_id, e, n, h)
+
+
+def test_notes_fit_inside_song():
+    for spec in SONGS:
+        last = max(n.step + n.length_steps for n in compose(spec))
+        assert last <= (spec.total_bars - 2) * STEPS_PER_BAR
+
+
+def test_awakened_notes_only_after_transform_and_only_opponent():
+    spec = next(s for s in SONGS if s.song_id == "limite-roto")
+    notes = compose(spec)
+    aw = [n for n in notes if n.kind == "kairo-awakened"]
+    assert aw and all(n.side == "opp" and n.step >= spec.transform_step for n in aw)
+    assert any(n.side == "opp" and n.step >= spec.transform_step for n in notes)
+    assert not any(n.side == "opp" and n.step >= spec.transform_step and n.kind is None for n in notes)
+
+
+def test_metadata_shape():
+    for spec in SONGS:
+        m = build_metadata(spec)
+        pd = m["playData"]
+        assert pd["characters"]["opponent"] == "kairo"
+        assert pd["stage"] == "kairoArena"
+        assert set(pd["difficulties"]) == {"easy", "normal", "hard"}
+        assert m["timeChanges"][0]["bpm"] == spec.bpm
+
+
+def test_deterministic():
+    for spec in SONGS:
+        assert build_chart(spec, compose(spec)) == build_chart(spec, compose(spec))
