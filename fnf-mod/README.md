@@ -27,7 +27,9 @@ El juego busca los mods en **`Android/data/me.funkin.fnf/files/mods/`** (no en `
 4. Cerrá FNF del todo (forzar cierre) y volvé a abrirlo.
 5. La semana aparece en Modo Historia y las canciones en Freeplay.
 
-Tiene que quedar así: `.../files/mods/kairo/_polymod_meta.json` (no `mods/kairo/kairo/...`).
+Adentro de `mods/kairo/` tiene que haber **4 carpetas** (`data`, `images`, `scripts`, `songs`) y 2 archivos (`_polymod_icon.png`, `_polymod_meta.json`).
+Si ves todos los archivos sueltos (pngs, jsons y oggs mezclados), se perdieron las carpetas al descomprimir: borrala y descomprimí de nuevo con ZArchiver.
+Tampoco tiene que quedar `mods/kairo/kairo/...`.
 El juego tiene que ser versión **0.8.x** (se ve abajo a la izquierda en el menú principal).
 
 ## Instalar en iPhone / PC

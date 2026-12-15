@@ -210,10 +210,16 @@ class KairoAwakenedNoteKind extends NoteKind
 def build_zip() -> Path:
     zpath = ROOT / "dist" / "kairo-mod.zip"
     zpath.parent.mkdir(parents=True, exist_ok=True)
+    # Cada carpeta va como entrada propia: algunos descompresores de Android
+    # (sin esas entradas) tiran todos los archivos sueltos en una sola carpeta.
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(MOD, "kairo/")
         for f in sorted(MOD.rglob("*")):
-            if f.is_file():
-                z.write(f, Path("kairo") / f.relative_to(MOD))
+            arc = (Path("kairo") / f.relative_to(MOD)).as_posix()
+            if f.is_dir():
+                z.write(f, arc + "/")
+            else:
+                z.write(f, arc)
     return zpath
 
 
