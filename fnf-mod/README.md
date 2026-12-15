@@ -17,15 +17,18 @@ Agrega una semana nueva con un rival original: **Kairo**, un luchador que domina
 - Ícono de vida, ícono de Freeplay, título y personaje animado en el menú.
 
 ## Instalar en Android
-1. Abrí FNF al menos una vez y cerralo.
+El juego busca los mods en **`Android/data/me.funkin.fnf/files/mods/`** (no en `Android/obb`).
+
+1. Abrí FNF una vez y cerralo (así crea la carpeta `mods`).
 2. Descargá `dist/kairo-mod.zip` y descomprimilo. Te queda una carpeta `kairo`.
-3. Copiá la carpeta `kairo` a: `/sdcard/Android/obb/me.funkin.fnf/mods/`
-   - En Android 11 o superior necesitás un explorador que pueda entrar a `Android/obb`
-     (por ejemplo ZArchiver o MiXplorer), o conectar el teléfono a la PC por USB.
+3. Copiá la carpeta `kairo` adentro de: `/sdcard/Android/data/me.funkin.fnf/files/mods/`
+   - Forma fácil: en el juego, **Opciones → OPEN DATA FOLDER**. Se abre la carpeta del juego; entrá a `mods` y pegá `kairo` ahí.
+   - Si no, con ZArchiver / MiXplorer / el explorador del sistema, o con el teléfono conectado a la PC por USB.
 4. Cerrá FNF del todo (forzar cierre) y volvé a abrirlo.
 5. La semana aparece en Modo Historia y las canciones en Freeplay.
 
-Tiene que quedar así: `.../mods/kairo/_polymod_meta.json` (no `mods/kairo/kairo/...`).
+Tiene que quedar así: `.../files/mods/kairo/_polymod_meta.json` (no `mods/kairo/kairo/...`).
+El juego tiene que ser versión **0.8.x** (se ve abajo a la izquierda en el menú principal).
 
 ## Instalar en iPhone / PC
 - **iPhone:** app Archivos → En mi iPhone → Friday Night Funkin → `mods` → copiá la carpeta `kairo`.
