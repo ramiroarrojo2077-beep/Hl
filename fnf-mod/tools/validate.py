@@ -72,6 +72,13 @@ def ogg_seconds(p: Path) -> float:
     return float(out or 0)
 
 
+def ogg_samples(p: Path):
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(p), "-f", "f32le", "-ac", "2", "-ar", "44100", "-"],
+                         capture_output=True).stdout
+    return np.frombuffer(raw, dtype=np.float32).reshape(-1, 2)
+
+
 def check_song(sid: str, sfx: str) -> None:
     name = sid + sfx
     md = load(f"data/songs/{sid}/{sid}-metadata{sfx}.json")
@@ -92,6 +99,13 @@ def check_song(sid: str, sfx: str) -> None:
         if not (audio / f).exists():
             err(f"{name}: falta audio {f}")
     inst_len = ogg_seconds(audio / inst) * 1000 if (audio / inst).exists() else 0
+    if all((audio / f).exists() for f in files):
+        # El juego mezcla las pistas sumándolas: la suma no puede pasar de 1 (distorsiona).
+        tracks = [ogg_samples(audio / f) for f in files]
+        n = min(len(t) for t in tracks)
+        peak = float(abs(sum(t[:n] for t in tracks)).max())
+        if peak > 1.0:
+            err(f"{name}: instrumental + voces suman un pico de {peak:.2f} (satura en el juego)")
     if set(chart["notes"]) != set(pd["difficulties"]):
         err(f"{name}: dificultades de la chart {sorted(chart['notes'])} != metadata {pd['difficulties']}")
     for diff in pd["difficulties"]:

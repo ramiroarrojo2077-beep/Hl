@@ -22,7 +22,9 @@ Agrega una semana nueva con un rival original: **Kairo**, un luchador que domina
   rápida y con acordes. Al transformarse Kairo cambia de diseño a su **forma demonio** (piel de ceniza,
   pelo negro con puntas carmesí, cuernos de ki, ojos negros, grietas rojas y aura oscura), crece hasta
   ser gigante, la cámara se aleja, cada paso sacude el piso y cada nota que canta te saca vida.
-- Voces cantadas: cada flecha suena como una sílaba afinada a la nota.
+- Voces cantadas: cada flecha suena como una sílaba afinada a la nota, justo en el tiempo, con ligados,
+  vibrato en las notas largas y una voz más grave y áspera cuando Kairo se transforma.
+  Muestra: `preview/muestra-voces.ogg`.
 - Escenario propio: templo en la cima de la montaña al atardecer, con monjes que alientan y braseros con fuego.
 - Ícono de vida, ícono de Freeplay, título y personaje animado en el menú.
 
@@ -67,7 +69,7 @@ El juego tiene que ser versión **0.8.x** (se ve abajo a la izquierda en el men�
 ## Para desarrolladores
 Todo se genera con código (`tools/`):
 - `songs.py`: composición, charts y metadata (incluye la variación `gigante`). `music.py`: sintetizador.
-- `voice.py` + `voice_bank/`: voces cantadas (sílabas reales afinadas nota por nota con Praat).
+- `voice.py` + `voice_bank/`: voces cantadas (sílabas reales re-sintetizadas nota por nota con el vocoder WORLD).
   `make_voice_bank.py` regenera el banco de sílabas (Kokoro TTS, solo hace falta una vez).
 - `dialogue.py`: textos de las conversaciones, datos de diálogo y su música. `templates/`: scripts HScript.
 - `art/kairo.cjs`: el personaje en SVG con esqueleto (IK con dirección de codo) y sus 3 formas.
@@ -81,5 +83,5 @@ python3 -m pytest -q test_songs.py
 python3 build_mod.py          # genera kairo/ y dist/kairo.zip
 python3 validate.py <assets del juego base>   # valida el mod (el argumento es opcional)
 ```
-Requiere Python 3 (numpy, scipy, Pillow, praat-parselmouth, soundfile, pyloudnorm), ffmpeg con libvorbis,
+Requiere Python 3 (numpy, scipy, Pillow, pyworld, praat-parselmouth, soundfile, pyloudnorm), ffmpeg con libvorbis,
 Node + Playwright. Para regenerar el banco de voces: kokoro-onnx con su modelo.

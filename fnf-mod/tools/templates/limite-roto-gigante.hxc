@@ -22,6 +22,8 @@ class LimiteRotoGiganteSong extends Song
   var baseY:Float = 0;
   var feetX:Float = 0;
   var feetY:Float = 0;
+  var focusX:Float = 0;
+  var focusY:Float = 0;
 
   public function new()
   {
@@ -47,6 +49,18 @@ class LimiteRotoGiganteSong extends Song
     baseY = dad.y;
     feetX = dad.x + dad.width / 2;
     feetY = dad.y + dad.height;
+    focusX = dad.cameraFocusPoint.x;
+    focusY = dad.cameraFocusPoint.y;
+  }
+
+  // Al mover x/y el juego arrastra el punto de foco de la camara con la esquina del
+  // sprite: al crecer (pies fijos) subiria tanto como crece y solo se veria la cabeza.
+  // Se deja fijo en el de la forma normal; los eventos FocusCamera del gigante ya traen
+  // el desplazamiento para encuadrarlo entero.
+  function pinFocus(dad)
+  {
+    if (!hasBase) return;
+    dad.cameraFocusPoint.set(focusX, focusY);
   }
 
   // Escala con los pies fijos en el piso.
@@ -58,6 +72,7 @@ class LimiteRotoGiganteSong extends Song
     dad.updateHitbox();
     dad.x = feetX - dad.width / 2;
     dad.y = feetY - dad.height;
+    pinFocus(dad);
   }
 
   function setIcon(id:String)
@@ -83,6 +98,7 @@ class LimiteRotoGiganteSong extends Song
         dad.updateHitbox();
         dad.x = baseX;
         dad.y = baseY;
+        pinFocus(dad);
       }
       dad.dance(true);
     }

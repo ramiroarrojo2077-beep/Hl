@@ -1,6 +1,6 @@
 """Pruebas de las charts generadas (python3 -m pytest fnf-mod/tools)."""
 
-from songs import SONGS, STEPS_PER_BAR, VARIATIONS, build_chart, build_metadata, compose, notes_for_difficulty
+from songs import ALL_SPECS, SONGS, STEPS_PER_BAR, VARIATIONS, build_chart, build_metadata, compose, degree_to_midi, notes_for_difficulty
 
 
 def test_lanes_and_sides_are_valid():
@@ -106,3 +106,48 @@ def test_gigante_usa_forma_demonio():
     dm = [n for n in notes if n.kind == "kairo-demon"]
     assert dm and all(n.side == "opp" and n.step >= giant.transform_step for n in dm)
     assert not any(n.kind == "kairo-awakened" for n in notes)
+
+
+def test_voces_en_su_registro():
+    """Cada voz canta cerca de la altura natural de sus sílabas (sin estirarlas de más)."""
+    import numpy as np
+
+    import music
+    import voice
+
+    nat = {s: np.mean([voice.syllable(s, l, t).natural_midi for l in range(4) for t in range(2)]) for s in ("opp", "bf")}
+    for spec in ALL_SPECS:
+        notes = compose(spec)
+        r = music.Renderer(spec, notes)
+        for side in ("opp", "bf"):
+            ms = [degree_to_midi(spec, n.degree, 0, r.after_transform(n.step)) + r.voice_base(side)
+                  for n in notes if n.side == side]
+            shift = np.array(ms) - nat[side]
+            assert abs(np.median(shift)) <= 7, (spec.song_id, side, np.median(shift))
+            assert shift.max() <= 12 and shift.min() >= -14, (spec.song_id, side, shift.min(), shift.max())
+
+
+def test_voces_entran_a_tiempo():
+    """El ataque de cada sílaba cae en el tiempo de su nota (±12 ms)."""
+    import numpy as np
+    from scipy.signal import lfilter
+
+    import music
+
+    spec = next(s for s in ALL_SPECS if s.song_id == "ki-al-maximo" and not s.suffix)
+    notes = compose(spec)
+    r = music.Renderer(spec, notes)
+    sr = music.SR
+    for side in ("opp", "bf"):
+        buf = r._voice_layer(side, 0)
+        a = np.exp(-1 / (0.003 * sr))
+        env = lfilter([1 - a], [1, -a], np.abs(buf))
+        ns = sorted((n for n in notes if n.side == side), key=lambda n: n.step)
+        offs = []
+        for prev, n in zip(ns, ns[1:]):
+            if n.step - prev.step < 2:
+                continue
+            t = r.s2i(n.step)
+            w = env[t - int(0.06 * sr): t + int(0.08 * sr)]
+            offs.append((int(np.argmax(w > 0.5 * w.max())) - int(0.06 * sr)) / sr * 1000)
+        assert abs(np.median(offs)) < 12 and np.percentile(np.abs(offs), 90) < 25, (side, np.median(offs))

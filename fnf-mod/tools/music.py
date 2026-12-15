@@ -240,17 +240,22 @@ class Renderer:
         at = self.after_transform(bar * STEPS_PER_BAR)
         return [degree_to_midi(self.spec, root + i, octave, at) for i in (0, 2, 4)]
 
-    def voice_base(self, side: str) -> int:
-        """Semitonos a sumar para cantar en un registro natural.
+    # Centro del registro de cada voz (MIDI): Kairo barítono, BF un poco más agudo
+    # (cerca de la altura natural de sus sílabas). El gigante canta en el mismo registro
+    # y la octava grave se la suma voice.sing (capa de abajo + formantes de cuerpo enorme).
+    VOICE_CENTER = {"opp": 51, "bf": 57}
 
-        Kairo: tónica entre E2 y D#3 (voz grave). BF: una octava arriba si no
-        queda demasiado agudo (tónica hasta A3); si no, en la misma octava.
+    def voice_base(self, side: str) -> int:
+        """Octavas (en semitonos) a sumar para que la voz cante en su registro cómodo.
+
+        Solo se puede mover de a octavas (la melodía tiene que seguir en la tonalidad):
+        se elige la que deja la mediana de las notas más cerca del centro de esa voz,
+        así las sílabas casi no se tienen que estirar de altura.
         """
-        tonic0 = degree_to_midi(self.spec, 0, 0)
-        kairo = next(12 * k for k in range(8) if 40 <= tonic0 + 12 * k <= 51)
-        if side == "opp":
-            return kairo
-        return kairo + 12 if tonic0 + kairo + 12 <= 57 else kairo
+        mids = sorted(degree_to_midi(self.spec, n.degree, 0, self.after_transform(n.step))
+                      for n in self.notes if n.side == side)
+        med = mids[len(mids) // 2] if mids else degree_to_midi(self.spec, 0, 0)
+        return min((12 * k for k in range(-2, 9)), key=lambda o: abs(med + o - self.VOICE_CENTER[side]))
 
     def bar_blocks(self):
         bar = 0
@@ -470,38 +475,79 @@ class Renderer:
         return loudness(master(out, peak=0.8), target_lufs=-13.5, ceiling=0.88)
 
     # --- voces --------------------------------------------------------------
-    def render_voice(self, side: str) -> np.ndarray:
+    def voice_form(self, side: str, note: Note) -> str:
+        if side != "opp" or note.kind not in ("kairo-awakened", "kairo-demon"):
+            return "normal"
+        return "giant" if self.spec.giant_scale and self.after_transform(note.step) else "awakened"
+
+    def _voice_layer(self, side: str, take_shift: int) -> np.ndarray:
         buf = np.zeros(self.n)
-        side_notes = sorted((n for n in self.notes if n.side == side), key=lambda n: n.step)
-        for i, (cur, nxt) in enumerate(zip(side_notes, side_notes[1:] + [None])):
+        notes = sorted((n for n in self.notes if n.side == side), key=lambda n: n.step)
+        base = self.voice_base(side)
+        prev_end, prev_midi = None, None
+        placed: list[tuple[int, np.ndarray]] = []
+        for i, (cur, nxt) in enumerate(zip(notes, notes[1:] + [None])):
+            gap = (nxt.step - cur.step) if nxt else 4
             if cur.length_steps:
                 dur_steps = cur.length_steps + 1
             else:
-                gap = (nxt.step - cur.step) if nxt else 4
-                dur_steps = min(gap, 3) * 0.92
-            at = self.after_transform(cur.step)
-            midi = degree_to_midi(self.spec, cur.degree, 0, at) + self.voice_base(side)
-            if side == "opp" and at and self.spec.giant_scale:
-                midi -= 12  # el gigante canta una octava más grave
+                # Las notas cortas suenan hasta la siguiente (como mucho 2 pasos): sin cortes secos.
+                dur_steps = min(gap, 2) * 0.95
             seconds = round(dur_steps * self.step_s, 2)
-            # Alternar tomas: la misma sílaba seguida no suena idéntica.
-            take = (i + cur.step // 16) % 2
-            sig = voice.sing(side, cur.lane, take, midi, seconds, awakened=(cur.kind == "kairo-awakened"))
-            # Voz monofónica: la nota se corta cuando empieza la siguiente (con fundido corto).
-            if nxt is not None:
-                room = self.s2i(nxt.step) - self.s2i(cur.step) + int(0.006 * SR)
-                if len(sig) > room:
-                    sig = sig[:room].copy()
+            midi = degree_to_midi(self.spec, cur.degree, 0, self.after_transform(cur.step)) + base
+            form = self.voice_form(side, cur)
+            # Ligado si la anterior termina pegada a esta (portamento desde su altura).
+            legato = prev_end is not None and cur.step - prev_end <= 1
+            take = (i + cur.step // 16 + take_shift) % 2
+            sig, onset = voice.sing(side, cur.lane, take, midi, seconds,
+                                    prev_midi if legato else None, form, seed=i * 2 + take_shift)
+            # La vocal cae justo en el tiempo (la consonante, apenas antes).
+            start = self.s2i(cur.step) - onset - int(0.004 * SR)
+            gain = 1.0 if cur.step % 4 == 0 else 0.9
+            placed.append((start, sig * gain))
+            prev_end = cur.step + (cur.length_steps or dur_steps)
+            prev_midi = midi
+        # Voz monofónica: cada nota se apaga (fundido de 12 ms) cuando arranca la siguiente.
+        for j, (start, sig) in enumerate(placed):
+            sig = sig.copy()
+            if j + 1 < len(placed):
+                room = placed[j + 1][0] - start + int(0.012 * SR)
+                if 0 < room < len(sig):
                     f = min(room, int(0.012 * SR))
+                    sig = sig[:room]
                     sig[room - f:] *= np.linspace(1, 0, f)
-            # Acentos: tiempos fuertes un poco más fuertes.
-            gain = 1.0 if cur.step % 4 == 0 else 0.86
-            add(buf, self.s2i(cur.step), sig, gain)
-        buf = highpass(buf, 95)
-        dry = compress(buf)
-        wet_l, wet_r = room_reverb(dry)
-        out = np.stack([dry + wet_l * 0.16, dry + wet_r * 0.16], axis=1)
-        return loudness(master(out, peak=0.72), target_lufs=-11.5, ceiling=0.9)
+            if start < 0:
+                sig, start = sig[-start:], 0
+            add(buf, start, sig)
+        return buf
+
+    def render_voice(self, side: str) -> np.ndarray:
+        main = self._voice_layer(side, 0)
+        # Doble: la otra toma de cada sílaba, muy baja y abierta a los costados (da cuerpo).
+        double = self._voice_layer(side, 1)
+        hp = 90 if side == "opp" else 130
+        main, double = highpass(main, hp), highpass(double, hp)
+
+        def tone(x: np.ndarray) -> np.ndarray:
+            # Menos barro (250-450 Hz), más presencia (2.5-5 kHz).
+            return x - 0.22 * bandpass(x, 250, 450) + 0.28 * bandpass(x, 2500, 5000)
+
+        main = compress(tone(main), threshold=0.3, ratio=3.5)
+        double = tone(double) / (np.abs(double).max() + 1e-9)
+        d1, d2 = int(0.014 * SR), int(0.022 * SR)
+        dl = np.concatenate([np.zeros(d1), double[:-d1]]) * 0.16
+        dr = np.concatenate([np.zeros(d2), double[:-d2]]) * 0.16
+        # Eco a tiempo (corchea con puntillo) filtrado + reverb larga, de fondo.
+        dly = int(self.step_s * 3 * SR)
+        echo = np.zeros(self.n)
+        src = bandpass(main, 400, 3500)
+        for k_, g in ((1, 0.30), (2, 0.15), (3, 0.07)):
+            echo[k_ * dly:] += src[: self.n - k_ * dly] * g
+        wet_l, wet_r = room_reverb(main, 1.5)
+        left = main + dl + wet_l * 0.13 + echo * 0.10
+        right = main + dr + wet_r * 0.13 + np.roll(echo, int(0.011 * SR)) * 0.10
+        out = np.stack([left, right], axis=1)
+        return loudness(master(out, peak=0.72), target_lufs=-12.0, ceiling=0.9)
 
 
 def sidechain(n: int, times: list[int], depth: float, release: float) -> np.ndarray:

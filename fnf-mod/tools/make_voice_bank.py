@@ -18,9 +18,13 @@ import soundfile as sf
 BANK = Path(__file__).resolve().parent / "voice_bank"
 
 # Cada carril "dice" una sílaba distinta (izquierda, abajo, arriba, derecha).
+# Voces elegidas por limpieza (relación armónico/ruido alta) y por tener una altura
+# natural cerca de donde canta cada uno, para no tener que estirarlas de tono:
+# Kairo ~160 Hz (barítono claro), BF ~220 Hz (aguda; voice.py le baja las formantes
+# un poco para que suene a pibe).
 SYLLABLES = {
-    "opp": {"voice": "am_fenrir", "words": ["Hah!", "Hoh!", "Hey!", "Yah!"]},
-    "bf": {"voice": "am_puck", "words": ["Bah!", "Boh!", "Bee!", "Bep!"]},
+    "opp": {"voice": "am_eric", "words": ["Hah!", "Hoh!", "Hey!", "Yah!"]},
+    "bf": {"voice": "af_aoede", "words": ["Bah!", "Boh!", "Bee!", "Bep!"]},
 }
 TAKES = [1.0, 0.88]  # velocidad de habla: dos tomas por sílaba para que no suene repetido
 
