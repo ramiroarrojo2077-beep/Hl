@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from music import SR, env_adsr, highpass, kick, loudness, lowpass, midi_hz, room_reverb, saw, square, write_ogg
+from dialogue_layout import box_offsets_for, speaker_offsets_for
 
 # ---------------------------------------------------------------------------
 # Textos. Cada entrada: (quién, expresión o animación, texto, velocidad opcional).
@@ -75,11 +76,16 @@ BF_ANIMS = {
     "shaking": ("BF idle shaking0", [4, 0]),
 }
 
+# Posiciones deseadas en una pantalla de 1280x720 (esquina superior izquierda de cada
+# imagen). El juego centra y después suma offsets: ver dialogue_layout.py.
 SCREEN = (1280, 720)
 BOX_POS = [36, 430]  # esquina de la imagen de la caja (incluye la placa del nombre)
 PORTRAIT_POS = [40, 28]
-BF_POS = [790, 112]
+BF_POS = [770, 92]
 BF_SCALE = 1.1
+# Tamaño (sin escalar) del PRIMER frame de cada atlas: el juego centra con ese tamaño.
+PORTRAIT_FRAME0 = (600, 480)  # kairo-portrait: todos los frames miden lo que el recorte (CROP)
+BF_FRAME0 = (439, 499)  # BOYFRIEND.xml del juego base: primer SubTexture "BF Dead confirm0000"
 
 
 def speakers() -> dict[str, dict]:
@@ -97,7 +103,7 @@ def speakers() -> dict[str, dict]:
             "flipX": False,
             "isPixel": False,
             "scale": 1.0,
-            "offsets": PORTRAIT_POS,
+            "offsets": speaker_offsets_for(PORTRAIT_POS, PORTRAIT_FRAME0, SCREEN),
             "animations": [{"name": e, "prefix": f"kairo {e}0", "frameRate": 24} for e in exprs],
         },
         "kairo-bf": {
@@ -108,7 +114,7 @@ def speakers() -> dict[str, dict]:
             "flipX": False,
             "isPixel": False,
             "scale": BF_SCALE,
-            "offsets": BF_POS,
+            "offsets": speaker_offsets_for(BF_POS, BF_FRAME0, SCREEN),
             "animations": [{"name": n, "prefix": p, "frameRate": 24, "offsets": o} for n, (p, o) in BF_ANIMS.items()],
         },
     }
@@ -124,7 +130,7 @@ def boxes(text_offsets: list[int], text_width: int) -> dict[str, dict]:
             "isPixel": False,
             "flipX": False,
             "flipY": False,
-            "offsets": BOX_POS,
+            "offsets": box_offsets_for(BOX_POS, SCREEN),
             "scale": 1.0,
             "text": {
                 "offsets": text_offsets,

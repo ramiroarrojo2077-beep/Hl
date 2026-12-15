@@ -72,7 +72,7 @@ Todo se genera con código (`tools/`):
 - `dialogue.py`: textos de las conversaciones, datos de diálogo y su música. `templates/`: scripts HScript.
 - `art/kairo.cjs`: el personaje en SVG con esqueleto (IK con dirección de codo) y sus 3 formas.
   `art/dialogue.cjs`: retratos y cajas. `art/stage.cjs`: escenario. `art/render*.cjs`: render con Chromium.
-  `art/design_sheet.cjs`: hoja de diseño. `preview.py`: vistas de cámara.
+  `art/design_sheet.cjs`: hoja de diseño. `preview.py`: vistas de cámara. `preview_dialogue.py`: diálogos con la misma cuenta de posiciones que el juego (`dialogue_layout.py`), en 16:9 y 20:9.
 - `pack_atlas.py`: atlas Sparrow. `build_mod.py`: arma todo + zip. `validate.py`: chequeos de formato.
 
 ```

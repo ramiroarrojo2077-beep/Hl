@@ -136,6 +136,57 @@ def check_base_atlas(asset: str, prefixes: list[str], base: Path | None) -> None
             err(f"{asset} (juego base): ningún frame con prefijo '{p}'")
 
 
+SCREENS = [(1280, 720), (1600, 720)]  # 16:9 y el ancho máximo que usa el juego en celular (20:9)
+
+
+def check_dialogue_layout(base: Path | None) -> None:
+    """Simula dónde dibuja el juego retratos, cajas y texto: todo tiene que verse en pantalla."""
+    import dialogue
+    import dialogue_layout as L
+
+    def atlas(asset: str) -> list[dict] | None:
+        own = MOD / "images" / f"{asset}.xml"
+        if own.exists():
+            return L.read_atlas(own)
+        if base and (base / "shared" / "images" / f"{asset}.xml").exists():
+            return L.read_atlas(base / "shared" / "images" / f"{asset}.xml")
+        return None
+
+    port = atlas("dialogue/kairo-portrait")
+    if port and L.first_frame_size(port) != dialogue.PORTRAIT_FRAME0:
+        err(f"kairo-portrait: el primer frame mide {L.first_frame_size(port)}, dialogue.py asume {dialogue.PORTRAIT_FRAME0}")
+    bf = atlas("characters/BOYFRIEND")
+    if bf and L.first_frame_size(bf) != dialogue.BF_FRAME0:
+        err(f"BOYFRIEND (juego base): el primer frame mide {L.first_frame_size(bf)}, dialogue.py asume {dialogue.BF_FRAME0}")
+
+    for sp_file in sorted((MOD / "data/dialogue/speakers").glob("*.json")):
+        sp = json.loads(sp_file.read_text(encoding="utf-8"))
+        frames = atlas(sp["assetPath"])
+        if not frames:
+            continue
+        for a in sp["animations"]:
+            for scr in SCREENS:
+                rects = L.speaker_rects(sp, frames, a["name"], scr)
+                x0 = min(r[0] for r in rects); y0 = min(r[1] for r in rects)
+                x1 = max(r[2] for r in rects); y1 = max(r[3] for r in rects)
+                if x0 < 0 or y0 < 0 or x1 > scr[0] or y1 > scr[1]:
+                    err(f"retrato {sp_file.stem}/{a['name']} sale de la pantalla {scr[0]}x{scr[1]}: "
+                        f"({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f})")
+    for bx_file in sorted((MOD / "data/dialogue/boxes").glob("*.json")):
+        bx = json.loads(bx_file.read_text(encoding="utf-8"))
+        frames = atlas(bx["assetPath"])
+        if not frames:
+            continue
+        fw, fh = L.first_frame_size(frames)
+        tx, ty = bx["text"]["offsets"]
+        if tx < 0 or ty < 0 or tx + bx["text"]["width"] > fw or ty + bx["text"]["size"] * 3 > fh:
+            err(f"caja {bx_file.stem}: el texto (3 renglones) no entra en la caja")
+        for scr in SCREENS:
+            x, y = L.box_origin(bx, scr)
+            if x < 0 or y < 0 or x + fw > scr[0] or y + fh > scr[1]:
+                err(f"caja {bx_file.stem} sale de la pantalla {scr[0]}x{scr[1]}: ({x:.0f},{y:.0f})-({x + fw:.0f},{y + fh:.0f})")
+
+
 def check_dialogue(base: Path | None) -> None:
     """Conversaciones del Modo Historia: speakers, cajas, animaciones, música y scripts."""
     lv = load("data/levels/kairo-week.json")
@@ -211,6 +262,7 @@ def main() -> None:
             err(f"falta el note kind {kind}")
 
     check_dialogue(base)
+    check_dialogue_layout(base)
 
     # Escenario
     st = load("data/stages/kairoArena.json")
