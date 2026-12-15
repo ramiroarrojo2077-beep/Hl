@@ -17,28 +17,28 @@ Agrega una semana nueva con un rival original: **Kairo**, un luchador que domina
 - Ícono de vida, ícono de Freeplay, título y personaje animado en el menú.
 
 ## Instalar en Android
-El juego busca los mods en **`Android/data/me.funkin.fnf/files/mods/`** (no en `Android/obb`).
+El juego carga el mod **directamente desde el zip**: no hay que descomprimir nada.
+Los mods van en **`Android/data/me.funkin.fnf/files/mods/`** (no en `Android/obb`).
 
 1. Abrí FNF una vez y cerralo (así crea la carpeta `mods`).
-2. Descargá `dist/kairo-mod.zip` y descomprimilo. Te queda una carpeta `kairo`.
-3. Copiá la carpeta `kairo` adentro de: `/sdcard/Android/data/me.funkin.fnf/files/mods/`
-   - Forma fácil: en el juego, **Opciones → OPEN DATA FOLDER**. Se abre la carpeta del juego; entrá a `mods` y pegá `kairo` ahí.
-   - Si no, con ZArchiver / MiXplorer / el explorador del sistema, o con el teléfono conectado a la PC por USB.
+2. Descargá `dist/kairo.zip`.
+3. Copiá **el archivo `kairo.zip` tal cual** (sin descomprimir) adentro de `mods`:
+   - Forma fácil: en el juego, **Opciones → OPEN DATA FOLDER** → entrá a `mods` → pegá `kairo.zip`.
+   - Si no, con un explorador de archivos o con el teléfono conectado a la PC por USB.
 4. Cerrá FNF del todo (forzar cierre) y volvé a abrirlo.
 5. La semana aparece en Modo Historia y las canciones en Freeplay.
 
-Adentro de `mods/kairo/` tiene que haber **4 carpetas** (`data`, `images`, `scripts`, `songs`) y 2 archivos (`_polymod_icon.png`, `_polymod_meta.json`).
-Si ves todos los archivos sueltos (pngs, jsons y oggs mezclados), se perdieron las carpetas al descomprimir: borrala y descomprimí de nuevo con ZArchiver.
-Tampoco tiene que quedar `mods/kairo/kairo/...`.
+Tiene que quedar: `mods/kairo.zip`. No lo renombres (el nombre del zip es el id del mod)
+y no dejes al lado una carpeta `kairo` o copias viejas del mod descomprimido.
 El juego tiene que ser versión **0.8.x** (se ve abajo a la izquierda en el menú principal).
 
 ## Instalar en iPhone / PC
-- **iPhone:** app Archivos → En mi iPhone → Friday Night Funkin → `mods` → copiá la carpeta `kairo`.
-- **PC:** carpeta `mods` junto al ejecutable del juego.
+- **iPhone:** app Archivos → En mi iPhone → Friday Night Funkin → `mods` → copiá `kairo.zip`.
+- **PC:** copiá `kairo.zip` en la carpeta `mods` junto al ejecutable del juego.
 
 ## Si no aparece
 - Verificá que el juego esté actualizado (el mod es para la versión 0.8.x).
-- Revisá que la carpeta no quede duplicada (`mods/kairo/kairo`).
+- Revisá que en `mods` esté `kairo.zip` y que no haya carpetas viejas del mod con los archivos sueltos.
 - Forzá el cierre de la app antes de abrirla de nuevo.
 
 ## Para desarrolladores
@@ -50,7 +50,7 @@ Todo se genera con código (`tools/`):
 ```
 cd tools
 python3 -m pytest -q test_songs.py
-python3 build_mod.py          # genera kairo/ y dist/kairo-mod.zip
+python3 build_mod.py          # genera kairo/ y dist/kairo.zip
 python3 validate.py           # valida el mod
 ```
 Requiere Python 3 (numpy, scipy, Pillow), ffmpeg con libvorbis, Node + Playwright.

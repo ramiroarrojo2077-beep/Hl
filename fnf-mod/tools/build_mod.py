@@ -208,18 +208,19 @@ class KairoAwakenedNoteKind extends NoteKind
 
 
 def build_zip() -> Path:
-    zpath = ROOT / "dist" / "kairo-mod.zip"
-    zpath.parent.mkdir(parents=True, exist_ok=True)
-    # Cada carpeta va como entrada propia: algunos descompresores de Android
-    # (sin esas entradas) tiran todos los archivos sueltos en una sola carpeta.
+    """kairo.zip: el juego carga mods directamente desde un .zip dentro de mods/
+    (Polymod usa el nombre del zip como id del mod y lee los archivos desde la raíz
+    del zip). Así no hace falta descomprimir y no se pueden perder las carpetas."""
+    dist = ROOT / "dist"
+    dist.mkdir(parents=True, exist_ok=True)
+    old = dist / "kairo-mod.zip"
+    if old.exists():
+        old.unlink()
+    zpath = dist / "kairo.zip"
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
-        z.write(MOD, "kairo/")
         for f in sorted(MOD.rglob("*")):
-            arc = (Path("kairo") / f.relative_to(MOD)).as_posix()
-            if f.is_dir():
-                z.write(f, arc + "/")
-            else:
-                z.write(f, arc)
+            if f.is_file():
+                z.write(f, f.relative_to(MOD).as_posix())
     return zpath
 
 
