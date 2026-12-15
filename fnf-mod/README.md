@@ -5,6 +5,8 @@ Agrega una semana nueva con un rival original: **Kairo**, un luchador que domina
 
 ![Kairo](preview/vista-kairo.png)
 
+![Hoja de diseño](preview/hoja-diseno-kairo.png)
+
 ## Qué trae
 - **Semana Kairo** en el Modo Historia + las 3 canciones en Freeplay.
 - 3 canciones originales en Fácil / Normal / Difícil:
@@ -37,7 +39,7 @@ Tiene que quedar así: `.../mods/kairo/_polymod_meta.json` (no `mods/kairo/kairo
 ## Para desarrolladores
 Todo se genera con código (`tools/`):
 - `songs.py`: composición, charts y metadata. `music.py`: sintetizador (inst + voces que siguen las notas).
-- `art/kairo.cjs`: el personaje en SVG con esqueleto (IK). `art/render*.cjs`: render con Chromium.
+- `art/kairo.cjs`: el personaje en SVG con esqueleto (IK). `art/render*.cjs`: render con Chromium. `art/design_sheet.cjs`: hoja de diseño. `preview.py`: vistas de cámara.
 - `pack_atlas.py`: atlas Sparrow. `build_mod.py`: arma todo + zip. `validate.py`: chequeos de formato.
 
 ```

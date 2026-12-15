@@ -20,7 +20,9 @@ async function main() {
       for (let i = 0; i < frames.length; i++) {
         if (sheet && i !== (anim === 'idle' ? 0 : (process.argv.includes('--f0') ? 0 : 2))) continue;
         const f = frames[i];
+        K.REACH_WARN.length = 0;
         const svg = K.kairoSVG(f.pose, f.sway, f.seed, awakened, f.motion, f.breathe);
+        if (K.REACH_WARN.length) console.warn(`aviso: ${anim} frame ${i}: puño fuera de alcance por ${K.REACH_WARN.join(', ')} px`);
         await page.setContent(`<html><body style="margin:0;background:transparent">${svg}</body></html>`);
         const file = path.join(out, `${awakened ? 'aw' : 'n'}_${anim}_${i}.png`);
         await page.locator('svg').screenshot({ path: file, omitBackground: true });
