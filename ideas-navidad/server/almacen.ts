@@ -11,6 +11,8 @@ export interface Almacen {
   agregar(idea: { texto: string; nombre: string | null }): Promise<void>;
   contar(): Promise<number>;
   listar(): Promise<Idea[]>;
+  /** Fecha de la última idea (ISO) o null si no hay. */
+  ultima(): Promise<string | null>;
 }
 
 export function crearAlmacenMemoria(): Almacen {
@@ -24,6 +26,9 @@ export function crearAlmacenMemoria(): Almacen {
     },
     async listar() {
       return ideas.map((i) => ({ ...i }));
+    },
+    async ultima() {
+      return ideas.at(-1)?.creada ?? null;
     },
   };
 }
@@ -55,6 +60,10 @@ export async function crearAlmacenPg(url: string): Promise<Almacen> {
         "SELECT id, texto, nombre, creada FROM ideas ORDER BY id",
       );
       return r.rows.map((f) => ({ ...f, creada: f.creada.toISOString() }));
+    },
+    async ultima() {
+      const r = await pool.query<{ u: Date | null }>("SELECT max(creada) AS u FROM ideas");
+      return r.rows[0].u ? r.rows[0].u.toISOString() : null;
     },
   };
 }

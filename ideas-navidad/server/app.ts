@@ -101,6 +101,7 @@ export function crearManejador(opts: OpcionesManejador): http.RequestListener {
           cantidad: await opts.almacen.contar(),
           abreEn: opts.abreEn.toISOString(),
           abierta: ahora() >= opts.abreEn,
+          ultima: await opts.almacen.ultima(),
         });
       }
 

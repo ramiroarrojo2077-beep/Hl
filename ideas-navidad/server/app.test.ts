@@ -35,7 +35,7 @@ test("estado inicial", async () => {
   const s = await levantar(ANTES);
   const r = await s.pedir("/api/estado");
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { cantidad: 0, abreEn: ABRE_EN.toISOString(), abierta: false });
+  assert.deepEqual(await r.json(), { cantidad: 0, abreEn: ABRE_EN.toISOString(), abierta: false, ultima: null });
   assert.equal(r.headers.get("access-control-allow-origin"), ORIGEN);
   await s.cerrar();
 });
@@ -161,5 +161,14 @@ test("preflight OPTIONS: 204 con CORS", async () => {
 test("ruta desconocida: 404", async () => {
   const s = await levantar(ANTES);
   assert.equal((await s.pedir("/nada")).status, 404);
+  await s.cerrar();
+});
+
+test("estado informa cuándo llegó la última idea, sin su contenido", async () => {
+  const s = await levantar(ANTES);
+  await s.mandar({ texto: "secreto" });
+  const e = await (await s.pedir("/api/estado")).json();
+  assert.ok(!Number.isNaN(Date.parse(e.ultima)));
+  assert.ok(!JSON.stringify(e).includes("secreto"));
   await s.cerrar();
 });
