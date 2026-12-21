@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dejame tu idea para programar</title>
+  <meta name="description" content="Dejame una idea para programar. La abro el 25 de diciembre.">
+  <meta property="og:title" content="Dejame tu idea para programar">
+  <meta property="og:description" content="Escribila, se guarda en un sobre y la abro el 25 de diciembre.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='6' y='1' fill='%23f4ead5'/><path d='M0 1h8L4 5z' fill='%23e0d1b2'/><rect x='3' y='3' width='2' height='2' fill='%23d0423a'/></svg>">
+  <link rel="preload" href="fuentes/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fuentes/vt323.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <h1>Dejame tu idea para programar</h1>
+  <p class="sub">Las abro el 25 de diciembre a las 00:00</p>
+
+  <canvas id="escena" width="256" height="192" role="img"
+    aria-label="Un chico en pixel art tipea en su notebook de noche, al lado de una ventana con la luna. A su derecha hay una caja de cartón donde caen las ideas."></canvas>
+
+  <div class="controles">
+    <button class="boton" id="abrir-hoja" type="button">Mandar idea</button>
+    <div class="estado" id="estado" aria-live="polite"></div>
+  </div>
+
+  <div class="velo" id="velo" hidden>
+    <form class="hoja" id="hoja" autocomplete="off">
+      <h2>Tu idea para programar</h2>
+      <label for="texto" class="sr">Idea</label>
+      <textarea id="texto" maxlength="500" required placeholder="Una app que..."></textarea>
+      <label for="nombre">Tu nombre (opcional)</label>
+      <input id="nombre" maxlength="40" placeholder="Anónimo">
+      <div class="pie">
+        <span class="cuenta" id="cuenta">0/500</span>
+        <span class="botones">
+          <button class="boton secundario" type="button" id="cancelar">Cancelar</button>
+          <button class="boton" type="submit" id="enviar">Mandar</button>
+        </span>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Mi caja de ideas</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='6' y='1' fill='%23f4ead5'/><path d='M0 1h8L4 5z' fill='%23e0d1b2'/><rect x='3' y='3' width='2' height='2' fill='%23d0423a'/></svg>">
+  <link rel="preload" href="fuentes/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fuentes/vt323.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <h1>Mi caja de ideas</h1>
+  <p class="sub" id="sub">Revisando la caja…</p>
+
+  <canvas id="escena" width="256" height="192" role="img"
+    aria-label="Un chico en pixel art tipea en su notebook de noche. Atrás tiene una caja de cartón con las ideas."></canvas>
+
+  <div class="cuenta-regresiva" id="regresiva" hidden></div>
+  <div class="estado" id="estado" aria-live="polite"></div>
+  <div class="controles" id="acciones" hidden>
+    <button class="boton secundario" id="descargar" type="button">Descargar ideas</button>
+  </div>
+  <div class="sobres" id="sobres"></div>
+
+  <div class="velo" id="velo" hidden>
+    <div class="hoja" role="dialog" aria-modal="true" aria-labelledby="carta-titulo">
+      <h2 id="carta-titulo">Idea</h2>
+      <p class="carta-texto" id="carta-texto"></p>
+      <p class="carta-firma" id="carta-firma"></p>
+      <div class="pie">
+        <span></span>
+        <span class="botones"><button class="boton" type="button" id="cerrar-carta">Guardar</button></span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/abrir.js"></script>
+</body>
+</html>
