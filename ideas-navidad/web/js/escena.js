@@ -2,6 +2,7 @@
 // tipeando en la notebook sobre el escritorio, y atrás la caja de cartón donde caen las ideas.
 import { crearEtiquetas, rectangulo, poligono, elipse, sombrear, lienzo, rellenarPoligono } from "./dibujo.js";
 import { dibujarPersonaje } from "./personaje.js";
+import { dibujarMascota } from "./mascota.js";
 import { rect, px, textoMini, anchoMini } from "./pixel.js";
 import { spriteSobre } from "./sprites.js";
 
@@ -17,16 +18,21 @@ export const CAJA = { x: 12, y: 116, w: 46, h: 40, fondo: 8 };
 export const BOCA_CAJA = { x: CAJA.x + 26, y: CAJA.y - 6 };
 // Pantalla vista de tres cuartos: cuatro esquinas.
 const PANTALLA = [[156, 106], [172, 108], [179, 76], [164, 72]];
+// Segunda notebook (la del muñequito de Claude Code), con la pantalla mirando a la derecha.
+const PANTALLA2 = [[208, 107], [194, 109], [188, 86], [201, 83]];
+const MASCOTA = { x: 209, y: MESA.y - 22 };
 
 const COLOR = {
-  pared: "#352f5e",
-  paredRaya: "#3a3466",
-  paredPunto: "#443d75",
-  zocalo: "#231e42",
-  zocaloLuz: "#2e2852",
-  piso: ["#5a3d34", "#4e342d", "#654539"],
-  pisoJunta: "#3a2621",
-  pisoLuz: "#74503f",
+  pared: "#262245",
+  paredRaya: "#2a264c",
+  paredPunto: "#353060",
+  paredMoldura: "#2f2a55",
+  zocalo: "#18142f",
+  zocaloLuz: "#221d40",
+  piso: ["#3f2b27", "#372522", "#47302b"],
+  pisoJunta: "#271a17",
+  pisoLuz: "#523831",
+  pisoVeta: "#33231f",
   cielo: ["#0b1033", "#0e153c", "#121b46", "#172251", "#1c2a5c", "#223267", "#293b72"],
   estrella: "#fff8d8",
   estrellaTenue: "#9aa6d6",
@@ -76,6 +82,9 @@ function cuarto() {
   for (let x = 0; x < ANCHO; x += 12) rect(ctx, x, 0, 6, PISO - 4, COLOR.paredRaya);
   for (let y = 8; y < PISO - 8; y += 16)
     for (let x = (y / 16) % 2 ? 9 : 3; x < ANCHO; x += 12) px(ctx, x, y, COLOR.paredPunto);
+  // moldura a media altura
+  rect(ctx, 0, 100, ANCHO, 2, COLOR.paredMoldura);
+  rect(ctx, 0, 102, ANCHO, 1, COLOR.zocalo);
   // zócalo
   rect(ctx, 0, PISO - 6, ANCHO, 6, COLOR.zocalo);
   rect(ctx, 0, PISO - 6, ANCHO, 1, COLOR.zocaloLuz);
@@ -85,9 +94,8 @@ function cuarto() {
     rect(ctx, 0, y, ANCHO, 1, COLOR.pisoLuz);
     rect(ctx, 0, y + 6, ANCHO, 1, COLOR.pisoJunta);
     for (let x = (fila * 37) % 60; x < ANCHO; x += 60) rect(ctx, x, y, 1, 7, COLOR.pisoJunta);
+    for (let x = (fila * 23) % 41 + 8; x < ANCHO; x += 41) rect(ctx, x, y + 3, 9, 1, COLOR.pisoVeta);
   }
-  // luz de luna en el piso
-  rellenarPoligono(ctx, [[86, PISO], [190, PISO], [214, ALTO], [104, ALTO]], "rgba(170, 190, 255, 0.07)");
   // hueco de la ventana (transparente, atrás se dibuja el cielo)
   ctx.clearRect(VENTANA.x, VENTANA.y, VENTANA.w, VENTANA.h);
 
@@ -103,6 +111,8 @@ function cuarto() {
     rectangulo(L, m.marco, x - 12, y + h + 6, w + 24, 5, 7);
   });
   ctx.drawImage(marco, 0, 0);
+  // tirador y bisagras del marco
+  rect(ctx, VENTANA.x + VENTANA.w / 2 - 1, VENTANA.y + 30, 2, 2, "#d8b04a");
   // sombra suave bajo el alféizar
   rect(ctx, VENTANA.x - 12, VENTANA.y + VENTANA.h + 11, VENTANA.w + 24, 2, "rgba(0,0,0,0.25)");
   return c;
@@ -127,6 +137,23 @@ function escritorio() {
     // cajonera del lado de la pared
     rectangulo(L, k.madera, MESA.x + 70, MESA.y + 6, 38, 15, 5);
     rectangulo(L, k.madera, MESA.x + 70, MESA.y + 21, 38, 15, 6);
+  });
+}
+
+function detallesEscritorio(c) {
+  const ctx = c.getContext("2d");
+  for (const [x, w] of [[MESA.x + 8, 18], [MESA.x + 40, 12], [MESA.x + 86, 22]]) rect(ctx, x, MESA.y + 3, w, 1, "#86532f");
+  for (const y of [MESA.y + 13, MESA.y + 28]) {
+    rect(ctx, MESA.x + 85, y, 8, 2, "#d8b04a");
+    rect(ctx, MESA.x + 85, y + 1, 8, 1, "#8a6420");
+  }
+  return c;
+}
+
+function notebookClaude() {
+  return figuras(ANCHO, ALTO, { base: MATS.base, tapa: MATS.tapa }, (L, k) => {
+    poligono(L, k.tapa, [[187, 85], [184, 86], [190, 110], [194, 110]], 1); // dorso de la tapa
+    poligono(L, k.base, [[192, 106], [214, 106], [216, 110], [190, 110]], 2);
   });
 }
 
@@ -161,6 +188,91 @@ function cajaAdelante(cerrada) {
   });
 }
 
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+/** Bandas planas de luz con un borde de tablero de ajedrez entre banda y banda. */
+function banda(valor, paso, x, y) {
+  const f = valor / paso;
+  const base = Math.floor(f);
+  const resto = f - base;
+  if (resto > 0.7) return (base + 1) * paso;
+  if (resto > 0.45 && (x + y) % 2 === 0) return (base + 1) * paso;
+  return base * paso;
+}
+const dentroPoligono = (x, y, puntos) => {
+  let dentro = false;
+  for (let i = 0, j = puntos.length - 1; i < puntos.length; j = i++) {
+    const [xi, yi] = puntos[i], [xj, yj] = puntos[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dentro = !dentro;
+  }
+  return dentro;
+};
+const RAYO_LUNA = [[112, 94], [188, 94], [150, ALTO], [52, ALTO]];
+
+/** Cuánta luz llega a cada píxel (0 = oscuro, 1 = iluminado). */
+function luzEn(x, y) {
+  const fuente = (cx, cy, r, k) => Math.max(0, k * (1 - Math.hypot((x - cx) * 0.9, y - cy) / r));
+  let l = Math.max(
+    fuente(160, 90, 80, 1),
+    fuente(116, 76, 30, 1.25), // cara iluminada por la pantalla
+    fuente(208, 100, 40, 0.85),
+    fuente(30, 136, 30, 0.3),
+  );
+  const { x: vx, y: vy, w, h } = VENTANA;
+  if (x >= vx && x < vx + w && y >= vy && y < vy + h) l = Math.max(l, 0.8);
+  if (dentroPoligono(x + 0.5, y + 0.5, RAYO_LUNA)) l = Math.max(l, 0.38);
+  return Math.min(1, l);
+}
+
+/** Capa de oscuridad con tramado de píxeles (como en los juegos de bolsillo). */
+function mapaOscuridad() {
+  const c = lienzo(ANCHO, ALTO);
+  const ctx = c.getContext("2d");
+  const img = ctx.createImageData(ANCHO, ALTO);
+  for (let y = 0; y < ALTO; y++) {
+    for (let x = 0; x < ANCHO; x++) {
+      const a = 0.66 * (1 - luzEn(x, y));
+      const nivel = banda(a, 0.13, x, y);
+      const k = (y * ANCHO + x) * 4;
+      img.data[k] = 6;
+      img.data[k + 1] = 4;
+      img.data[k + 2] = 22;
+      img.data[k + 3] = Math.round(Math.min(0.66, nivel) * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+/** Resplandor de color de las pantallas, para sumar con modo "screen". */
+function mapaResplandor() {
+  const c = lienzo(ANCHO, ALTO);
+  const ctx = c.getContext("2d");
+  const img = ctx.createImageData(ANCHO, ALTO);
+  const fuentes = [
+    { x: 150, y: 86, r: 48, color: [90, 150, 255], k: 0.32 },
+    { x: 206, y: 98, r: 24, color: [255, 160, 110], k: 0.22 },
+  ];
+  for (let y = 0; y < ALTO; y++) {
+    for (let x = 0; x < ANCHO; x++) {
+      let mejor = null, a = 0;
+      for (const f of fuentes) {
+        const v = f.k * (1 - Math.hypot(x - f.x, y - f.y) / f.r);
+        if (v > a) (a = v), (mejor = f);
+      }
+      if (!mejor) continue;
+      const nivel = banda(a, 0.08, x, y);
+      if (nivel <= 0) continue;
+      const k = (y * ANCHO + x) * 4;
+      img.data[k] = mejor.color[0];
+      img.data[k + 1] = mejor.color[1];
+      img.data[k + 2] = mejor.color[2];
+      img.data[k + 3] = Math.round(nivel * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
 export function crearEscena(canvas, opciones = {}) {
   canvas.width = ANCHO;
   canvas.height = ALTO;
@@ -169,8 +281,15 @@ export function crearEscena(canvas, opciones = {}) {
 
   const fondoCuarto = cuarto();
   const capaSilla = silla();
-  const capaMesa = escritorio();
+  const capaMesa = detallesEscritorio(escritorio());
   const capaNotebook = notebook();
+  const capaNotebook2 = notebookClaude();
+  const mascota = [
+    [dibujarMascota({ golpe: 0 }), dibujarMascota({ golpe: 1 })],
+    [dibujarMascota({ golpe: 0, ojos: false }), dibujarMascota({ golpe: 1, ojos: false })],
+  ];
+  const oscuridad = mapaOscuridad();
+  const resplandor = mapaResplandor();
   const capaCajaAtras = cajaAtras();
   const capaCajaAbierta = cajaAdelante(false);
   const capaCajaCerrada = cajaAdelante(true);
@@ -295,9 +414,22 @@ export function crearEscena(canvas, opciones = {}) {
     for (let k = 0; k < 7; k++) rect(ctx, 138 + k * 5, 106, 3, 1, "#8a8fa2");
   }
 
-  function luzPantalla(t, enRafaga) {
-    const a = 0.1 + (enRafaga ? 0.03 * Math.sin(t / 80) : 0);
-    rellenarPoligono(ctx, [[164, 74], [116, 58], [112, 112], [158, 106]], `rgba(130, 190, 255, ${a})`);
+  function pantallaClaude(t) {
+    rellenarPoligono(ctx, PANTALLA2, "#121422");
+    rellenarPoligono(ctx, [[206.5, 105], [195.5, 107], [190, 87.5], [199.5, 85]], "#1f1a17");
+    // logo ✻ arriba y líneas de la terminal que van apareciendo
+    const lx = 193, ly = 89;
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]]) px(ctx, lx + dx, ly + dy, "#d97757");
+    const visibles = Math.floor(t / 350) % 9;
+    for (let fila = 0; fila < 7; fila++) {
+      const yy = 93 + fila * 2;
+      const xl = Math.round(190 + ((yy - 87.5) * 5.5) / 19.5) + 1;
+      const xr = Math.round(199.5 + ((yy - 85) * 7) / 20) - 1;
+      if (fila > visibles) break;
+      const largo = Math.max(2, Math.min(xr - xl, 3 + ((fila * 5) % 7)));
+      rect(ctx, xl, yy, largo, 1, fila % 3 === 0 ? "#d97757" : "#e8e2d9");
+    }
+    if (Math.floor(t / 450) % 2) rect(ctx, Math.round(190 + ((107 - 2 - 87.5) * 5.5) / 19.5) + 1, 105, 2, 1, "#e8e2d9");
   }
 
   function codigoFlotante(t, enRafaga) {
@@ -335,12 +467,11 @@ export function crearEscena(canvas, opciones = {}) {
       }
     }
     ctx.drawImage(cerrada ? capaCajaCerrada : capaCajaAbierta, 0, 0);
-    // etiqueta escrita con marcador
-    textoMini(ctx, "IDEAS", CAJA.x + 5, CAJA.y + 12, "#3a2a1e");
-    const n = String(estado.cantidad);
-    rect(ctx, CAJA.x + 5, CAJA.y + 21, anchoMini(n) + 6, 10, "#f4ead5");
-    rect(ctx, CAJA.x + 5, CAJA.y + 30, anchoMini(n) + 6, 1, "#c9b88f");
-    textoMini(ctx, n, CAJA.x + 8, CAJA.y + 23, "#3a2a1e");
+    // cinta de embalar y flechas de "este lado arriba"
+    rect(ctx, CAJA.x + CAJA.w - 9, CAJA.y + 4, 1, 6, "#6f4a2a");
+    rect(ctx, CAJA.x + CAJA.w - 11, CAJA.y + 6, 5, 1, "#6f4a2a");
+    px(ctx, CAJA.x + CAJA.w - 10, CAJA.y + 5, "#6f4a2a");
+    px(ctx, CAJA.x + CAJA.w - 8, CAJA.y + 5, "#6f4a2a");
     if (cerrada) {
       px(ctx, CAJA.x + CAJA.w / 2, CAJA.y + 3, "#5a3d10");
       px(ctx, CAJA.x + CAJA.w / 2, CAJA.y + 4, "#5a3d10");
@@ -349,6 +480,16 @@ export function crearEscena(canvas, opciones = {}) {
       rect(ctx, CAJA.x + CAJA.w / 2 - 2, CAJA.y - 4, 5, 1, "#8a8fa2");
     }
     ctx.restore();
+  }
+
+  function etiquetaCaja(t) {
+    const dx = t < sacudidaHasta ? Math.round(Math.sin(t / 25) * 1.5) : 0;
+    const x = CAJA.x + dx;
+    textoMini(ctx, "IDEAS", x + 5, CAJA.y + 12, "#8a6a48");
+    const n = String(estado.cantidad);
+    rect(ctx, x + 5, CAJA.y + 21, anchoMini(n) + 6, 10, "#b9ab8c");
+    rect(ctx, x + 5, CAJA.y + 30, anchoMini(n) + 6, 1, "#8a7e64");
+    textoMini(ctx, n, x + 8, CAJA.y + 23, "#2a1d12");
   }
 
   function dibujar(t) {
@@ -366,8 +507,20 @@ export function crearEscena(canvas, opciones = {}) {
     ctx.drawImage(capaSilla, 0, 0);
     ctx.drawImage(pj[t < finParpadeo ? 1 : 0][golpe], PJ.x, PJ.y);
     ctx.drawImage(capaNotebook, 0, 0);
+    ctx.drawImage(capaNotebook2, 0, 0);
+    const golpeMascota = Math.floor((t + 60) / 150) % 2;
+    const parpadeoMascota = t % 4100 < 140;
+    ctx.drawImage(mascota[parpadeoMascota ? 1 : 0][golpeMascota], MASCOTA.x, MASCOTA.y);
+    // la habitación queda a oscuras: solo iluminan las pantallas y la luna
+    ctx.drawImage(oscuridad, 0, 0);
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = enRafaga ? 0.9 + 0.1 * Math.sin(t / 90) : 0.85;
+    ctx.drawImage(resplandor, 0, 0);
+    ctx.restore();
     pantalla(t, enRafaga);
-    luzPantalla(t, enRafaga);
+    pantallaClaude(t);
+    etiquetaCaja(t);
     codigoFlotante(t, enRafaga);
     for (const capa of estado.capas) capa(ctx, t);
   }

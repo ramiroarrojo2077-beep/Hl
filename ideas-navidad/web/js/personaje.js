@@ -22,8 +22,18 @@ const PALETA_CARA = {
   W: "#ffffff",
   b: "#2b1a11", // ceja
   m: "#8a3f35", // boca
+  w: "#e9e4ee", // blanco del ojo
   c: "#f2a690", // cachete
   n: "#d99577", // sombra de la nariz
+};
+
+const PALETA_DETALLE = {
+  l: "#7a5236", // brillo del pelo
+  r: "#8c211a", // costuras de la remera
+  o: "#c98b45", // costura del jean
+  j: "#5262a3", // ruedo del jean
+  J: "#27325f",
+  g: "#7d8191", // cordones
 };
 
 /** Dibuja al personaje. `golpe` (0/1) alterna las manos; `ojos` false = parpadeo. */
@@ -79,9 +89,9 @@ export function dibujarPersonaje({ golpe = 0, ojos = true } = {}) {
   if (ojos) {
     detalle(c, 49, 20, [
       "bbbb.",
-      ".....",
-      "..WE.",
-      "..EE.",
+      ".EEE.",
+      ".wWE.",
+      ".wEE.",
       "..EE.",
     ], PALETA_CARA);
   } else {
@@ -89,10 +99,28 @@ export function dibujarPersonaje({ golpe = 0, ojos = true } = {}) {
       "bbbb.",
       ".....",
       ".....",
-      "..EEE",
+      ".EEE.",
     ], PALETA_CARA);
   }
-  detalle(c, 47, 28, ["cc", "cc"], PALETA_CARA);
-  detalle(c, 54, 32, ["mm."], PALETA_CARA);
+  detalle(c, 47, 27, ["cc", "cc"], PALETA_CARA);
+  detalle(c, 52, 31, ["mm"], PALETA_CARA);
+  detalle(c, 55, 26, ["n"], PALETA_CARA);
+  // mechones con brillo
+  detalle(c, 29, 5, [
+    "...lll",
+    ".ll...",
+    "l.....",
+  ], PALETA_DETALLE);
+  detalle(c, 40, 9, ["llll.", "....l"], PALETA_DETALLE);
+  detalle(c, 24, 18, ["l", "l", ".l"], PALETA_DETALLE);
+  // remera: cuello y ruedo
+  detalle(c, 36, 37, ["rrrrrrrrrr"], PALETA_DETALLE);
+  detalle(c, 29, 66, ["rrrrrrrrrrrrrrr"], PALETA_DETALLE);
+  // jean: costura naranja y ruedo doblado
+  detalle(c, 33, 70, ["o.o.o.o.o.o.o.o.o.o.o.o.o"], PALETA_DETALLE);
+  detalle(c, 57, 92, ["jjjjjjjjjjj", "JJJJJJJJJJJ"], PALETA_DETALLE);
+  // zapatilla: cordones y raya roja
+  detalle(c, 62, 97, ["g.g.g", ".g.g."], PALETA_DETALLE);
+  detalle(c, 59, 101, ["..rrrrrrrr", "rrrrrrrr.."], PALETA_DETALLE);
   return c;
 }

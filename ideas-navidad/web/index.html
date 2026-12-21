@@ -13,16 +13,52 @@
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-  <h1>Dejame tu idea para programar</h1>
-  <p class="sub">Las abro el 25 de diciembre a las 00:00</p>
+  <canvas class="cielo-fondo" id="cielo" aria-hidden="true"></canvas>
+  <canvas class="guirnalda" id="guirnalda" aria-hidden="true"></canvas>
+
+  <header>
+    <h1>Dejame tu idea para programar</h1>
+    <p class="sub">Las abro el 25 de diciembre a las 00:00</p>
+  </header>
 
   <canvas id="escena" width="256" height="192" role="img"
-    aria-label="Un chico en pixel art, de costado, tipea en su notebook de noche frente a una ventana con la luna. Detrás de él hay una caja de cartón donde caen las ideas."></canvas>
+    aria-label="Un chico en pixel art, de costado, tipea en su notebook de noche frente a una ventana con la luna. En la otra punta del escritorio, el muñequito naranja de Claude Code trabaja en otra notebook. Detrás del chico hay una caja de cartón donde caen las ideas."></canvas>
 
   <div class="controles">
     <button class="boton" id="abrir-hoja" type="button">Mandar idea</button>
     <div class="estado" id="estado" aria-live="polite"></div>
   </div>
+
+  <div class="marcador" aria-live="off">
+    <div class="dato"><span class="numero" id="dato-cantidad">–</span><span class="etiqueta" id="dato-cantidad-etiqueta">ideas en la caja</span></div>
+    <div class="dato"><span class="numero" id="dato-falta">–</span><span class="etiqueta">para abrirla</span></div>
+    <div class="dato"><span class="numero" id="dato-ultima">–</span><span class="etiqueta">última idea</span></div>
+  </div>
+
+  <section class="panel">
+    <h2>¿Cómo funciona?</h2>
+    <ol class="pasos">
+      <li><span class="icono" data-icono="hoja"></span><strong>Escribís tu idea</strong><span>Un juego, una app, un bot… lo que se te ocurra.</span></li>
+      <li><span class="icono" data-icono="sobre"></span><strong>Se guarda en un sobre</strong><span>Se dobla, se sella y cae en la caja. Nadie la puede leer.</span></li>
+      <li><span class="icono" data-icono="caja"></span><strong>El 25 la abro</strong><span>A las 00:00 abro la caja y leo todas las ideas.</span></li>
+    </ol>
+  </section>
+
+  <section class="panel">
+    <h2>¿No se te ocurre nada?</h2>
+    <p class="nota">Tocá una y completala:</p>
+    <div class="chispas" id="chispas">
+      <button type="button" class="chispa">Un juego donde…</button>
+      <button type="button" class="chispa">Una app para…</button>
+      <button type="button" class="chispa">Un bot que…</button>
+      <button type="button" class="chispa">Una página web de…</button>
+      <button type="button" class="chispa">Algo con IA que…</button>
+      <button type="button" class="chispa">Algo para el colegio que…</button>
+      <button type="button" class="chispa">Algo bien loco:</button>
+    </div>
+  </section>
+
+  <footer>Hecho a mano en pixel art · Navidad 2026</footer>
 
   <div class="velo" id="velo" hidden>
     <form class="hoja" id="hoja" autocomplete="off">

@@ -40,8 +40,11 @@ body {
   min-height: 100dvh;
   padding: 14px 10px 20px;
   gap: 12px;
+  background: transparent;
+}
+html {
   background:
-    radial-gradient(ellipse at top, #221c46 0%, transparent 60%),
+    radial-gradient(ellipse at top, #221c46 0%, transparent 60%) fixed,
     var(--fondo);
 }
 
@@ -232,4 +235,119 @@ canvas#escena {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* --- Decoración y secciones --- */
+.cielo-fondo {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  image-rendering: pixelated;
+  z-index: -1;
+  pointer-events: none;
+}
+.guirnalda {
+  display: block;
+  image-rendering: pixelated;
+  margin: -14px -10px -6px;
+  align-self: stretch;
+  pointer-events: none;
+}
+header { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+.marcador {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: min(640px, 100%);
+}
+.dato {
+  background: #1d1838;
+  box-shadow: 0 -3px 0 0 #000, 0 3px 0 0 #000, -3px 0 0 0 #000, 3px 0 0 0 #000, inset 0 3px 0 0 #2e2756;
+  padding: 10px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.dato .numero {
+  font-family: "Press Start 2P", monospace;
+  font-size: clamp(9px, 2.4vw, 16px);
+  color: #fff3c4;
+  white-space: nowrap;
+}
+.dato .etiqueta { color: var(--tenue); font-size: 18px; line-height: 1; }
+
+.panel {
+  width: min(640px, 100%);
+  background: #1a1533;
+  box-shadow: 0 -4px 0 0 #000, 0 4px 0 0 #000, -4px 0 0 0 #000, 4px 0 0 0 #000, inset 0 4px 0 0 #2b2452;
+  padding: 16px 16px 18px;
+  margin-top: 6px;
+}
+.panel h2 {
+  font-family: "Press Start 2P", monospace;
+  font-size: 13px;
+  color: #ffd877;
+  margin: 0 0 14px;
+  text-align: center;
+}
+.pasos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  counter-reset: paso;
+}
+.pasos li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  line-height: 1.05;
+  counter-increment: paso;
+}
+.pasos strong { font-family: "Press Start 2P", monospace; font-size: 10px; color: #fff; line-height: 1.6; }
+.pasos strong::before { content: counter(paso) ". "; color: #ff8a7a; }
+.pasos li > span:last-child { color: var(--tenue); font-size: 19px; }
+.icono canvas { width: 72px; height: 72px; image-rendering: pixelated; display: block; }
+.nota { margin: -6px 0 10px; text-align: center; color: var(--tenue); }
+.chispas { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.chispa {
+  font-family: "VT323", monospace;
+  font-size: 20px;
+  color: var(--texto);
+  background: #2b2452;
+  border: none;
+  padding: 6px 12px;
+  cursor: pointer;
+  box-shadow: 0 -2px 0 0 #000, 0 2px 0 0 #000, -2px 0 0 0 #000, 2px 0 0 0 #000, inset 0 -2px 0 0 #1c1738;
+}
+.chispa:hover { background: #3b3170; }
+.chispa:focus-visible { outline: 2px dashed #fff3c4; outline-offset: 4px; }
+
+footer {
+  margin-top: 8px;
+  color: #5d5890;
+  font-size: 18px;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .pasos { grid-template-columns: 1fr; gap: 12px; }
+  .pasos li {
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 12px;
+    text-align: left;
+    align-items: start;
+  }
+  .pasos .icono { grid-row: span 2; }
+  .icono canvas { width: 60px; height: 60px; }
 }

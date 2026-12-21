@@ -2,6 +2,7 @@
 import { crearEscena, ajustarEscala } from "./escena.js";
 import { leerIdeas, estado as pedirEstado, ErrorApi } from "./api.js";
 import { spriteSobre } from "./sprites.js";
+import { guirnalda, cieloDeFondo } from "./decoracion.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("escena");
@@ -15,6 +16,8 @@ const clave = decodeURIComponent(location.hash.slice(1));
 const LEIDAS = "ideas-leidas";
 
 ajustarEscala(canvas, () => ({ ancho: innerWidth - 28, alto: Math.max(260, innerHeight * 0.55) }));
+cieloDeFondo($("cielo"));
+guirnalda($("guirnalda"));
 requestAnimationFrame(function bucle(t) {
   escena.dibujar(t);
   requestAnimationFrame(bucle);

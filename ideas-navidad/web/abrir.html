@@ -12,11 +12,15 @@
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-  <h1>Mi caja de ideas</h1>
-  <p class="sub" id="sub">Revisando la caja…</p>
+  <canvas class="cielo-fondo" id="cielo" aria-hidden="true"></canvas>
+  <canvas class="guirnalda" id="guirnalda" aria-hidden="true"></canvas>
+  <header>
+    <h1>Mi caja de ideas</h1>
+    <p class="sub" id="sub">Revisando la caja…</p>
+  </header>
 
   <canvas id="escena" width="256" height="192" role="img"
-    aria-label="Un chico en pixel art tipea en su notebook de noche. Atrás tiene una caja de cartón con las ideas."></canvas>
+    aria-label="Un chico en pixel art, de costado, tipea en su notebook de noche junto al muñequito de Claude Code. Detrás de él está la caja de cartón con las ideas."></canvas>
 
   <div class="cuenta-regresiva" id="regresiva" hidden></div>
   <div class="estado" id="estado" aria-live="polite"></div>
