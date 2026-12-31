@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Mirador VR</title>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<main id="portada">
+  <section class="entrada">
+    <h1>Mirador</h1>
+    <p id="mensaje">Realidad virtual para tu visor. Abrí la tapa de la cámara para poder usar las manos.</p>
+    <div class="acciones">
+      <button id="entrar" class="principal" type="button">Entrar al visor</button>
+      <button id="probar" type="button">Probar sin visor</button>
+    </div>
+  </section>
+  <section class="permisos" aria-label="Permisos">
+    <h2>Antes de ponértelo</h2>
+    <button type="button" data-permiso="camara"><b>Cámara</b><span>Para ver tus manos. Nada se graba ni se envía.</span><i></i></button>
+    <button type="button" data-permiso="microfono"><b>Micrófono</b><span>Para dictar búsquedas.</span><i></i></button>
+    <button type="button" data-permiso="galeria"><b>Videos y fotos</b><span>Para verlos en el cine.</span><i></i></button>
+  </section>
+</main>
+<script src="mirador.js"></script>
+</body>
+</html>
