@@ -67,13 +67,14 @@ export const inicio: Fabrica = (n) => {
   const pista = new Panel(1000, 90, 1.4, (g) => {
     g.fondo(COLOR.noche, 40);
     const e = n.rastreador.estado;
-    const texto = n.ajustes.puntero === "mirada" ? "Mirá una app hasta que se complete el círculo"
+    const texto = n.sinVisor && !n.conManos() ? (n.cabeza.conSensor ? "Tocá una app. Mové el celular o arrastrá el dedo para mirar alrededor" : "Tocá una app. Arrastrá el dedo para mirar alrededor")
+      : n.ajustes.puntero === "mirada" ? "Mirá una app hasta que se complete el círculo"
       : n.conManos() ? "Apuntá con la mano y juntá pulgar e índice para elegir"
       : e === "listo" ? "Levantá una mano frente a la cámara, o mirá una app fijo"
       : e === "cargando" ? "Preparando la cámara para ver tus manos…"
       : "Sin cámara: mirá una app fijo para elegirla";
     g.texto(texto, g.w / 2, 57, { px: 34, alinear: "center", ancho: g.w - 50, maximo: 1 });
-  }).ubicar(0, 0.76, -1.75, 0, 1.6, 0);
+  }).ubicar(0, n.sinVisor ? 0.84 : 0.76, -1.75, 0, 1.6, 0);
   n.interfaz.agregar(grupo, panel, pista);
 
   let estado = "";

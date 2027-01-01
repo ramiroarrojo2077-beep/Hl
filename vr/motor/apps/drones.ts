@@ -45,7 +45,7 @@ export const drones: Fabrica = (n) => {
     g.texto(String(puntos), 40, 116, { px: 92, peso: 700, familia: TITULO });
     g.texto(`Oleada ${Math.max(1, oleada)}`, g.w - 40, 68, { px: 36, alinear: "right", color: COLOR.suave });
     for (let i = 0; i < VIDAS; i++) g.caja(g.w - 40 - (i + 1) * 50, 92, 40, 40, 20, i < vidas ? COLOR.verde : COLOR.elevado);
-  }).ubicar(0, 0.72, -2.0, 0, 1.6, 0);
+  }).ubicar(0, n.sinVisor ? 0.9 : 0.72, -2.0, 0, 1.6, 0);
   n.interfaz.agregar(grupo, marcador);
 
   // Flechas a los costados de la vista: avisan de drones que vienen de donde no se mira.
@@ -72,7 +72,9 @@ export const drones: Fabrica = (n) => {
     pausa = 0.6;
     marcador.ensuciar();
   };
-  cartel.mostrar("Drones", "Vienen por el lago, desde cualquier lado. Apuntales con la mano y pellizcá para disparar. Sin manos, alcanza con mirarlos.", "Jugar", empezar);
+  cartel.mostrar("Drones", n.sinVisor
+    ? "Vienen por el lago, desde cualquier lado. Tocalos para dispararles. Las flechas rojas avisan de qué costado llegan."
+    : "Vienen por el lago, desde cualquier lado. Apuntales con la mano y pellizcá para disparar. Sin manos, alcanza con mirarlos.", "Jugar", empezar);
 
   const lanzar = () => {
     const rapido = oleada >= 3 && Math.random() < 0.25;
@@ -192,7 +194,7 @@ export const drones: Fabrica = (n) => {
 
       recarga -= dt;
       for (const p of n.punteros) if (p.activo && p.inicio && recarga <= 0) disparar(p.origen, p.dir, p.mano ? p.mano.pinza : aux.set(ojo.x + 0.15, ojo.y - 0.25, ojo.z).clone());
-      if (!n.conManos()) {
+      if (!n.conManos() && !n.sinVisor) {
         // Con la mirada dispara solo al mantener un dron en la mira.
         mirando = enMira(ojo, mira) ? mirando + dt : 0;
         if (mirando > 0.28 && recarga <= 0) {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Quaternion, Vector3 } from "three";
 import { campoVisual, distorsionar, medidasPantalla } from "../motor/nucleo/optica.ts";
 import { FiltroEuro } from "../motor/nucleo/filtro.ts";
-import { orientacion, rumbo } from "../motor/nucleo/cabeza.ts";
+import { Cabeza, inclinacion, orientacion, rumbo } from "../motor/nucleo/cabeza.ts";
 import { apertura, asignarManos, pellizca, ubicarMano, type Punto } from "../motor/manos/geometria.ts";
 import { acotar, combinar, POR_DEFECTO } from "../motor/nucleo/ajustes.ts";
 import { componer } from "../motor/apps/partitura.ts";
@@ -175,5 +175,28 @@ test("montaña rusa: da la vuelta completa, sin trabarse ni volar", () => {
   for (let i = 0; i < 1000; i++) {
     assert.ok(VIAS.getPointAt(i / 1000).y > 0, "nunca toca el agua");
     assert.ok(Math.abs(VIAS.getTangentAt(i / 1000).y) < 0.93, "sin tramos verticales");
+  }
+});
+
+test("sin visor, centrar descuenta la inclinación con que se sostiene el celular", () => {
+  const oyentes: ((e: object) => void)[] = [];
+  Object.assign(globalThis, { window: { addEventListener: (_: string, f: (e: object) => void) => oyentes.push(f) }, screen: { orientation: { angle: 90 } } });
+  const c = new Cabeza();
+  c.iniciar();
+  for (const gama of [-60, -50]) {
+    oyentes.forEach((f) => f({ alpha: 200, beta: 0, gamma: gama }));
+    for (let i = 0; i < 200; i++) c.actualizar(0.016, i);
+  }
+  assert.ok(Math.abs(inclinacion(c.q)) > 0.3, "el celular está inclinado");
+  c.centrar(true);
+  c.actualizar(0.016, 1);
+  assert.ok(Math.abs(inclinacion(c.q)) < 0.01 && Math.abs(rumbo(c.q)) < 0.01);
+  c.arrastrar(0.4, 0.2);
+  c.actualizar(0.016, 2);
+  assert.ok(Math.abs(rumbo(c.q) - 0.4) < 0.01 && Math.abs(inclinacion(c.q) - 0.2) < 0.01, "el dedo también gira la vista");
+  for (let i = 0; i < 2; i++) {
+    c.alternar();
+    c.actualizar(0.016, 3 + i);
+    assert.ok(Math.abs(rumbo(c.q) - 0.4) < 0.01, "cambiar de modo no hace saltar la vista");
   }
 });

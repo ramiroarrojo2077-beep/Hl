@@ -39,7 +39,7 @@ const FRAGMENTOS = /* glsl */ `
 /** Dibuja la escena una vez por ojo y la acomoda detrás de cada lente. */
 export class Estereo {
   readonly ojos = [new PerspectiveCamera(), new PerspectiveCamera()] as const;
-  readonly mono = new PerspectiveCamera(70, 1, 0.05, 600);
+  readonly mono = new PerspectiveCamera(50, 1, 0.05, 600);
   distanciaOjos = 0.063;
   fundido = 1;
   enEstereo = true;
@@ -108,6 +108,8 @@ export class Estereo {
     const { renderer } = this;
     if (!this.enEstereo || !this.objetivos.length) {
       this.mono.aspect = anchoCss / altoCss;
+      // En pantallas angostas se abre el ángulo para que entren los paneles a lo ancho.
+      this.mono.fov = (2 * Math.atan(Math.max(Math.tan((25 * Math.PI) / 180), 0.74 / this.mono.aspect)) * 180) / Math.PI;
       this.mono.updateProjectionMatrix();
       renderer.setRenderTarget(null);
       renderer.render(escena, this.mono);

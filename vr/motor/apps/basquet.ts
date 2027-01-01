@@ -17,6 +17,8 @@ interface Pelota {
   edad: number;
 }
 
+const ABAJO = new Vector3(0, -0.34, 0); // dónde espera la pelota en modo celular
+
 export const basquet: Fabrica = (n) => {
   const grupo = new Group();
   const chispas = new Chispas();
@@ -80,7 +82,7 @@ export const basquet: Fabrica = (n) => {
     g.texto(String(puntos), 50, 150, { px: 128, peso: 700, familia: TITULO });
     g.texto(`${Math.ceil(queda)} s`, g.w - 50, 100, { px: 64, peso: 700, familia: TITULO, alinear: "right", color: queda <= 10 && jugando ? COLOR.coral : COLOR.ambar });
     g.texto(aviso || (racha > 1 ? `${racha} seguidos` : ""), g.w - 50, 160, { px: 34, alinear: "right", color: COLOR.suave });
-    g.texto(n.conManos() ? "Pellizcá, llevá la mano hacia arriba y soltá" : "Mirá el cuadrito rojo sin moverte", g.w / 2, 222, { px: 28, alinear: "center", color: COLOR.suave });
+    g.texto(n.conManos() ? "Pellizcá, llevá la mano hacia arriba y soltá" : n.sinVisor ? "Deslizá el dedo hacia arriba" : "Mirá el cuadrito rojo sin moverte", g.w / 2, 222, { px: 28, alinear: "center", color: COLOR.suave });
   }).ubicar(1.75, 2.2, -3.1, 0, 1.6, 0);
   n.interfaz.agregar(grupo, marcador);
 
@@ -93,7 +95,7 @@ export const basquet: Fabrica = (n) => {
     aviso = "";
     marcador.ensuciar();
   };
-  cartel.mostrar("Básquet", "Tenés 60 segundos. Pellizcá para agarrar la pelota, movela hacia arriba y soltala. Limpia vale 3, tocando el aro vale 2.", "Jugar", empezar);
+  cartel.mostrar("Básquet", `Tenés 60 segundos. ${n.sinVisor ? "Deslizá el dedo hacia arriba, rápido, para tirar." : "Pellizcá para agarrar la pelota, movela hacia arriba y soltala."} Limpia vale 3, tocando el aro vale 2.`, "Jugar", empezar);
 
   const tomar = (): Pelota => {
     const p = pelotas.find((x) => !x.m.visible) ?? pelotas.reduce((a, b) => (a.edad > b.edad ? a : b));
@@ -110,6 +112,8 @@ export const basquet: Fabrica = (n) => {
 
   const ojo = new Vector3();
   const mira = new Vector3();
+  const aux = new Vector3();
+  let agarrada = false;
   const antesMira = new Vector3(0, 0, -1);
   let acumulado = 0;
 
@@ -138,6 +142,37 @@ export const basquet: Fabrica = (n) => {
     enMano = quien = null;
   };
 
+  // Modo celular: la pelota espera abajo, se agarra con el dedo y se tira deslizando hacia arriba.
+  const rastro: { t: number; x: number; y: number }[] = [];
+  const conElDedo = () => {
+    const p = n.dedo;
+    n.ojo(ojo);
+    n.mirada(mira);
+    enMano ??= tomar();
+    if (p.inicio && !p.panel) {
+      agarrada = true;
+      rastro.length = 0;
+    }
+    const ahora = performance.now();
+    if (agarrada) {
+      rastro.push({ t: ahora, x: Math.atan2(p.dir.x, -p.dir.z), y: Math.asin(p.dir.y) });
+      while (rastro.length > 2 && ahora - rastro[0].t > 140) rastro.shift();
+    }
+    const destino = agarrada ? aux.copy(ojo).addScaledVector(p.dir, 1.05) : aux.copy(ojo).addScaledVector(mira, 1.05).add(ABAJO);
+    enMano.m.position.lerp(destino, enMano.edad ? 0.5 : 1);
+    enMano.edad = 1;
+    if (!agarrada || p.apretado) return;
+    agarrada = false;
+    const a = rastro[0];
+    const b = rastro[rastro.length - 1];
+    const s = Math.max(0.03, (b.t - a.t) / 1000);
+    const sube = (b.y - a.y) / s;
+    if (sube < 0.5) return; // no llegó a ser un tiro: la pelota vuelve a su lugar
+    enMano.edad = 0;
+    lanzar(enMano, 1.05 + Math.max(-0.15, Math.min(0.15, (sube / 2.6 - 1) * 0.09)), Math.max(-0.22, Math.min(0.22, ((b.x - a.x) / s / sube) * 0.3)));
+    enMano = null;
+  };
+
   const conLaMirada = (dt: number) => {
     // Con la cabeza quieta se carga el tiro; sale hacia donde se está mirando.
     n.ojo(ojo);
@@ -162,6 +197,7 @@ export const basquet: Fabrica = (n) => {
   return {
     grupo,
     noche: 0.15,
+    conDedo: true,
     actualizar(dt) {
       chispas.actualizar(dt);
       sacudida = Math.max(0, sacudida - dt * 2.4);
@@ -178,12 +214,14 @@ export const basquet: Fabrica = (n) => {
           conLaMano();
         } else {
           quien = null;
-          conLaMirada(dt);
+          if (n.sinVisor) conElDedo();
+          else conLaMirada(dt);
         }
         if (queda <= 0) {
           jugando = false;
           if (enMano) enMano.m.visible = false;
           enMano = quien = null;
+          agarrada = false;
           n.sonido.tono({ hz: 220, s: 0.8, vol: 0.25, tipo: "sawtooth", corte: 900 });
           cartel.mostrar("¡Tiempo!", `${puntos} puntos.\n${anotar(n, "basquet", puntos)}`, "Otra vez", empezar);
         }

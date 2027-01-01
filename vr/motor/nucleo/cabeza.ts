@@ -3,6 +3,7 @@ import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 const AJUSTE_PANTALLA = new Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2); // la cámara mira por la espalda del teléfono
 const EJE_Z = new Vector3(0, 0, 1);
 const EJE_Y = new Vector3(0, 1, 0);
+const EJE_X = new Vector3(1, 0, 0);
 const HISTORIA = 64;
 
 /** Pasa los ángulos del giroscopio (grados) a la orientación de la cabeza, según cómo esté girada la pantalla. */
@@ -21,6 +22,9 @@ export function rumbo(q: Quaternion): number {
   return Math.atan2(-f.x, -f.z);
 }
 
+/** Cuánto mira hacia arriba (positivo) o hacia abajo, en radianes. */
+export const inclinacion = (q: Quaternion): number => Math.asin(MathUtils.clamp(new Vector3(0, 0, -1).applyQuaternion(q).y, -1, 1));
+
 /** Orientación de la cabeza, con historia para saber hacia dónde miraba cuando se sacó cada foto de la cámara. */
 export class Cabeza {
   readonly q = new Quaternion();
@@ -28,9 +32,12 @@ export class Cabeza {
   private readonly cruda = new Quaternion();
   private readonly suave = new Quaternion();
   private readonly giro = new Quaternion();
+  private readonly extra = new Quaternion();
   private readonly historia = Array.from({ length: HISTORIA }, () => ({ t: -1, q: new Quaternion() }));
   private indice = 0;
-  // Sin giroscopio (PC), se mira arrastrando.
+  /** Falso: el celular puede estar quieto o acostado y se mira arrastrando el dedo. */
+  seguir = true;
+  // Lo que se giró arrastrando. Con giroscopio se suma a lo que marca el sensor.
   private manualX = 0;
   private manualY = 0;
 
@@ -46,24 +53,49 @@ export class Cabeza {
     });
   }
 
+  private get usaSensor(): boolean {
+    return this.conSensor && this.seguir;
+  }
+
   arrastrar(dx: number, dy: number): void {
-    if (this.conSensor) return;
     this.manualX += dx;
     this.manualY = MathUtils.clamp(this.manualY + dy, -1.5, 1.5);
   }
 
-  centrar(): void {
-    if (this.conSensor) this.giro.setFromAxisAngle(EJE_Y, -rumbo(this.cruda));
-    else this.manualX = 0;
+  /**
+   * Lo que se tiene enfrente pasa a ser el centro. Con el celular en la mano también se descuenta la
+   * inclinación: se sostiene apuntando un poco al piso, y así el menú queda derecho.
+   */
+  centrar(conInclinacion = false): void {
+    this.manualX = this.manualY = 0;
+    if (this.usaSensor) {
+      this.giro.setFromAxisAngle(EJE_Y, -rumbo(this.cruda));
+      if (conInclinacion) this.manualY = -inclinacion(this.cruda);
+    }
     for (const h of this.historia) h.t = -1;
   }
 
+  /** Cambia entre mirar moviendo el celular o con el dedo, sin que salte la vista. */
+  alternar(): void {
+    const x = rumbo(this.q);
+    const y = inclinacion(this.q);
+    this.seguir = !this.seguir;
+    if (this.usaSensor) {
+      this.centrar(true);
+      this.manualX = x;
+    } else {
+      this.manualX = x;
+      this.manualY = y;
+    }
+  }
+
   actualizar(dt: number, ahora: number): void {
-    if (this.conSensor) {
+    if (this.usaSensor) {
       // Suaviza el temblor del sensor con la cabeza quieta; en movimiento sigue al instante.
       const angulo = this.suave.angleTo(this.cruda);
       this.suave.slerp(this.cruda, Math.min(1, dt * (30 + angulo * 1500)));
-      this.q.multiplyQuaternions(this.giro, this.suave);
+      this.q.setFromAxisAngle(EJE_Y, this.manualX).multiply(this.giro).multiply(this.suave);
+      if (this.manualY) this.q.multiply(this.extra.setFromAxisAngle(EJE_X, this.manualY));
     } else {
       this.q.setFromEuler(new Euler(this.manualY, this.manualX, 0, "YXZ"));
     }

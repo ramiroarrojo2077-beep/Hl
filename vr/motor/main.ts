@@ -67,6 +67,7 @@ async function arrancar(): Promise<void> {
   const mirada = new Vector3();
   let ultimaMano = -1e9;
   let ultimoControl = -1e9;
+  let ultimoDedo = -1e9;
   let pulsado = false; // botón del control Bluetooth o toque en la pantalla
 
   // ---- Estado ----
@@ -81,10 +82,11 @@ async function arrancar(): Promise<void> {
     const css = { w: window.innerWidth, h: window.innerHeight };
     const mm = medidasPantalla(sistema, css.w, css.h);
     estereo.configurar({ ...mm, separacionMm: ajustes.separacion, distanciaMm: ajustes.distancia, curvatura: ajustes.curvatura });
-    const densidad = Math.min(window.devicePixelRatio || 1, 2560 / Math.max(css.w, css.h));
+    if (ajustes.calidad !== "auto") nivel = { alta: 0, media: 1, baja: 3 }[ajustes.calidad];
+    const maximo = estereo.enEstereo ? 2560 : 1920 * NIVELES[nivel];
+    const densidad = Math.min(window.devicePixelRatio || 1, maximo / Math.max(css.w, css.h));
     renderer.setPixelRatio(densidad);
     renderer.setSize(css.w, css.h, false);
-    if (ajustes.calidad !== "auto") nivel = { alta: 0, media: 1, baja: 3 }[ajustes.calidad];
     const base = Math.min(1280, Math.round((css.w * densidad) / 2));
     estereo.resolucion(Math.round(base * NIVELES[nivel]), nivel < 2 ? 4 : 2);
     sonido.volumen(ajustes.volumen);
@@ -92,7 +94,10 @@ async function arrancar(): Promise<void> {
 
   let guardarLuego = 0;
   const nucleo: Nucleo = {
-    escena, jugador, cabezaObj, cabeza, rastreador, interfaz, sonido, entorno, ajustes, sistema, punteros, aplicarAjustes,
+    escena, jugador, cabezaObj, cabeza, rastreador, interfaz, sonido, entorno, ajustes, sistema, punteros, aplicarAjustes, dedo: deRaton,
+    get sinVisor() {
+      return !estereo.enEstereo;
+    },
     guardar() {
       clearTimeout(guardarLuego);
       guardarLuego = window.setTimeout(() => void guardarAjustes(ajustes).catch(() => {}), 400);
@@ -102,7 +107,7 @@ async function arrancar(): Promise<void> {
     },
     conManos() {
       const ahora = performance.now();
-      if (ajustes.puntero === "mirada" || ahora - ultimoControl < 6000 || !estereo.enEstereo && modo === "vr" && rastreador.estado !== "listo") return false;
+      if (ajustes.puntero === "mirada" || ahora - ultimoControl < 6000 || ahora - ultimoDedo < 4000 || (!estereo.enEstereo && rastreador.estado !== "listo")) return false;
       return ajustes.puntero === "manos" ? rastreador.estado === "listo" : ahora - ultimaMano < 2500;
     },
     ojo: (salida) => cabezaObj.getWorldPosition(salida),
@@ -130,11 +135,7 @@ async function arrancar(): Promise<void> {
       cabeza.centrar();
       rumboBotonera = 0;
     });
-    boton(2, "afuera", "Afuera", icono.ojo, () => {
-      if (rastreador.estado !== "listo") return sonido.error();
-      afuera = !afuera;
-      botonera.ensuciar();
-    }, afuera);
+    boton(2, "afuera", "Afuera", icono.ojo, () => alternarAfuera(), afuera);
   });
   let rumboBotonera = 0;
   interfaz.agregar(jugador, botonera);
@@ -193,12 +194,57 @@ async function arrancar(): Promise<void> {
       fundido = 1;
     } else {
       modo = "vr";
-      cabeza.centrar();
+      cabeza.centrar(true);
       fundido = 0;
       cambiar("inicio");
     }
-    if (ajustes.puntero !== "mirada") void rastreador.iniciar();
+    verMandos();
+    if (quiereManos()) void rastreador.iniciar();
   };
+  // ---- Mandos del modo celular: botones comunes a los costados de la pantalla ----
+  const alternarAfuera = () => {
+    if (rastreador.estado !== "listo") {
+      if (!sistema.camara) pedirPermiso("camara");
+      else sonido.error();
+      return;
+    }
+    afuera = !afuera;
+    botonera.ensuciar();
+    verMandos();
+  };
+  // Con el celular en la mano, la cámara ve los dedos que lo sostienen: las manos se prenden a propósito.
+  let manosCelular = false;
+  const quiereManos = () => ajustes.puntero !== "mirada" && (estereo.enEstereo || manosCelular);
+  const alternarManos = () => {
+    manosCelular = !manosCelular;
+    if (manosCelular) {
+      if (ajustes.puntero === "mirada") ajustes.puntero = "auto";
+      if (sistema.camara) void rastreador.iniciar();
+      else pedirPermiso("camara");
+    } else {
+      rastreador.detener();
+      afuera = false;
+    }
+    verMandos();
+  };
+  const verMandos = () => {
+    $("mandos").hidden = modo === "portada" || estereo.enEstereo;
+    $("m-girar").hidden = !cabeza.conSensor;
+    $("m-girar").setAttribute("aria-pressed", String(cabeza.seguir));
+    $("m-manos").setAttribute("aria-pressed", String(manosCelular));
+    $("m-afuera").hidden = !manosCelular;
+    $("m-afuera").setAttribute("aria-pressed", String(afuera));
+  };
+  $("m-salir").onclick = () => salir();
+  $("m-menu").onclick = () => nucleo.ir("inicio");
+  $("m-centrar").onclick = () => cabeza.centrar(true);
+  $("m-girar").onclick = () => {
+    cabeza.alternar();
+    verMandos();
+  };
+  $("m-manos").onclick = alternarManos;
+  $("m-afuera").onclick = alternarAfuera;
+
   const salir = () => {
     modo = "portada";
     app?.salir?.();
@@ -206,14 +252,16 @@ async function arrancar(): Promise<void> {
     app = null;
     nombre = "";
     siguiente = null;
-    afuera = false;
+    afuera = manosCelular = false;
     botonera.ensuciar();
     colocar.malla.visible = false;
     rastreador.detener();
     entorno.oscurecer(0);
     entorno.muelle.visible = true;
     estereo.enEstereo = false;
+    if (!cabeza.seguir) cabeza.alternar();
     portada.hidden = false;
+    verMandos();
     aplicarAjustes();
     if (document.fullscreenElement) void document.exitFullscreen();
   };
@@ -226,17 +274,20 @@ async function arrancar(): Promise<void> {
     return true;
   };
 
+  const pedirPermiso = (cual: string) => void fetch(`api/permisos?cual=${cual}`, { method: "POST" }).catch(() => {});
   const verPermisos = () =>
     document.querySelectorAll<HTMLButtonElement>("[data-permiso]").forEach((b) => {
       const cual = b.dataset.permiso as "camara" | "microfono" | "galeria";
       b.classList.toggle("listo", sistema[cual]);
       b.onclick = () => {
-        if (!sistema[cual]) void fetch(`api/permisos?cual=${cual}`, { method: "POST" }).catch(() => {});
+        if (!sistema[cual]) pedirPermiso(cual);
       };
     });
   const refrescarSistema = async () => {
     const nuevo = await leerSistema().catch(() => null);
+    const sinCamara = !sistema.camara;
     if (nuevo) Object.assign(sistema, nuevo);
+    if (sinCamara && sistema.camara && modo !== "portada" && quiereManos()) void rastreador.iniciar();
     verPermisos();
   };
   verPermisos();
@@ -244,11 +295,31 @@ async function arrancar(): Promise<void> {
   setInterval(() => void refrescarSistema(), 60_000);
 
   // ---- Entradas ----
-  let arrastre: { x: number; y: number } | null = null;
-  const alRayo = (e: PointerEvent) => {
-    const v = new Vector3((e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2, 0.5).unproject(estereo.mono);
-    nucleo.ojo(deRaton.origen);
-    deRaton.dir.copy(v).sub(estereo.mono.getWorldPosition(new Vector3())).normalize();
+  // Los toques del modo celular van a una cola y se aplican de a uno por cuadro: así un toque más corto que
+  // un cuadro no se pierde, y al escribir rápido con dos pulgares cuentan todas las teclas.
+  const cola: { que: "baja" | "mueve" | "sube"; x: number; y: number }[] = [];
+  let quienToca = -1;
+  const dedo = { x: 0, y: 0, antes: false, mouse: false, arrastra: false };
+  const apuntarDedo = () => {
+    estereo.mono.updateWorldMatrix(true, false);
+    const v = new Vector3((dedo.x / window.innerWidth) * 2 - 1, 1 - (dedo.y / window.innerHeight) * 2, 0.5).unproject(estereo.mono);
+    estereo.mono.getWorldPosition(deRaton.origen);
+    deRaton.dir.copy(v).sub(deRaton.origen).normalize();
+  };
+  const leerDedo = (ahora: number) => {
+    dedo.antes = deRaton.apretado;
+    while (cola.length) {
+      const e = cola.shift()!;
+      if (e.que === "mueve" && dedo.arrastra && deRaton.apretado && !deRaton.tomada && !app?.conDedo) cabeza.arrastrar((e.x - dedo.x) * 0.003, (e.y - dedo.y) * 0.003);
+      dedo.x = e.x;
+      dedo.y = e.y;
+      if (e.que === "mueve") continue;
+      deRaton.apretado = e.que === "baja";
+      dedo.arrastra = false;
+      break;
+    }
+    if (deRaton.apretado) ultimoDedo = ahora;
+    deRaton.activo = modo === "vr" && !estereo.enEstereo && (dedo.mouse || deRaton.apretado || dedo.antes);
   };
   lienzo.addEventListener("pointerdown", (e) => {
     void sonido.ctx.resume();
@@ -256,21 +327,20 @@ async function arrancar(): Promise<void> {
       pulsado = true;
       return;
     }
-    alRayo(e);
-    deRaton.apretado = true;
-    arrastre = { x: e.clientX, y: e.clientY };
+    dedo.mouse = e.pointerType === "mouse";
+    if (quienToca >= 0) cola.push({ que: "sube", x: cola.at(-1)?.x ?? dedo.x, y: cola.at(-1)?.y ?? dedo.y });
+    quienToca = e.pointerId;
+    cola.push({ que: "baja", x: e.clientX, y: e.clientY });
   });
   lienzo.addEventListener("pointermove", (e) => {
-    if (estereo.enEstereo) return;
-    alRayo(e);
-    if (arrastre && !deRaton.tomada) {
-      cabeza.arrastrar((e.clientX - arrastre.x) * 0.004, (e.clientY - arrastre.y) * 0.004);
-      arrastre = { x: e.clientX, y: e.clientY };
-    }
+    if (estereo.enEstereo || (quienToca >= 0 && e.pointerId !== quienToca)) return;
+    cola.push({ que: "mueve", x: e.clientX, y: e.clientY });
   });
-  const soltar = () => {
-    pulsado = deRaton.apretado = false;
-    arrastre = null;
+  const soltar = (e: PointerEvent) => {
+    pulsado = false;
+    if (e.pointerId !== quienToca) return;
+    quienToca = -1;
+    cola.push({ que: "sube", x: e.clientX, y: e.clientY });
   };
   window.addEventListener("pointerup", soltar);
   window.addEventListener("pointercancel", soltar);
@@ -311,7 +381,7 @@ async function arrancar(): Promise<void> {
       void sonido.ctx.suspend();
     } else {
       void sonido.ctx.resume();
-      if (ajustes.puntero !== "mirada") void rastreador.iniciar();
+      if (quiereManos()) void rastreador.iniciar();
       app?.volver?.();
     }
   });
@@ -357,13 +427,14 @@ async function arrancar(): Promise<void> {
   let antes = performance.now();
   let lento = 0;
   let segundos = 0;
+  let habiaSensor = false;
   const cuadro = (ahora: number) => {
     const real = (ahora - antes) / 1000;
     const dt = Math.min(0.05, Math.max(0.001, real));
     antes = ahora;
     segundos += dt;
 
-    if (ajustes.calidad === "auto" && estereo.enEstereo && modo === "vr" && real < 0.5) {
+    if (ajustes.calidad === "auto" && modo === "vr" && real < 0.5) {
       lento = Math.max(0, lento + (real > 1 / 46 ? dt : -dt * 0.7));
       if (lento > 3 && nivel < NIVELES.length - 1) {
         nivel++;
@@ -373,7 +444,13 @@ async function arrancar(): Promise<void> {
     }
 
     leerControl(ahora);
+    leerDedo(ahora);
     if (modo === "portada" && !cabeza.conSensor) cabeza.arrastrar(dt * 0.02, 0);
+    if (cabeza.conSensor !== habiaSensor) {
+      habiaSensor = cabeza.conSensor;
+      if (modo === "vr" && nucleo.sinVisor) cabeza.centrar(true);
+      verMandos();
+    }
     cabeza.actualizar(dt, ahora);
     // Los ojos están adelante del cuello: al girar la cabeza se trasladan un poco, y eso da sensación de volumen.
     cabezaObj.quaternion.copy(cabeza.q);
@@ -383,19 +460,19 @@ async function arrancar(): Promise<void> {
     escena.updateMatrixWorld();
     nucleo.ojo(ojo);
     nucleo.mirada(mirada);
+    apuntarDedo();
 
     const enVr = modo === "vr";
     const conManos = enVr && nucleo.conManos();
-    apuntarManos(dt, ahora, enVr && ajustes.puntero !== "mirada");
+    apuntarManos(dt, ahora, enVr && quiereManos() && !(nucleo.sinVisor && ahora - ultimoDedo < 4000));
     deMirada.activo = enVr && estereo.enEstereo && !conManos;
     deMirada.origen.copy(ojo);
     deMirada.dir.copy(mirada);
     deMirada.apretado = deMirada.activo && pulsado;
-    deRaton.activo = enVr && !estereo.enEstereo;
     for (const p of punteros) p.marcarBordes();
 
     // La botonera acompaña el giro del cuerpo, pero se queda quieta cuando se la mira.
-    botonera.malla.visible = enVr;
+    botonera.malla.visible = enVr && estereo.enEstereo;
     const inclinacion = Math.asin(new Vector3(0, 0, -1).applyQuaternion(cabeza.q).y);
     if (inclinacion > -0.45) {
       const falta = Math.atan2(Math.sin(rumbo(cabeza.q) - rumboBotonera), Math.cos(rumbo(cabeza.q) - rumboBotonera));
@@ -409,6 +486,7 @@ async function arrancar(): Promise<void> {
     entorno.actualizar(dt, segundos);
     mostrarAfuera(ahora);
     vistas.forEach((v) => v.actualizar(conManos && !app?.sinManos));
+    dedo.arrastra = deRaton.apretado;
     for (const p of punteros) p.dibujar(cabezaObj.getWorldQuaternion(q), enVr);
 
     if (modo === "colocando") {

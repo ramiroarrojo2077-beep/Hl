@@ -3,11 +3,14 @@ package ar.mirador.vr;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
@@ -27,7 +30,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -54,11 +56,12 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle estado) {
         super.onCreate(estado);
+        guardado = getSharedPreferences("mirador", MODE_PRIVATE);
+        anotarCaidas();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         raiz = new FrameLayout(this);
         raiz.setBackgroundColor(0xFF0B1526);
         setContentView(raiz);
-        guardado = getSharedPreferences("mirador", MODE_PRIVATE);
         medios = new Medios(this);
         voz = new Voz(this);
 
@@ -70,16 +73,81 @@ public final class MainActivity extends Activity {
         servidor = new ServidorLocal(clave, this::atender);
         try {
             servidor.iniciar();
+            if (versionWeb() < WEB_MINIMA) avisar("Falta actualizar Android", "Mirador VR necesita una versión más nueva de \"Android System WebView\" (y de Chrome). "
+                    + "Actualizalos desde Play Store y volvé a abrir la app.\n\nVersión instalada: " + paqueteWeb());
             abrirVisor();
-        } catch (IOException | RuntimeException e) {
+            String caida = guardado.getString("caida", null);
+            if (caida != null) {
+                guardado.edit().remove("caida").apply();
+                avisar("La última vez se cerró por un error", caida);
+            }
+        } catch (Exception | LinkageError e) {
             Log.e(TAG, "No arrancó", e);
-            TextView aviso = new TextView(this);
-            aviso.setText("No se pudo iniciar Mirador VR.\nActualizá \"Android System WebView\" y Chrome desde Play Store y volvé a probar.");
-            aviso.setTextColor(Color.WHITE);
-            aviso.setTextSize(18);
-            aviso.setPadding(60, 60, 60, 60);
-            raiz.addView(aviso);
+            avisar("No se pudo iniciar Mirador VR", detalle(e));
         }
+    }
+
+    // ---- Si algo falla, que se pueda ver y copiar en el teléfono ----
+
+    private static final int WEB_MINIMA = 99; // la primera con todo lo que usan los paneles
+
+    private static String paqueteWeb() {
+        PackageInfo p = WebView.getCurrentWebViewPackage();
+        return p == null ? "ninguna" : p.packageName + " " + p.versionName;
+    }
+
+    private static int versionWeb() {
+        try {
+            PackageInfo p = WebView.getCurrentWebViewPackage();
+            return p == null ? WEB_MINIMA : Integer.parseInt(p.versionName.split("\\.")[0]);
+        } catch (RuntimeException e) {
+            return WEB_MINIMA; // numeración rara: se prueba igual
+        }
+    }
+
+    private static String detalle(Throwable e) {
+        String web;
+        try {
+            web = paqueteWeb();
+        } catch (RuntimeException | LinkageError otro) {
+            web = "desconocida";
+        }
+        return Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE + " · WebView " + web + "\n\n" + Log.getStackTraceString(e);
+    }
+
+    /** Guarda el motivo antes de que Android cierre la app, para mostrarlo la próxima vez. No se envía a ningún lado. */
+    private void anotarCaidas() {
+        SharedPreferences donde = guardado;
+        Thread.UncaughtExceptionHandler delSistema = Thread.getDefaultUncaughtExceptionHandler();
+        if (delSistema instanceof Anotador) return;
+        Thread.setDefaultUncaughtExceptionHandler(new Anotador(donde, delSistema));
+    }
+
+    private static final class Anotador implements Thread.UncaughtExceptionHandler {
+        private final SharedPreferences donde;
+        private final Thread.UncaughtExceptionHandler delSistema;
+
+        Anotador(SharedPreferences donde, Thread.UncaughtExceptionHandler delSistema) {
+            this.donde = donde;
+            this.delSistema = delSistema;
+        }
+
+        @SuppressLint("ApplySharedPref")
+        @Override
+        public void uncaughtException(Thread hilo, Throwable e) {
+            donde.edit().putString("caida", detalle(e)).commit(); // commit: hay que esperar a que quede escrito
+            if (delSistema != null) delSistema.uncaughtException(hilo, e);
+        }
+    }
+
+    private void avisar(String titulo, String texto) {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(titulo)
+                .setMessage(texto)
+                .setPositiveButton("Cerrar", null)
+                .setNeutralButton("Copiar", (d, cual) ->
+                        ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(titulo, texto)))
+                .show();
     }
 
     @SuppressLint("SetJavaScriptEnabled")

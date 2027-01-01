@@ -85,7 +85,7 @@ export const sables: Fabrica = (n) => {
     g.texto(racha > 1 ? `Racha ${racha} · ×${multiplicador()}` : " ", g.w / 2, 196, { px: 38, alinear: "center", color: COLOR.ambar });
     g.caja(50, 240, g.w - 100, 30, 15, COLOR.elevado);
     if (energia > 0.02) g.caja(50, 240, Math.max(30, (g.w - 100) * energia), 30, 15, energia < 0.3 ? COLOR.coral : COLOR.verde);
-  }).ubicar(-1.55, 1.75, -2.4, 0, 1.6, 0);
+  }).ubicar(n.sinVisor ? -1.3 : -1.55, n.sinVisor ? 2.1 : 1.75, -2.4, 0, 1.6, 0);
   n.interfaz.agregar(grupo, marcador);
   const multiplicador = () => (racha >= 24 ? 4 : racha >= 12 ? 3 : racha >= 5 ? 2 : 1);
 
@@ -108,7 +108,7 @@ export const sables: Fabrica = (n) => {
     m.visible = false;
     reserva.push(m);
   };
-  cartel.mostrar("Sables", "Cortá los bloques cuando llegan a vos. Coral con la izquierda, turquesa con la derecha: el color correcto vale doble. Sin manos, cortás con la mirada.", "Jugar", empezar);
+  cartel.mostrar("Sables", "Cortá los bloques cuando llegan a vos. Coral con la izquierda, turquesa con la derecha: el color correcto vale doble. " + (n.sinVisor ? "Cortalos pasando el dedo por la pantalla." : "Sin manos, cortás con la mirada."), "Jugar", empezar);
 
   /** Música: batería, bajo y arpegio, programados apenas antes de que suenen. */
   const musica = (ahora: number) => {
@@ -151,12 +151,12 @@ export const sables: Fabrica = (n) => {
           f.base.copy(mano.puntos[9]).lerp(mano.puntos[0], 0.35);
         }
       } else {
-        // Sin manos, un solo sable sigue la mirada.
+        // Sin manos, un solo sable sigue la mirada, o el dedo en modo celular.
         f.activo = i === 1;
         if (f.activo) {
           n.ojo(ojo);
           f.base.set(ojo.x + 0.12, ojo.y - 0.5, ojo.z - 0.35);
-          f.dir.copy(ojo).addScaledVector(n.mirada(mira), 1.15).sub(f.base).normalize();
+          f.dir.copy(ojo).addScaledVector(n.sinVisor ? mira.copy(n.dedo.dir) : n.mirada(mira), 1.15).sub(f.base).normalize();
         }
       }
       f.g.visible = f.activo && !cartel.abierto;
@@ -206,6 +206,7 @@ export const sables: Fabrica = (n) => {
     grupo,
     noche: 0.92,
     sinManos: true,
+    conDedo: true,
     actualizar(dt) {
       moverSables(dt);
       chispas.actualizar(dt);

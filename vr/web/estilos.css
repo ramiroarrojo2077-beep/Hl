@@ -23,13 +23,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--noche)
 #portada[hidden] { display: none; }
 h1 { margin: 0; font: 700 clamp(56px, 11vw, 104px)/0.92 Bricolage, system-ui, sans-serif; letter-spacing: -0.035em; }
 h2 { margin: 0 0 4px; font: 700 20px/1.2 Bricolage, system-ui, sans-serif; }
-.entrada p { margin: 14px 0 22px; max-width: 34ch; font-size: 18px; min-height: 2.8em; text-wrap: pretty; }
+.entrada p { margin: 14px 0 22px; max-width: 34ch; font-size: 20px; text-wrap: pretty; }
 .acciones { display: flex; flex-wrap: wrap; gap: 12px; }
 
 button { font: 650 17px/1.2 Atkinson, system-ui, sans-serif; color: var(--crema); background: var(--panel); border: 2px solid var(--borde); border-radius: 16px; padding: 15px 20px; }
 button:active { transform: scale(0.98); }
 button:focus-visible { outline: 3px solid var(--crema); outline-offset: 3px; }
-button.principal { background: var(--ambar); border-color: var(--ambar); color: var(--noche); font-size: 20px; padding: 17px 28px; }
+.acciones button { flex: 1 1 200px; max-width: 300px; display: grid; gap: 4px; align-content: start; text-align: left; padding: 16px 20px; border: 0; background: var(--ambar); color: var(--noche); }
+.acciones #probar { background: var(--agua); }
+.acciones b { font: 700 23px/1.15 Bricolage, system-ui, sans-serif; }
+.acciones span { font-weight: 550; font-size: 15px; }
 
 .permisos { display: grid; gap: 8px; }
 .permisos button { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; align-items: center; text-align: left; padding: 11px 16px; }
@@ -39,5 +42,12 @@ button.principal { background: var(--ambar); border-color: var(--ambar); color: 
 .permisos i::after { content: "Activar"; }
 .permisos button.listo i { color: var(--agua); }
 .permisos button.listo i::after { content: "Listo"; }
+
+#mandos { position: fixed; inset: 0; pointer-events: none; display: flex; justify-content: space-between; align-items: center; padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left)); }
+#mandos[hidden], #mandos button[hidden] { display: none; }
+#mandos div { display: grid; gap: 10px; }
+#mandos button { pointer-events: auto; width: 74px; min-height: 66px; padding: 8px 4px 7px; display: grid; justify-items: center; gap: 3px; font-size: 13px; }
+#mandos svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#mandos button[aria-pressed="true"] { border-color: var(--agua); color: var(--agua); }
 
 @media (orientation: portrait) { #portada { grid-template-columns: 1fr; align-content: center; } }

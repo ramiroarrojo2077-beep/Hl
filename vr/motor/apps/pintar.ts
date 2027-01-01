@@ -60,8 +60,8 @@ export const pintar: Fabrica = (n) => {
     ["Fino", "Medio", "Grueso"].forEach((t, i) => g.boton(`g${i}`, 40 + i * 184, 430, 172, 88, { texto: t, activo: grosor === i, accion: () => { grosor = i; paleta.ensuciar(); } }));
     g.boton("deshacer", 40, 534, 264, 88, { texto: "Deshacer", icono: icono.deshacer, px: 30, apagado: !trazos.length, accion: () => { malla.count = usados = trazos.pop() ?? 0; paleta.ensuciar(); } });
     g.boton("limpiar", 316, 534, 264, 88, { texto: "Borrar todo", px: 30, apagado: !trazos.length, accion: () => { malla.count = usados = trazos.length = 0; paleta.ensuciar(); } });
-    g.texto(n.conManos() || n.ajustes.puntero === "manos" ? "Pellizcá y mové la mano para pintar" : "Mostrá una mano para pintar", g.w / 2, 684, { px: 29, alinear: "center", color: COLOR.suave });
-  }).ubicar(-1.15, 1.45, -1.25, 0, 1.6, 0);
+    g.texto(n.conManos() || n.ajustes.puntero === "manos" ? "Pellizcá y mové la mano para pintar" : n.sinVisor ? "Pintá con el dedo" : "Mostrá una mano para pintar", g.w / 2, 684, { px: 29, alinear: "center", color: COLOR.suave });
+  }).ubicar(n.sinVisor ? -0.98 : -1.15, n.sinVisor ? 1.6 : 1.45, n.sinVisor ? -1.75 : -1.25, 0, 1.6, 0);
   n.interfaz.agregar(grupo, paleta);
   n.interfaz.distanciaLibre = 2;
 
@@ -72,6 +72,7 @@ export const pintar: Fabrica = (n) => {
   return {
     grupo,
     noche: 0.45,
+    conDedo: true,
     actualizar() {
       if (conManos !== n.conManos()) {
         conManos = n.conManos();

@@ -67,7 +67,7 @@ export const navegador: Fabrica = (n) => {
     });
     const r = n.ajustes.recientes;
     if (!r.length) {
-      g.texto("Escribí con el teclado de abajo o dictá con el micrófono.", g.w / 2, 440, { px: 36, color: COLOR.suave, alinear: "center" });
+      g.texto(n.sinVisor ? "Tocá la barra de arriba para escribir o dictar." : "Escribí con el teclado de abajo o dictá con el micrófono.", g.w / 2, 440, { px: 36, color: COLOR.suave, alinear: "center" });
       return;
     }
     g.texto("Búsquedas recientes", 44, 366, { px: 32, color: COLOR.suave });
@@ -130,7 +130,7 @@ export const navegador: Fabrica = (n) => {
     portada = enBarra = true;
     borrador = "";
     pagina.visible = false;
-    mostrarTeclado(true);
+    mostrarTeclado(!n.sinVisor);
     tactil.ensuciar();
     void mandar("nav/ir", { url: "https://www.google.com/" }).catch(() => {}); // corta el audio de lo que estaba abierto
   };
@@ -194,10 +194,15 @@ export const navegador: Fabrica = (n) => {
   tactil.ubicar(0, 1.58, -2.2, 0, 1.58, 0);
   pagina.position.set(0, 1.58, -2.205);
   tactil.malla.material.depthWrite = false;
-  teclado.ubicar(0, 0.93, -1.12, 0, 1.6, -0.05);
+  if (n.sinVisor) {
+    // Modo celular: el teclado va pegado a la mitad de abajo de la pantalla y aparece al tocar la barra.
+    teclado.malla.position.set(0, -0.285, -1.2);
+    teclado.malla.visible = false;
+  } else teclado.ubicar(0, 0.93, -1.12, 0, 1.6, -0.05);
   teclado.malla.renderOrder = 8;
   grupo.add(pagina);
-  n.interfaz.agregar(grupo, tactil, barra, costado, teclado);
+  n.interfaz.agregar(grupo, tactil, barra, costado);
+  n.interfaz.agregar(n.sinVisor ? n.cabezaObj : grupo, teclado);
 
   // ---- Cuadros y estado ----
   const recibirCuadros = async () => {
@@ -211,10 +216,6 @@ export const navegador: Fabrica = (n) => {
         (textura.image as ImageBitmap | null)?.close?.();
         textura.image = r.foto;
         textura.needsUpdate = true;
-        if (!portada && !pagina.visible && web.progreso > 30) {
-          pagina.visible = true;
-          tactil.ensuciar();
-        }
         await new Promise((ok) => setTimeout(ok, 12)); // respiro para que no se trabe la imagen del visor
       } catch {
         if (corte.signal.aborted) return;
@@ -251,7 +252,12 @@ export const navegador: Fabrica = (n) => {
     grupo,
     noche: 0.35,
     actualizar() {
-      costado.malla.visible = !portada && pagina.visible;
+      // Se mira en cada cuadro y no solo al llegar una foto: una página quieta no manda más fotos.
+      if (!portada && !pagina.visible && !web.error && web.progreso > 30 && textura.image) {
+        pagina.visible = true;
+        tactil.ensuciar();
+      }
+      costado.malla.visible = !portada && pagina.visible && !n.sinVisor;
     },
     volver: () => void mandar("nav/abrir").catch(() => {}),
     tecla(e) {

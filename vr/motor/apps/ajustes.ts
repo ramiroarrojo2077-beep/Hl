@@ -10,7 +10,7 @@ type Fila =
 export const ajustes: Fabrica = (n) => {
   const grupo = new Group();
   const a = n.ajustes;
-  let solapa: "lentes" | "manos" | "otros" = "lentes";
+  let solapa: "lentes" | "manos" | "otros" = n.sinVisor ? "manos" : "lentes"; // sin visor, los lentes no cambian nada
 
   const porcentaje = (v: number) => `${Math.round(v * 100)} %`;
   const filas = (): Record<typeof solapa, Fila[]> => ({

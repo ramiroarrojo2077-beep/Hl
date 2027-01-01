@@ -25,6 +25,10 @@ export interface Nucleo {
   guardar(): void;
   aplicarAjustes(): void;
   ir(app: string): void;
+  /** Modo celular: pantalla común, se toca con el dedo. */
+  readonly sinVisor: boolean;
+  /** El dedo (o mouse) del modo celular. */
+  dedo: Puntero;
   /** Se están viendo manos (y no está forzada la mirada). */
   conManos(): boolean;
   ojo(salida: Vector3): Vector3;
@@ -43,6 +47,8 @@ export interface App {
   sinManos?: boolean;
   actualizar(dt: number, t: number): void;
   salir?(): void;
+  /** En modo celular, arrastrar el dedo es parte del juego y no gira la vista. */
+  conDedo?: boolean;
   /** Teclas de un teclado Bluetooth. */
   tecla?(e: KeyboardEvent): void;
   /** La app volvió a primer plano. */

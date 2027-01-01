@@ -116,7 +116,7 @@ export const montana: Fabrica = (n) => {
     andando = true;
     anillos.forEach((a) => (a.sono = false));
   };
-  cartel.mostrar("Montaña rusa", "Una vuelta sobre el lago. Mirá para todos lados. Mejor sentado: si te mareás, bajá la vista y elegí Menú.", "Arrancar", partir);
+  cartel.mostrar("Montaña rusa", "Una vuelta sobre el lago. Mirá para todos lados. Mejor sentado: si te mareás, " + (n.sinVisor ? "tocá Menú." : "bajá la vista y elegí Menú."), "Arrancar", partir);
 
   const p = new Vector3();
   const t = new Vector3();

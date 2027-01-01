@@ -17,7 +17,7 @@ Requiere Android 8 o superior, con "Android System WebView" actualizado. Sin gir
 Hace falta Node 22.18 o superior, un JDK 17 o superior y las herramientas de Android de Debian/Ubuntu:
 
 ```bash
-sudo apt-get install aapt apksigner zipalign dalvik-exchange
+sudo apt-get install aapt apksigner zipalign
 ./construir.sh        # deja build/mirador-vr.apk
 ```
 
