@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { Quaternion, Vector3 } from "three";
 import { campoVisual, distorsionar, medidasPantalla } from "../motor/nucleo/optica.ts";
 import { FiltroEuro } from "../motor/nucleo/filtro.ts";
-import { Cabeza, inclinacion, orientacion, rumbo } from "../motor/nucleo/cabeza.ts";
-import { apertura, asignarManos, pellizca, ubicarMano, type Punto } from "../motor/manos/geometria.ts";
+import { Cabeza, inclinacion, orientacion, posicionOjos, rumbo } from "../motor/nucleo/cabeza.ts";
+import { asignarManos, esMano, sinRepetidas, ubicarMano, type Punto, type Rasgos } from "../motor/manos/geometria.ts";
+import { aprenderCamara, aprenderDesfase, aprenderPellizco, cierrePellizco, DE_FABRICA, Pellizco, RETRASOS, validarCalibracion, type MuestraGiro } from "../motor/manos/calibracion.ts";
 import { acotar, combinar, POR_DEFECTO } from "../motor/nucleo/ajustes.ts";
 import { componer } from "../motor/apps/partitura.ts";
 import { avanzar, lanzamiento } from "../motor/apps/tiro.ts";
@@ -54,15 +55,6 @@ test("ubicarMano tolera ruido y descarta lo imposible", () => {
   assert.equal(ubicarMano(forma.map(() => ({ x: 0.5, y: 0.5, z: 0 })), forma, 640, 480, campo), null);
 });
 
-test("pellizco con histéresis", () => {
-  assert.equal(pellizca(0.4, false, 1), false);
-  assert.equal(pellizca(0.3, false, 1), true);
-  assert.equal(pellizca(0.4, true, 1), true);
-  assert.equal(pellizca(0.6, true, 1), false);
-  const mano = forma.map((p) => ({ ...p }));
-  mano[4] = { ...mano[8] };
-  assert.equal(apertura(mano), 0);
-});
 
 test("asignarManos no cruza las manos por una etiqueta equivocada", () => {
   const izq = { lado: "izquierda" as const, x: 0.3, y: 0.5 };
@@ -199,4 +191,81 @@ test("sin visor, centrar descuenta la inclinación con que se sostiene el celula
     c.actualizar(0.016, 3 + i);
     assert.ok(Math.abs(rumbo(c.q) - 0.4) < 0.01, "cambiar de modo no hace saltar la vista");
   }
+});
+
+// ---- Calibración de las manos ----
+const MANO: Punto[] = ([[0,.09,0],[.03,.07,-.01],[.05,.045,-.015],[.062,.02,-.02],[.07,0,-.02],[.025,0,0],[.028,-.035,-.005],[.03,-.055,-.01],[.03,-.075,-.012],[0,-.005,0],[0,-.045,-.005],[0,-.07,-.01],[0,-.09,-.012],[-.02,0,0],[-.022,-.035,-.005],[-.023,-.06,-.01],[-.024,-.078,-.012],[-.04,.01,0],[-.045,-.018,-.005],[-.048,-.036,-.008],[-.05,-.05,-.01]] as const).map(([x, y, z]) => ({ x, y, z }));
+function ruido(semilla: number): () => number {
+  let s = semilla;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  return () => Math.sqrt(-2 * Math.log(r())) * Math.cos(6.283 * r());
+}
+
+test("girando la cabeza con la mano quieta se descubren el ángulo y el retraso de la cámara", () => {
+  for (const [campo, retraso] of [[78, 120], [60, 50]]) {
+    const g = ruido(campo);
+    const foco = 320 / Math.tan((campo * Math.PI) / 360);
+    const desfase = new Vector3(0.03, -0.01, -0.06);
+    const giro = (t: number) => new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.sin(t * 1.9) * 0.34).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.sin(t * 1.3) * 0.2));
+    const muestras: MuestraGiro[] = [];
+    for (let t = 1; t < 7; t += 1 / 25) {
+      const q = giro(t - retraso / 1000);
+      // la mano "quieta" de una persona se mueve un centímetro
+      const donde = new Vector3(0.04 + Math.sin(t) * 0.006, 1.52 + Math.cos(t * 1.7) * 0.006, -0.45);
+      const local = donde.sub(posicionOjos(q, new Vector3())).applyQuaternion(q.clone().invert()).sub(desfase);
+      const imagen = MANO.map((p) => { const z = p.z - local.z; return { x: (((p.x + local.x) / z) * foco + g() * 1.2) / 640 + 0.5, y: (((p.y - local.y) / z) * foco + g() * 1.2) / 480 + 0.5, z: 0 }; });
+      const escala = 1 + g() * 0.02;
+      muestras.push({ imagen, mundo: MANO.map((p) => ({ x: p.x * escala + g() * 0.002, y: p.y * escala + g() * 0.002, z: p.z * escala + g() * 0.003 })), ancho: 640, alto: 480, giros: RETRASOS.map((r) => giro(t - r / 1000)) });
+    }
+    const r = aprenderCamara(muestras, desfase, 66, 70);
+    assert.ok(r, "tiene que llegar a un resultado");
+    assert.ok(Math.abs(r.campo - campo) <= 4, `ángulo ${r.campo}, era ${campo}`);
+    assert.ok(Math.abs(r.retraso - retraso) <= 20, `retraso ${r.retraso}, era ${retraso}`);
+    assert.ok(r.error < r.antes);
+    assert.equal(aprenderCamara(muestras.map((m) => ({ ...m, giros: RETRASOS.map(() => new Quaternion()) })), desfase, 66, 70), null, "sin mover la cabeza no se aprende nada");
+  }
+});
+
+test("el pellizco se aprende de cada persona y no se confunde con el puño", () => {
+  const g = ruido(5);
+  const r = (espacio: number, foto: number, indice: number): Rasgos => ({ espacio: espacio + g() * 0.06, foto: foto + g() * 0.04, indice: indice + g() * 0.04 });
+  // Alguien cuyas yemas no llegan a verse juntas: con los valores de fábrica no se detecta.
+  const abiertas = Array.from({ length: 40 }, () => r(1.15, 0.95, 1));
+  const juntas = Array.from({ length: 40 }, () => r(0.52, 0.36, 0.85));
+  const punos = Array.from({ length: 40 }, () => r(0.5, 0.35, 0.35));
+  const aprendido = aprenderPellizco(abiertas, juntas, punos)!;
+  const c = { ...DE_FABRICA, ...aprendido };
+  const detecta = (cal: typeof DE_FABRICA, muestras: Rasgos[]) => muestras.filter((m) => { const p = new Pellizco(); p.actualizar(cierrePellizco(m, cal), m, cal, 1); return p.actualizar(cierrePellizco(m, cal), m, cal, 1); }).length / muestras.length;
+  assert.ok(detecta(DE_FABRICA, juntas) < 0.1);
+  assert.ok(detecta(c, juntas) > 0.85, `pellizcos ${detecta(c, juntas)}`);
+  assert.equal(detecta(c, abiertas), 0);
+  assert.ok(detecta(c, punos) < 0.05, `puños ${detecta(c, punos)}`);
+  assert.equal(aprenderPellizco(abiertas, abiertas, []), null, "si no pellizcó, no se aprende");
+});
+
+test("un pellizco dudoso de una sola foto no hace clic", () => {
+  const p = new Pellizco();
+  const estirado: Rasgos = { espacio: 0, foto: 0, indice: 1 };
+  assert.equal(p.actualizar(0.84, estirado, DE_FABRICA, 1), false);
+  assert.equal(p.actualizar(0.2, estirado, DE_FABRICA, 1), false);
+  assert.equal(p.actualizar(0.95, estirado, DE_FABRICA, 1), true, "uno claro cuenta enseguida");
+  assert.equal(p.actualizar(0.5, estirado, DE_FABRICA, 1), true, "no se corta por una foto mala");
+  assert.equal(p.actualizar(0.1, estirado, DE_FABRICA, 1), false);
+});
+
+test("se corrige la posición de la cámara y se ignoran datos absurdos", () => {
+  const quieta = (x: number, y: number): [number, number][] => Array.from({ length: 20 }, () => [x, y]);
+  const r = aprenderDesfase([quieta(-0.06, 0.02), quieta(-0.04, 0.02)])!;
+  assert.ok(Math.abs(r[0] - 0.05) < 1e-9 && Math.abs(r[1] + 0.02) < 1e-9);
+  assert.equal(aprenderDesfase([[], []]), null);
+  assert.deepEqual(validarCalibracion({ espacio: { abierto: 1, cerrado: 1, peso: 1 } }), DE_FABRICA);
+  assert.deepEqual(combinar({ calibracion: { ...DE_FABRICA, desfase: [0.03, 0] } }).calibracion.desfase, [0.03, 0]);
+});
+
+test("se descartan manos repetidas e imposibles", () => {
+  const en = (x: number, confianza: number) => ({ imagen: MANO.map((p) => ({ x: p.x * 1.5 + x, y: p.y * 2 + 0.5, z: 0 })), confianza });
+  assert.deepEqual(sinRepetidas([en(0.4, 0.7), en(0.42, 0.9), en(0.75, 0.8)]).map((m) => m.confianza), [0.9, 0.8]);
+  assert.ok(esMano(MANO));
+  assert.ok(!esMano(MANO.map((p) => ({ x: p.x * 0.2, y: p.y * 0.2, z: p.z }))));
+  assert.ok(!esMano(MANO.map((p, i) => (i === 8 ? { x: 0.5, y: 0, z: 0 } : p))));
 });

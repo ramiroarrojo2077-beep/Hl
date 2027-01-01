@@ -75,7 +75,13 @@ export const inicio: Fabrica = (n) => {
       : "Sin cámara: mirá una app fijo para elegirla";
     g.texto(texto, g.w / 2, 57, { px: 34, alinear: "center", ancho: g.w - 50, maximo: 1 });
   }).ubicar(0, n.sinVisor ? 0.84 : 0.76, -1.75, 0, 1.6, 0);
-  n.interfaz.agregar(grupo, panel, pista);
+  // Hasta que se calibra una vez, se ofrece apenas se ven las manos.
+  const invitacion = new Panel(560, 110, 0.8, (g) => {
+    g.c.clearRect(0, 0, g.w, g.h);
+    g.boton("calibrar", 6, 6, g.w - 12, g.h - 12, { texto: "Calibrar mis manos (1 minuto)", px: 33, color: COLOR.ambar, radio: 40, accion: () => n.ir("calibrar") });
+  }).ubicar(0, n.sinVisor ? 2.45 : 2.48, -2.05, 0, 1.6, 0);
+  invitacion.malla.visible = false;
+  n.interfaz.agregar(grupo, panel, pista, invitacion);
 
   let estado = "";
   return {
@@ -89,9 +95,10 @@ export const inicio: Fabrica = (n) => {
       const nuevo = `${n.rastreador.estado}${n.conManos()}${n.ajustes.puntero}`;
       if (nuevo !== estado) {
         estado = nuevo;
+        invitacion.malla.visible = !n.ajustes.calibracion.fecha && n.rastreador.estado === "listo";
         pista.ensuciar();
       }
     },
-    salir: () => n.interfaz.quitar(panel, pista),
+    salir: () => n.interfaz.quitar(panel, pista, invitacion),
   };
 };

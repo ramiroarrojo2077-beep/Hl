@@ -31,6 +31,8 @@ export interface Nucleo {
   dedo: Puntero;
   /** Se están viendo manos (y no está forzada la mirada). */
   conManos(): boolean;
+  /** Prende la cámara si estaba apagada (en modo celular arranca así). */
+  pedirManos(): void;
   ojo(salida: Vector3): Vector3;
   mirada(salida: Vector3): Vector3;
 }
@@ -47,6 +49,8 @@ export interface App {
   sinManos?: boolean;
   actualizar(dt: number, t: number): void;
   salir?(): void;
+  /** Las manos se muestran pero no apuntan ni hacen clic: se está midiendo cómo se mueven. */
+  calibrando?: boolean;
   /** En modo celular, arrastrar el dedo es parte del juego y no gira la vista. */
   conDedo?: boolean;
   /** Teclas de un teclado Bluetooth. */

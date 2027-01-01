@@ -25,6 +25,11 @@ export function rumbo(q: Quaternion): number {
 /** Cuánto mira hacia arriba (positivo) o hacia abajo, en radianes. */
 export const inclinacion = (q: Quaternion): number => Math.asin(MathUtils.clamp(new Vector3(0, 0, -1).applyQuaternion(q).y, -1, 1));
 
+export const ALTURA = 1.6;
+const CUELLO = new Vector3(0, ALTURA - 0.075, 0.08);
+/** Los ojos están adelante del cuello: al girar la cabeza se trasladan un poco, y eso da sensación de volumen. */
+export const posicionOjos = (q: Quaternion, salida: Vector3): Vector3 => salida.set(0, 0.075, -0.08).applyQuaternion(q).add(CUELLO);
+
 /** Orientación de la cabeza, con historia para saber hacia dónde miraba cuando se sacó cada foto de la cámara. */
 export class Cabeza {
   readonly q = new Quaternion();

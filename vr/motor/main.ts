@@ -2,6 +2,7 @@ import { ColorManagement, Group, LinearSRGBColorSpace, Mesh, MeshBasicMaterial, 
 import { ajustes as appAjustes } from "./apps/ajustes.ts";
 import { basquet } from "./apps/basquet.ts";
 import { cine } from "./apps/cine.ts";
+import { calibrar } from "./apps/calibrar.ts";
 import { drones } from "./apps/drones.ts";
 import { inicio } from "./apps/inicio.ts";
 import { montana } from "./apps/montana.ts";
@@ -12,7 +13,7 @@ import { Rastreador } from "./manos/rastreador.ts";
 import { VistaMano } from "./manos/vista.ts";
 import { Entorno } from "./mundo/entorno.ts";
 import { combinar, type Ajustes } from "./nucleo/ajustes.ts";
-import { Cabeza, rumbo } from "./nucleo/cabeza.ts";
+import { ALTURA, Cabeza, posicionOjos, rumbo } from "./nucleo/cabeza.ts";
 import { Estereo } from "./nucleo/estereo.ts";
 import type { App, Fabrica, Nucleo } from "./nucleo/nucleo.ts";
 import { medidasPantalla } from "./nucleo/optica.ts";
@@ -25,8 +26,8 @@ import { COLOR, Panel, TITULO } from "./ui/panel.ts";
 // Se trabaja directo en los colores de pantalla: ahorra una conversión por píxel y evita franjas en los cielos oscuros.
 ColorManagement.enabled = false;
 
-const APPS: Record<string, Fabrica> = { inicio, navegador, cine, sables, drones, basquet, montana, pintar, ajustes: appAjustes };
-const ALTURA = 1.6;
+const APPS: Record<string, Fabrica> = { inicio, navegador, cine, sables, drones, basquet, montana, pintar, ajustes: appAjustes, calibrar };
+const CAMARA_ADELANTE = 0.06; // m entre los ojos y la cámara con el teléfono en el visor
 const NIVELES = [1, 0.82, 0.66, 0.52];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -54,7 +55,7 @@ async function arrancar(): Promise<void> {
   const interfaz = new Interfaz(sonido);
   const entorno = new Entorno(escena);
   const origenOjos = new Vector3(0, ALTURA, 0);
-  const rastreador = new Rastreador(cabeza, ajustes, origenOjos);
+  const rastreador = new Rastreador(cabeza, ajustes);
   const vistas = rastreador.manos.map((m, i) => new VistaMano(m, i ? "#cfe9ec" : "#f3dcd0"));
   jugador.add(...vistas.map((v) => v.grupo));
 
@@ -107,8 +108,17 @@ async function arrancar(): Promise<void> {
     },
     conManos() {
       const ahora = performance.now();
-      if (ajustes.puntero === "mirada" || ahora - ultimoControl < 6000 || ahora - ultimoDedo < 4000 || (!estereo.enEstereo && rastreador.estado !== "listo")) return false;
+      if (app?.calibrando || ajustes.puntero === "mirada" || ahora - ultimoControl < 6000 || ahora - ultimoDedo < 4000 || (!estereo.enEstereo && rastreador.estado !== "listo")) return false;
       return ajustes.puntero === "manos" ? rastreador.estado === "listo" : ahora - ultimaMano < 2500;
+    },
+    pedirManos: () => {
+      if (!quiereManos()) {
+        if (nucleo.sinVisor) alternarManos();
+        else {
+          ajustes.puntero = "auto";
+          void rastreador.iniciar();
+        }
+      }
     },
     ojo: (salida) => cabezaObj.getWorldPosition(salida),
     mirada: (salida) => salida.set(0, 0, -1).transformDirection(cabezaObj.matrixWorld),
@@ -452,9 +462,12 @@ async function arrancar(): Promise<void> {
       verMandos();
     }
     cabeza.actualizar(dt, ahora);
-    // Los ojos están adelante del cuello: al girar la cabeza se trasladan un poco, y eso da sensación de volumen.
     cabezaObj.quaternion.copy(cabeza.q);
-    cabezaObj.position.set(0, 0.075, -0.08).applyQuaternion(cabeza.q).add(new Vector3(0, ALTURA - 0.075, 0.08));
+    posicionOjos(cabeza.q, cabezaObj.position);
+    // Viendo por la cámara, la mano dibujada tiene que caer sobre la filmada: ahí no se corrige nada.
+    const [cx, cy] = ajustes.calibracion.desfase;
+    if (afuera || nucleo.sinVisor) rastreador.desfase.set(0, 0, 0);
+    else rastreador.desfase.set(cx, cy, -CAMARA_ADELANTE);
     origenOjos.copy(cabezaObj.position);
     rastreador.actualizar(dt, ahora);
     escena.updateMatrixWorld();
@@ -464,7 +477,7 @@ async function arrancar(): Promise<void> {
 
     const enVr = modo === "vr";
     const conManos = enVr && nucleo.conManos();
-    apuntarManos(dt, ahora, enVr && quiereManos() && !(nucleo.sinVisor && ahora - ultimoDedo < 4000));
+    apuntarManos(dt, ahora, enVr && quiereManos() && !app?.calibrando && !(nucleo.sinVisor && ahora - ultimoDedo < 4000));
     deMirada.activo = enVr && estereo.enEstereo && !conManos;
     deMirada.origen.copy(ojo);
     deMirada.dir.copy(mirada);
@@ -485,7 +498,7 @@ async function arrancar(): Promise<void> {
     app?.actualizar(dt, segundos);
     entorno.actualizar(dt, segundos);
     mostrarAfuera(ahora);
-    vistas.forEach((v) => v.actualizar(conManos && !app?.sinManos));
+    vistas.forEach((v) => v.actualizar((conManos || (enVr && !!app?.calibrando)) && !app?.sinManos));
     dedo.arrastra = deRaton.apretado;
     for (const p of punteros) p.dibujar(cabezaObj.getWorldQuaternion(q), enVr);
 

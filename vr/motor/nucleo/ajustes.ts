@@ -1,3 +1,5 @@
+import { DE_FABRICA, validarCalibracion, type Calibracion } from "../manos/calibracion.ts";
+
 export interface Ajustes {
   separacion: number; // mm entre lentes
   distancia: number; // mm lente-pantalla
@@ -9,6 +11,8 @@ export interface Ajustes {
   campoCamara: number; // grados del lado largo de la cámara
   retrasoCamara: number; // ms
   camara: string;
+  luz: boolean; // la luz del teléfono, para ver las manos a oscuras
+  calibracion: Calibracion;
   volumen: number; // 0 a 1
   recientes: string[];
   records: Record<string, number>;
@@ -25,12 +29,14 @@ export const POR_DEFECTO: Ajustes = {
   campoCamara: 66,
   retrasoCamara: 70,
   camara: "",
+  luz: false,
+  calibracion: DE_FABRICA,
   volumen: 0.8,
   recientes: [],
   records: {},
 };
 
-const LIMITES = { separacion: [54, 74], distancia: [32, 60], curvatura: [0, 2], espera: [0.5, 2.5], sensibilidad: [0.7, 1.6], campoCamara: [45, 120], retrasoCamara: [0, 200], volumen: [0, 1] } as const;
+const LIMITES = { separacion: [54, 74], distancia: [32, 60], curvatura: [0, 2], espera: [0.5, 2.5], sensibilidad: [0.7, 1.6], campoCamara: [45, 120], retrasoCamara: [0, 220], volumen: [0, 1] } as const;
 export type Deslizable = keyof typeof LIMITES;
 
 export const acotar = (clave: Deslizable, v: number): number => Math.round(Math.min(LIMITES[clave][1], Math.max(LIMITES[clave][0], v)) * 100) / 100;
@@ -43,6 +49,8 @@ export function combinar(guardado: unknown): Ajustes {
   for (const clave of Object.keys(LIMITES) as Deslizable[]) if (typeof g[clave] === "number" && Number.isFinite(g[clave])) a[clave] = acotar(clave, g[clave]);
   if (["auto", "alta", "media", "baja"].includes(g.calidad as string)) a.calidad = g.calidad as Ajustes["calidad"];
   if (["auto", "manos", "mirada"].includes(g.puntero as string)) a.puntero = g.puntero as Ajustes["puntero"];
+  if (typeof g.luz === "boolean") a.luz = g.luz;
+  a.calibracion = validarCalibracion(g.calibracion);
   if (typeof g.camara === "string") a.camara = g.camara;
   if (Array.isArray(g.recientes)) a.recientes = g.recientes.filter((x): x is string => typeof x === "string").slice(0, 6);
   if (g.records && typeof g.records === "object") for (const [k, v] of Object.entries(g.records)) if (typeof v === "number") a.records[k] = v;

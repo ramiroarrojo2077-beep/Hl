@@ -28,6 +28,7 @@ export const ajustes: Fabrica = (n) => {
       ...(n.rastreador.camaras.length > 1
         ? [{ nombre: "Cámara", ayuda: "Si una no ve tus manos, probá otra", opciones: n.rastreador.camaras.slice(0, 4).map((c, i): [string, string] => [c.id, `${i + 1}`]), leer: () => a.camara || n.rastreador.camaras[0].id, poner: (v: string) => { a.camara = v; void n.rastreador.iniciar(); } }]
         : []),
+      ...(n.rastreador.tieneLuz ? [{ nombre: "Luz del teléfono", ayuda: "Para ver tus manos a oscuras. Gasta batería", opciones: [["no", "No"], ["si", "Sí"]] as [string, string][], leer: () => (a.luz ? "si" : "no"), poner: (v: string) => { a.luz = v === "si"; n.rastreador.aplicarLuz(); } }] : []),
     ],
     otros: [
       { clave: "volumen", nombre: "Volumen del visor", ayuda: "Efectos y música de los juegos", paso: 0.1, ver: porcentaje },
@@ -61,10 +62,11 @@ export const ajustes: Fabrica = (n) => {
     g.fondo();
     g.texto("Ajustes", 50, 92, { px: 64, peso: 700, familia: TITULO });
     (["lentes", "manos", "otros"] as const).forEach((s, i) => g.boton(s, 470 + i * 216, 34, 204, 80, { texto: { lentes: "Lentes", manos: "Manos", otros: "Otros" }[s], activo: solapa === s, accion: () => { solapa = s; panel.ensuciar(); } }));
-    filas()[solapa].forEach((f, i) => fila(g, f, 150 + i * 116));
+    filas()[solapa].forEach((f, i) => fila(g, f, 140 + i * Math.min(116, 590 / filas()[solapa].length)));
     if (solapa === "manos") {
       const r = n.rastreador;
-      g.texto(r.estado === "listo" ? `Cámara activa · ${Math.round(r.ritmo)} fotos por segundo` : r.detalle || "Cámara apagada", 50, 788, { px: 29, color: r.estado === "error" ? COLOR.coral : COLOR.agua });
+      g.boton("calibrar", 690, 738, 420, 76, { texto: "Calibrar mis manos", px: 32, color: COLOR.ambar, accion: () => n.ir("calibrar") });
+      g.texto(r.estado === "listo" ? `Cámara activa · ${Math.round(r.ritmo)} fotos por segundo` : r.detalle || "Cámara apagada", 50, 786, { px: 29, ancho: 620, maximo: 1, color: r.estado === "error" ? COLOR.coral : COLOR.agua });
     } else g.boton("fabrica", 50, 726, 420, 78, { texto: "Volver a los de fábrica", px: 30, accion: () => { Object.assign(a, structuredClone(POR_DEFECTO), { recientes: a.recientes, records: a.records, camara: a.camara }); aplicar(); } });
     if (solapa === "otros") g.boton("olvidar", 490, 726, 420, 78, { texto: "Borrar búsquedas", px: 30, apagado: !a.recientes.length, accion: () => { a.recientes = []; aplicar(); } });
   }).ubicar(0, 1.52, -1.95, 0, 1.6, 0);
