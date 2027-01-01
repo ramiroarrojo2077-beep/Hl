@@ -18,6 +18,7 @@ await build({
 const mp = "node_modules/@mediapipe/tasks-vision/wasm";
 for (const f of ["vision_wasm_internal.js", "vision_wasm_internal.wasm"]) await cp(`${mp}/${f}`, `${salida}/wasm/${f}`);
 await cp("modelos/hand_landmarker.task", `${salida}/hand_landmarker.task`);
+for (const r of ["red.wasm", "red.bin"]) await cp(`motor/manos/red/${r}`, `${salida}/${r}`);
 await mkdir(`${salida}/fuentes`, { recursive: true });
 const f = "node_modules/@fontsource-variable";
 await cp(`${f}/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2`, `${salida}/fuentes/atkinson.woff2`);

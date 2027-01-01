@@ -3,6 +3,7 @@
 App de Android para visores de cartón o plástico tipo VR Box. No necesita servidor ni otro aparato: todo corre en el teléfono.
 
 - **Manos en tiempo real** con la cámara trasera (MediaPipe). Se apunta con la mano y se pellizca para tocar. También anda con la mirada o con un control Bluetooth.
+- **Red propia de palma y dorso**, entrenada para esta app, que corrige al detector cuando confunde los lados de la mano. Corre en el teléfono, sin Internet.
 - **Calibración guiada** de un minuto: mostrar las manos, pellizcar al ritmo, cerrar el puño, tapar un punto y mover la cabeza. Aprende el tamaño de las manos, cómo pellizca cada persona, y el ángulo, el retraso y la posición de la cámara.
 - **Modo sin visor**: todo se puede usar en la pantalla del celular, mirando alrededor con el teléfono y tocando con el dedo.
 - **Navegador web real** dentro del visor, con búsqueda de Google, teclado virtual en español y dictado.
@@ -45,6 +46,7 @@ npm test         # geometría y calibración de manos, filtros, óptica, direcci
 | `android/` | La cáscara nativa: pantalla completa, permisos, servidor interno, navegador, galería y voz |
 | `motor/nucleo/` | Óptica de los lentes, giro de la cabeza, bucle principal, sonido |
 | `motor/manos/` | Detección, posición 3D, pellizco y cuentas de la calibración |
+| `motor/manos/red/` | La red propia y [cómo se entrenó](motor/manos/red/LEEME.md) |
 | `motor/ui/` | Paneles, teclado e íconos |
 | `motor/apps/` | Menú, navegador, cine, juegos, pintar, ajustes, calibración |
 | `modelos/` | Modelo de manos de Google (MediaPipe, licencia Apache 2.0) |

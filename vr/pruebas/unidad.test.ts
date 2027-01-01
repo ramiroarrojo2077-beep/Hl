@@ -6,6 +6,8 @@ import { FiltroEuro } from "../motor/nucleo/filtro.ts";
 import { Cabeza, inclinacion, orientacion, posicionOjos, rumbo } from "../motor/nucleo/cabeza.ts";
 import { asignarManos, esMano, sinRepetidas, ubicarMano, type Punto, type Rasgos } from "../motor/manos/geometria.ts";
 import { aprenderCamara, aprenderDesfase, aprenderPellizco, cierrePellizco, DE_FABRICA, Pellizco, RETRASOS, validarCalibracion, type MuestraGiro } from "../motor/manos/calibracion.ts";
+import { acostumbrar, darVueltaProfundidad, decidir, desvoltear, encuadre, giroPalma, LADO } from "../motor/manos/juicio.ts";
+import { desarmar, lienzo, VISTAS } from "../motor/manos/vistas.ts";
 import { acotar, combinar, POR_DEFECTO } from "../motor/nucleo/ajustes.ts";
 import { componer } from "../motor/apps/partitura.ts";
 import { avanzar, lanzamiento } from "../motor/apps/tiro.ts";
@@ -194,7 +196,7 @@ test("sin visor, centrar descuenta la inclinación con que se sostiene el celula
 });
 
 // ---- Calibración de las manos ----
-const MANO: Punto[] = ([[0,.09,0],[.03,.07,-.01],[.05,.045,-.015],[.062,.02,-.02],[.07,0,-.02],[.025,0,0],[.028,-.035,-.005],[.03,-.055,-.01],[.03,-.075,-.012],[0,-.005,0],[0,-.045,-.005],[0,-.07,-.01],[0,-.09,-.012],[-.02,0,0],[-.022,-.035,-.005],[-.023,-.06,-.01],[-.024,-.078,-.012],[-.04,.01,0],[-.045,-.018,-.005],[-.048,-.036,-.008],[-.05,-.05,-.01]] as const).map(([x, y, z]) => ({ x, y, z }));
+const MANO: Punto[] = ([[0,.09,0],[.03,.07,-.01],[.05,.045,-.015],[.062,.02,-.02],[.07,0,-.02],[.025,0,0],[.028,-.035,-.005],[.03,-.055,-.01],[.03,-.075,-.012],[0,-.005,0],[0,-.045,-.005],[0,-.07,-.01],[0,-.09,-.012],[-.02,0,0],[-.022,-.035,-.005],[-.023,-.06,-.01],[-.024,-.078,-.012],[-.04,.01,0],[-.045,-.018,-.005],[-.048,-.036,-.008],[-.05,-.05,-.01]] as const).map(([x, y, z]) => ({ x: -x, y, z }));
 function ruido(semilla: number): () => number {
   let s = semilla;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -268,4 +270,81 @@ test("se descartan manos repetidas e imposibles", () => {
   assert.ok(esMano(MANO));
   assert.ok(!esMano(MANO.map((p) => ({ x: p.x * 0.2, y: p.y * 0.2, z: p.z }))));
   assert.ok(!esMano(MANO.map((p, i) => (i === 8 ? { x: 0.5, y: 0, z: 0 } : p))));
+});
+
+// Mano derecha con los dedos hacia arriba y la palma a cámara: el pulgar y el índice quedan a la derecha de la foto.
+const palmaDerecha: Punto[] = [[0, 0.09, 0], [-0.03, 0.07, -0.01], [-0.05, 0.045, -0.02], [-0.065, 0.025, -0.03], [-0.075, 0.005, -0.035], ...[-0.027, -0.005, 0.015, 0.035].flatMap((x, d) => [0, -0.04, -0.065, -0.085].map((y, k) => [x * (1 + k * 0.15), y + Math.abs(d - 1) * 0.008, -k * 0.012]))].map(([x, y, z]) => ({ x: -x, y, z }));
+const enFoto = (m: readonly Punto[], ancho = 640, alto = 480) => m.map((p) => ({ x: 0.5 + (p.x * 1100) / ancho, y: 0.5 + (p.y * 1100) / alto, z: p.z }));
+const reflejar = (m: readonly Punto[]) => m.map((p) => ({ ...p, x: -p.x }));
+
+test("giroPalma distingue palma de dorso y la mano de canto da casi 0", () => {
+  assert.ok(giroPalma(enFoto(palmaDerecha), 640, 480) < -0.3);
+  assert.ok(giroPalma(enFoto(reflejar(palmaDerecha)), 640, 480) > 0.3);
+  cerca(giroPalma(enFoto(palmaDerecha.map((p) => ({ ...p, x: p.x * 0.03 }))), 640, 480), 0, 0.05);
+});
+
+test("decidir: sin motivos le cree al detector, y lo corrige cuando la piel dice otra cosa", () => {
+  const nada = { palma: 0, derecha: 0, mano: 3 };
+  for (const etiqueta of [true, false]) for (const giro of [-0.7, 0.7]) {
+    const v = decidir(etiqueta, giro, nada, 0);
+    assert.deepEqual([v.derecha, v.volteada], [etiqueta, false]);
+  }
+  // Giro negativo con etiqueta derecha = palma. La red ve clarísimo un dorso: entonces es la izquierda.
+  assert.deepEqual({ ...decidir(true, -0.7, { palma: -3, derecha: -1, mano: 3 }, 0), ventaja: 0 }, { derecha: false, volteada: false, ventaja: 0 });
+  // Lo mismo, pero ya se sabe que es la derecha: lo que está mal son los dedos.
+  assert.deepEqual({ ...decidir(true, -0.7, { palma: -4, derecha: 2, mano: 3 }, 3), ventaja: 0 }, { derecha: true, volteada: true, ventaja: 0 });
+  // De canto la red no alcanza para dar vuelta nada.
+  assert.equal(decidir(true, -0.03, { palma: -4, derecha: 1, mano: 3 }, 1).volteada, false);
+});
+
+test("una duda pasajera no da vuelta una mano que ya se venía siguiendo; un error claro sí se corrige", () => {
+  let c = 0;
+  for (let i = 0; i < 15; i++) c = acostumbrar(c, false);
+  assert.equal(decidir(true, -0.3, { palma: -1.5, derecha: 1, mano: 3 }, 3, c).volteada, false);
+  assert.equal(decidir(true, -0.3, { palma: -1.5, derecha: 1, mano: 3 }, 3).volteada, true, "sin historia alcanza con menos");
+  assert.equal(decidir(true, -0.7, { palma: -5, derecha: 1, mano: 3 }, 3, c).volteada, true);
+  assert.equal(acostumbrar(c, true), 0.35);
+});
+
+test("decidir es simétrico entre las dos manos", () => {
+  for (const [g, p, d, e] of [[-0.6, -2, 1, 0.5], [0.4, 3, -2, 1], [0.8, -1, 0.2, -2]]) {
+    const a = decidir(true, g, { palma: p, derecha: d, mano: 2 }, e), b = decidir(false, -g, { palma: p, derecha: -d, mano: 2 }, -e);
+    assert.equal(a.derecha, !b.derecha);
+    assert.equal(a.volteada, b.volteada);
+    cerca(a.ventaja, b.ventaja, 1e-9);
+  }
+});
+
+test("desvoltear cambia palma por dorso sin mover la muñeca, y dos veces deja todo igual", () => {
+  const f = enFoto(palmaDerecha), v = desvoltear(f, 640, 480);
+  assert.deepEqual([v[0].x, v[0].y], [f[0].x, f[0].y]);
+  assert.ok(giroPalma(v, 640, 480) > 0.3);
+  assert.ok(v[4].x < 0.5 && f[4].x > 0.5, "el pulgar pasa al otro lado");
+  desvoltear(v, 640, 480).forEach((p, i) => { cerca(p.x, f[i].x, 1e-9); cerca(p.y, f[i].y, 1e-9); });
+  assert.deepEqual(darVueltaProfundidad(darVueltaProfundidad(palmaDerecha)).map((p) => p.z), palmaDerecha.map((p) => p.z));
+});
+
+test("encuadre deja la mano derecha y centrada aunque esté girada", () => {
+  for (const a of [0, 0.9, 2.5, -1.6]) {
+    const girada = palmaDerecha.map((p) => ({ x: p.x * Math.cos(a) - p.y * Math.sin(a) + 0.05, y: p.x * Math.sin(a) + p.y * Math.cos(a), z: 0 }));
+    const f = enFoto(girada), m = encuadre(f, 640, 480);
+    const r = f.map((p) => [m[0] * p.x * 640 + m[2] * p.y * 480 + m[4], m[1] * p.x * 640 + m[3] * p.y * 480 + m[5]]);
+    assert.ok(r.flat().every((v) => v > 5 && v < LADO - 5), "entra entera");
+    cerca(r[9][0], r[0][0], 0.01, "los nudillos justo arriba de la muñeca");
+    assert.ok(r[9][1] < r[0][1] - 15);
+  }
+});
+
+test("las vistas del detector se deshacen exactamente", () => {
+  const f = enFoto(palmaDerecha.map((p) => ({ ...p, x: p.x + 0.04 })));
+  for (const v of VISTAS) {
+    const m = lienzo(v, 640, 480);
+    const e = v.espejo ? -1 : 1, c = Math.cos(v.giro), s = Math.sin(v.giro);
+    const vista = f.map((p) => ({ x: (m[0] * p.x * 640 + m[2] * p.y * 480 + m[4]) / 640, y: (m[1] * p.x * 640 + m[3] * p.y * 480 + m[5]) / 480, z: p.z * v.escala }));
+    const mundo = palmaDerecha.map((p) => ({ x: c * e * p.x - s * p.y, y: s * e * p.x + c * p.y, z: p.z }));
+    const r = desarmar({ derecha: !v.espejo, imagen: vista, mundo }, v, 640, 480);
+    assert.equal(r.derecha, true);
+    r.imagen.forEach((p, i) => { cerca(p.x, f[i].x, 1e-9); cerca(p.y, f[i].y, 1e-9); cerca(p.z, f[i].z, 1e-9); });
+    r.mundo.forEach((p, i) => { cerca(p.x, palmaDerecha[i].x, 1e-9); cerca(p.y, palmaDerecha[i].y, 1e-9); });
+  }
 });

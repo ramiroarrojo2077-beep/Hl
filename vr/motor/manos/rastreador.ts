@@ -4,6 +4,7 @@ import { ALTURA, posicionOjos, type Cabeza } from "../nucleo/cabeza.ts";
 import type { Ajustes } from "../nucleo/ajustes.ts";
 import { cierrePellizco, Pellizco } from "./calibracion.ts";
 import { asignarManos, centroPalma, esMano, INDICE, INDICE_BASE, MEDIO_BASE, medirPalma, MUNECA, PULGAR, rasgos, sinRepetidas, ubicarMano, type Rasgos } from "./geometria.ts";
+import { acostumbrar, darVueltaProfundidad, decidir, desvoltear, giroPalma } from "./juicio.ts";
 import type { Aviso, ManoDetectada } from "./trabajador.ts";
 
 const TOLERANCIA_MS = 320; // si la mano desaparece menos que esto, se la sigue mostrando donde estaba
@@ -37,6 +38,13 @@ export class Mano {
   rasgos: Rasgos = { espacio: 1, foto: 1, indice: 1 };
   /** Cuántas fotos seguidas el detector dijo que era la otra mano. */
   dudaLado = 0;
+  /** Lo que se fue juntando sobre qué mano es: positivo = derecha. Una mano no cambia de lado de una foto a otra. */
+  evidencia = 0;
+  /** Promedio corto de la red sobre si se ve la palma, mientras la mano no se da vuelta. Evita que parpadee. */
+  palmaVista = 0;
+  giro = 0;
+  /** Cuánto hace que se decide lo mismo sobre sus dedos. */
+  costumbre = 0;
 
   // La mano se descompone en dónde está (dirección y distancia desde el cuello) y qué forma tiene. Cada parte
   // tiene su propio ruido: la distancia es lo que peor mide una sola cámara, así que se filtra mucho más.
@@ -103,7 +111,8 @@ export class Mano {
     this.visible = true;
     this.rasgos = rasgos(d.imagen, mundo, foto.ancho, foto.alto, campo, lugar.z);
     this.cierreMedido = cierrePellizco(this.rasgos, a.calibracion);
-    this.apretando = this.pellizco.actualizar(this.cierreMedido, this.rasgos, a.calibracion, a.sensibilidad);
+    // Con los dedos puestos a ojo no se puede saber si pellizca: sigue como estaba.
+    if (!d.reparada) this.apretando = this.pellizco.actualizar(this.cierreMedido, this.rasgos, a.calibracion, a.sensibilidad);
     this.centroFoto = { x: d.imagen[MEDIO_BASE].x, y: d.imagen[MEDIO_BASE].y };
   }
 
@@ -125,6 +134,10 @@ export class Mano {
   /** Pasa el seguimiento de la otra mano a esta (el detector las había confundido). */
   tomarDe(otra: Mano): void {
     this.centroFoto = otra.centroFoto;
+    this.evidencia = otra.evidencia;
+    this.palmaVista = otra.palmaVista;
+    this.giro = otra.giro;
+    this.costumbre = otra.costumbre;
     otra.perder();
   }
 
@@ -134,6 +147,7 @@ export class Mano {
     this.pellizco.soltar();
     this.centroFoto = null;
     this.dudaLado = 0;
+    this.evidencia = this.palmaVista = this.giro = this.costumbre = 0;
     this.velocidad.set(0, 0, 0);
   }
 
@@ -142,6 +156,8 @@ export class Mano {
     return salida.addVectors(this.puntos[MEDIO_BASE], this.puntos[INDICE_BASE]).multiplyScalar(0.5).sub(this.puntos[MUNECA]).normalize();
   }
 }
+
+const acotarEvidencia = (v: number) => Math.min(4, Math.max(-4, v));
 
 export type EstadoManos = "apagado" | "cargando" | "listo" | "error";
 
@@ -297,7 +313,7 @@ export class Rastreador {
     if (!p || this.estado !== "listo") return;
     this.ritmo += (1000 / Math.max(1, p.t - this.ultimaFoto) - this.ritmo) * 0.1;
     this.ultimaFoto = p.t;
-    const detectadas = sinRepetidas(todas.filter((d) => esMano(d.mundo)));
+    const detectadas = sinRepetidas(todas.filter((d) => esMano(d.mundo))).flatMap((d) => this.juzgar(d, p) ?? []);
     const lugares = asignarManos(
       detectadas.map((d) => ({ lado: d.derecha ? "derecha" : "izquierda", x: d.imagen[MEDIO_BASE].x, y: d.imagen[MEDIO_BASE].y })),
       this.manos.map((m) => m.centroFoto),
@@ -309,7 +325,7 @@ export class Rastreador {
       if (i < 0) continue;
       mano.dudaLado = detectadas[i].derecha === (lugar === 1) ? 0 : mano.dudaLado + 1;
       const otro = (1 - lugar) as 0 | 1;
-      if (mano.dudaLado > 8 && lugares[otro] < 0 && !mano.apretando) {
+      if (mano.dudaLado > 4 && lugares[otro] < 0 && !mano.apretando) {
         this.manos[otro].tomarDe(mano);
         lugares[otro] = i;
         lugares[lugar] = -1;
@@ -317,9 +333,44 @@ export class Rastreador {
       }
     }
     lugares.forEach((i, lugar) => {
-      if (i >= 0) this.manos[lugar].recibir(detectadas[i], p, this.ajustes, this.desfase);
+      if (i < 0) return;
+      const { juicio, derecha } = detectadas[i];
+      const mano = this.manos[lugar];
+      mano.evidencia = acotarEvidencia(mano.evidencia * 0.96 + (juicio ? 0.35 * juicio.derecha * Math.min(1, 1.5 * Math.abs(juicio.palma)) : 0) + (derecha ? 0.25 : -0.25));
+      mano.recibir(detectadas[i], p, this.ajustes, this.desfase);
     });
     this.escucha?.(lugares.flatMap((i, lugar) => (i >= 0 ? [{ lado: lugar as 0 | 1, dato: detectadas[i] }] : [])), p);
+  }
+
+  /**
+   * Arregla lo que el detector confundió (qué mano es, palma por dorso, dedos al revés) con lo que opina la red
+   * propia y lo que ya se sabía de esa mano. Devuelve null si no es una mano.
+   */
+  private juzgar(d: ManoDetectada, foto: Captura): ManoDetectada | null {
+    if (!d.juicio) return d;
+    const c = d.imagen[MEDIO_BASE];
+    let previa: Mano | null = null, cerca = 0.18;
+    for (const m of this.manos) {
+      const e = m.centroFoto ? Math.hypot(m.centroFoto.x - c.x, m.centroFoto.y - c.y) : 1;
+      if (e < cerca) [previa, cerca] = [m, e];
+    }
+    // A una mano que ya se venía siguiendo se le perdona una foto mala.
+    if (d.juicio.mano < (previa ? -2.5 : -1)) return null;
+    // Con el visor puesto, la derecha casi siempre está a la derecha.
+    const lugar = this.desfase.z ? (c.x - 0.5) * 1.6 : 0;
+    const giro = giroPalma(d.imagen, foto.ancho, foto.alto);
+    const sigue = !!previa && previa.giro * giro > 0;
+    const palma = previa && sigue ? previa.palmaVista + (d.juicio.palma - previa.palmaVista) * 0.4 : d.juicio.palma;
+    const v = decidir(d.derecha, giro, { ...d.juicio, palma }, (previa?.evidencia ?? 0) + lugar, previa?.costumbre);
+    if (previa) [previa.palmaVista, previa.giro, previa.costumbre] = [palma, giro, acostumbrar(previa.costumbre, v.volteada)];
+    let { imagen, mundo } = d;
+    if (v.volteada) {
+      imagen = desvoltear(imagen, foto.ancho, foto.alto);
+      mundo = desvoltear(mundo);
+    }
+    // Cambiar de mano o cambiar los dedos invierte la profundidad; si pasan las dos cosas se compensan.
+    if (v.volteada !== (v.derecha !== d.derecha)) mundo = darVueltaProfundidad(mundo);
+    return { ...d, imagen, mundo, derecha: v.derecha, reparada: v.volteada };
   }
 
   actualizar(dt: number, ahora: number): void {

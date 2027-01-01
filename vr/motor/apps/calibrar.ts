@@ -385,8 +385,9 @@ export const calibrar: Fabrica = (n) => {
   n.interfaz.agregar(grupo, panel);
   grupo.add(blanco);
 
-  n.rastreador.escucha = (v, f) => {
+  n.rastreador.escucha = (todas, f) => {
     if (etapa !== "paso") return;
+    const v = todas.filter((m) => !m.dato.reparada); // para medir solo sirven las que salieron bien de entrada
     const p = orden[numero];
     aviso = p.foto(v, f);
     sinVer = aviso ? sinVer : 0;
